@@ -93,11 +93,11 @@ function renderHome(){
   var hint = document.getElementById('homeHint');
   if (hint){
     /* 首页提示优先级：有无尽存档时优先「继续」，其次教学已完成则清空，最后才招呼新手教学。
-     * 这里的‘6 波、5 步引导’是历史文案，保留不改；当前教学参数与弱指引见 20-book.js
-     * 的 TUTORIAL.waves 和 v9.9 说明，别把文案里的数字当成运行时配置。 */
+     * 教学参数与弱指引以 20-book.js 的 TUTORIAL.waves / v9.9 说明为准：现在是 8 波、没有强制 5 步。
+     * 首页「开始防御」会直接进入当前可玩关卡（新玩家即第 1 关），不再先拦一层选关。 */
     if (sv) hint.textContent = '💾 上次的无尽进度还在 · 点「继续 ' + sv.wave + ' 波」接着打';
     else if (prog && prog.tutorialDone) hint.textContent = '';
-    else hint.textContent = '🎓 第一次玩？先过一遍新手教学（6 波、5 步引导）';
+    else hint.textContent = '🎓 第一次玩？先过一遍新手教学（8 波 · 弱指引，不强制步骤）';
   }
   /* v9.4：冷启动防闪动的正确做法 —— 主界面 #startOv 照常显示（它本身就盖住底层），
      只把 body 上的 .boot 摘掉，让底下的战斗界面（HUD/战场）露出来。
@@ -268,7 +268,7 @@ function tdOvHide(el, after){
  *   也不清除 buffOv 等未列入的所有图层。先 refill 首页再隐藏，使设置/图鉴/选关返回时
  *   内容同步。最后隐藏 tutDoneOv，避免教学完成面板残留。 */
 function hideAll(){
-  hintBar(false); menuPause = false;
+  hintBar(false); if (typeof hideHint === 'function') hideHint(); menuPause = false;
   renderHome();   // 每次收起弹窗（含返回首页）时刷新战绩
   setSkipBtnVisible(false); banMode = false;   /* v8.13：隐藏弹层时顺手清掉「选卡/禁卡」状态，避免残留 */
   /* 遍历要收起的弹层 id：匿名回调按 id 查元素，存在就加 hidden 类；缺失的 id 跳过，

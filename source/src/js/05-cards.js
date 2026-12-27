@@ -51,7 +51,7 @@ function rarityWeight(rar, w){
  *   直接改 BUFFS 的通用项、hp/护盾、goldAdd，或对专属项必须通过 twAdd(elem,field,v) 写入以保证缓存失效。
  * · elKey：可选，存在时表示某塔的专属强化（如 'fire'）；pickBuffs 保底时会优先当前已建对应塔的专属卡并
  *   忽略没有对应塔的卡，grantCard 会给 SET_COUNT[elKey] 累加并检查套装（集 3 张同元素专属卡激活）。
- *   gatling 的专属卡存在但 ELEM_SETS 没有 gatling 项，因此只加属性计数、不会点亮套装。
+ *   gatling 的专属卡也已纳入 ELEM_SETS（弹链套装），集 3 张同样激活。
  * 每张卡下方的单行注释说明它自己的 apply 回调做什么；改效果时同步 desc 与 manual.md 并重跑构建/test/。
  */
 var BUFF_POOL = [
@@ -67,7 +67,8 @@ var BUFF_POOL = [
   // 装甲修复 apply：hp = min(MAXHP, hp+4)（立即回 4 血，不超上限）；无参无返回。
   { id:'hp',    rar:'common', name:'装甲修复', desc:'立即回 4 点基地血量',    apply:function(){ hp = Math.min(MAXHP, hp + 4); } },
   // 射程校准 apply：BUFFS.range += 0.10（可与其他射程卡叠加）；无参无返回。
-  { id:'range2',rar:'common', name:'射程校准', desc:'所有塔射程 +10%（可叠加）', apply:function(){ BUFFS.range += 0.10; } },
+  // 射程校准（P1-05 差异化）：射程 +10% 且每波利息 +2%，不再被雷达升级/望远校准纯支配。
+  { id:'range2',rar:'common', name:'射程校准', desc:'所有塔射程 +10%、每波利息 +2%', apply:function(){ BUFFS.range += 0.10; BUFFS.interest += 0.02; } },
   // 塔位折扣 apply：BUFFS.costCut = min(0.5, 原值+0.10)（全塔位建造成本折扣，封顶 50%）；无参无返回。
   { id:'cost',  rar:'common', name:'塔位折扣', desc:'建塔费用 -10%（可叠加）', apply:function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.10); } },
   /* —— 稀有：战术级 —— */
@@ -90,30 +91,31 @@ var BUFF_POOL = [
   /* —— 史诗：改变打法 —— */
   // 穿甲弹芯 apply：BUFFS.pierceAdd += 0.50（无视 50% 护甲，与词条/其它穿透累加后在 hitEnemy 封顶 1）；无参无返回。
   { id:'pierce',rar:'epic', name:'穿甲弹芯', desc:'所有塔无视敌人 50% 护甲', apply:function(){ BUFFS.pierceAdd += 0.50; } },
-  // 绝对零度 apply：BUFFS.slowAdd += 0.30（实际只加在 hitEnemy 的减速持续时间比例；卡面“减速效果×1.5”未在此回调另写强度字段）；无参无返回。
-  { id:'zero',  rar:'epic', name:'绝对零度', desc:'减速效果 ×1.5、持续时间 +30%', apply:function(){ BUFFS.slowAdd += 0.30; } },
+  // 绝对零度 apply：BUFFS.slowAdd += 0.30（只加 hitEnemy 的减速持续时间比例）。卡面按真实实现写，不再声称“减速效果 ×1.5”。
+  { id:'zero',  rar:'epic', name:'绝对零度', desc:'所有减速持续时间 +30%（可叠加）', apply:function(){ BUFFS.slowAdd += 0.30; } },
   // 连锁爆破 apply：BUFFS.splashDmg += 0.40（溅射伤害系数加 40%，在 spK 乘 1+该值）；无参无返回。
   { id:'blast', rar:'epic', name:'连锁爆破', desc:'溅射伤害 +40%',          apply:function(){ BUFFS.splashDmg += 0.40; } },
   // 毒液浓缩 apply：BUFFS.dotAdd += 0.60（毒伤乘区 1+该值）；无参无返回。
   { id:'venom', rar:'epic', name:'毒液浓缩', desc:'中毒伤害 +60%',          apply:function(){ BUFFS.dotAdd += 0.60; } },
-  // 元素超载 apply：BUFFS.elBoost += 0.50（放大 el 元素专精超出 1 的部分，statAt 的 elK）；无参无返回。
-  { id:'over',  rar:'epic', name:'元素超载', desc:'元素专精效果 +50%（可叠加）', apply:function(){ BUFFS.elBoost += 0.50; } },
+  // 元素超载 apply（P1-05 修废卡）：BUFFS.reso += 0.50 且 BUFFS.rate += 0.12。
+  // 原实现只加 BUFFS.elBoost，而 BUFFS.el 从未被任何卡写入，实际是永久 0 收益的废卡；改为真实的共鸣+攻速双收益。
+  { id:'over',  rar:'epic', name:'元素超载', desc:'元素共鸣效果 +50%、全塔攻速 +12%', apply:function(){ BUFFS.reso += 0.50; BUFFS.rate += 0.12; } },
   /* —— v7.8 新增通用强化卡：20 张（普通 8 / 稀有 7 / 史诗 5），双效与经济型为主 —— */
   /* —— 普通：小幅稳扎稳打（8 张） —— */
-  // 望远校准 apply：BUFFS.range += 0.15（全塔射程 +15%）；无参无返回。
-  { id:'g_scope',  rar:'common', name:'望远校准', desc:'所有塔射程 +15%',                     apply:function(){ BUFFS.range += 0.15; } },
-  // 疾风齿轮 apply：BUFFS.rate += 0.12（全塔攻速 +12%）；无参无返回。
-  { id:'g_gear',   rar:'common', name:'疾风齿轮', desc:'所有塔攻速 +12%',                     apply:function(){ BUFFS.rate += 0.12; } },
-  // 战地拾荒 apply：BUFFS.gold += 0.18（击杀金币倍率 +18%）；无参无返回。
-  { id:'g_tithe',  rar:'common', name:'战地拾荒', desc:'击杀金币 +18%',                       apply:function(){ BUFFS.gold += 0.18; } },
+  // 望远校准 apply：BUFFS.range += 0.15，并给狙击塔专属射程 tw.range +0.10（与雷达升级区分：狙击额外收益）。
+  { id:'g_scope',  rar:'common', name:'望远校准', desc:'所有塔射程 +15%、狙击塔额外 +10%',     apply:function(){ BUFFS.range += 0.15; twAdd('sniper','range',0.10); } },
+  // 疾风齿轮 apply：BUFFS.rate += 0.12 且 BUFFS.crit += 0.04（攻速 +12% + 暴击率 +4%，不再被超频纯支配）。
+  { id:'g_gear',   rar:'common', name:'疾风齿轮', desc:'所有塔攻速 +12%、暴击率 +4%',          apply:function(){ BUFFS.rate += 0.12; BUFFS.crit += 0.04; } },
+  // 战地拾荒 apply：BUFFS.gold += 0.18，并立即 goldAdd(25)（长期收益 + 启动金，不再被战时经济纯支配）。
+  { id:'g_tithe',  rar:'common', name:'战地拾荒', desc:'击杀金币 +18%，立即获得 25 金币',       apply:function(){ BUFFS.gold += 0.18; goldAdd(25); } },
   // 应急护板 apply：BUFFS.shieldHP += 3（立即获得 3 点基地护盾，先于血量抵挡漏怪）；无参无返回。
   { id:'g_plate',  rar:'common', name:'应急护板', desc:'立即获得 3 点护盾',                   apply:function(){ BUFFS.shieldHP += 3; } },
-  // 精准打磨 apply：BUFFS.crit += 0.08（全塔暴击率 +8%）；无参无返回。
-  { id:'g_edge',   rar:'common', name:'精准打磨', desc:'暴击率 +8%（2.5 倍伤）',              apply:function(){ BUFFS.crit += 0.08; } },
+  // 精准打磨 apply：BUFFS.crit += 0.08 且 BUFFS.gold += 0.10（暴击 + 金币双维度，和稀有瞄准模块区分）。
+  { id:'g_edge',   rar:'common', name:'精准打磨', desc:'暴击率 +8%、击杀金币 +10%',            apply:function(){ BUFFS.crit += 0.08; BUFFS.gold += 0.10; } },
   // 霜冻残留 apply：BUFFS.slowAdd += 0.15（减速持续时间 +15%）；无参无返回。
   { id:'g_frost',  rar:'common', name:'霜冻残留', desc:'减速持续时间 +15%',                   apply:function(){ BUFFS.slowAdd += 0.15; } },
-  // 物资议价 apply：BUFFS.costCut = min(0.5, 原值+0.08)（建塔费用折扣 +8%，与塔位折扣共用 50% 上限）；无参无返回。
-  { id:'g_trade',  rar:'common', name:'物资议价', desc:'建塔费用 -8%',                        apply:function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.08); } },
+  // 物资议价 apply：BUFFS.costCut +0.08，并立即 goldAdd(20)（折扣 + 现金，不再被塔位折扣纯支配）。
+  { id:'g_trade',  rar:'common', name:'物资议价', desc:'建塔费用 -8%，立即获得 20 金币',         apply:function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.08); goldAdd(20); } },
   // 双管齐下 apply：BUFFS.dmg += 0.10 且 BUFFS.rate += 0.08（同时加伤害与攻速）；无参无返回。
   { id:'g_pair',   rar:'common', name:'双管齐下', desc:'所有塔伤害 +10%、攻速 +8%',           apply:function(){ BUFFS.dmg += 0.10; BUFFS.rate += 0.08; } },
   /* —— 稀有：战术级（7 张） —— */
@@ -121,12 +123,12 @@ var BUFF_POOL = [
   { id:'g_greed',  rar:'rare',   name:'战利金库', desc:'击杀金币 +20%、每波利息 +5%',         apply:function(){ BUFFS.gold += 0.20; BUFFS.interest += 0.05; } },
   // 全域校射 apply：BUFFS.range += 0.25 且 BUFFS.splash += 0.15（射程与溅射半径双加成）；无参无返回。
   { id:'g_reach',  rar:'rare',   name:'全域校射', desc:'所有塔射程 +25%、溅射半径 +15%',      apply:function(){ BUFFS.range += 0.25; BUFFS.splash += 0.15; } },
-  // 血战成瘾 apply：BUFFS.combo += 1 且 BUFFS.crit += 0.06（连杀伤害强化并加暴击率）；无参无返回。
-  { id:'g_slay',   rar:'rare',   name:'血战成瘾', desc:'连杀伤害加成翻倍、暴击率 +6%',        apply:function(){ BUFFS.combo += 1; BUFFS.crit += 0.06; } },
+  // 血战成瘾 apply：BUFFS.combo += 0.5 且 BUFFS.crit += 0.06（比连杀引擎低半档连杀、换暴击，避免纯支配）。
+  { id:'g_slay',   rar:'rare',   name:'血战成瘾', desc:'连杀伤害加成 +50%、暴击率 +6%',        apply:function(){ BUFFS.combo += 0.5; BUFFS.crit += 0.06; } },
   // 破甲涂层 apply：BUFFS.pierceAdd += 0.30（全塔无视 30% 护甲，与其它穿透加法累计）；无参无返回。
   { id:'g_armor',  rar:'rare',   name:'破甲涂层', desc:'所有塔无视敌人 30% 护甲',             apply:function(){ BUFFS.pierceAdd += 0.30; } },
-  // 战地军医 apply：BUFFS.regen += 2 且立即 hp = min(MAXHP, hp+3)（后续波次回复并当下回血）；无参无返回。
-  { id:'g_mercy',  rar:'rare',   name:'战地军医', desc:'每波开始回 2 血（满血转护盾）、立即回 3 点基地血', apply:function(){ BUFFS.regen += 2; hp = Math.min(MAXHP, hp + 3); } },
+  // 战地军医 apply：BUFFS.regen += 1 且立即 hp+3（回血低一档但立刻救命，避免被修复无人机纯支配）。
+  { id:'g_mercy',  rar:'rare',   name:'战地军医', desc:'每波开始回 1 血（满血转护盾）、立即回 3 点基地血', apply:function(){ BUFFS.regen += 1; hp = Math.min(MAXHP, hp + 3); } },
   // 悬赏标记 apply：BUFFS.bossDmg += 0.30 且 BUFFS.gold += 0.15（对 BOSS 增伤并提高击杀收益）；无参无返回。
   { id:'g_bounty', rar:'rare',   name:'悬赏标记', desc:'对 BOSS 伤害 +30%、击杀金币 +15%',    apply:function(){ BUFFS.bossDmg += 0.30; BUFFS.gold += 0.15; } },
   // 腐蚀酸液 apply：BUFFS.dotAdd += 0.30 且 BUFFS.splashDmg += 0.15（毒伤与溅射伤害双加成）；无参无返回。
@@ -134,8 +136,9 @@ var BUFF_POOL = [
   /* —— 史诗：改变打法（5 张） —— */
   // 黄金律法 apply：BUFFS.interest += 0.25 且 BUFFS.costCut = min(0.5, 原值+0.25)（每波利息更高并给建塔折扣）；无参无返回。
   { id:'g_econ',   rar:'epic',   name:'黄金律法', desc:'每波利息 +25%、建塔费用 -25%',        apply:function(){ BUFFS.interest += 0.25; BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.25); } },
-  // 共鸣圣物 apply：BUFFS.reso += 1.0 且 BUFFS.elBoost += 0.50（共鸣增幅与元素专精倍率同时提高）；无参无返回。
-  { id:'g_relic',  rar:'epic',   name:'共鸣圣物', desc:'元素共鸣效果 +100%、元素专精收益 +50%', apply:function(){ BUFFS.reso += 1.0; BUFFS.elBoost += 0.50; } },
+  // 共鸣圣物 apply（P1-05 修废卡）：BUFFS.reso += 1.0 且 BUFFS.dmg += 0.10。
+  // 原来的一半收益写进从未生效的 BUFFS.elBoost；改成全塔伤害，和元素超载形成不同维度（不被纯支配）。
+  { id:'g_relic',  rar:'epic',   name:'共鸣圣物', desc:'元素共鸣效果 +100%、全塔伤害 +10%', apply:function(){ BUFFS.reso += 1.0; BUFFS.dmg += 0.10; } },
   // 震地引信 apply：BUFFS.splash += 0.80 且 BUFFS.splashDmg += 0.30（大幅扩溅射半径并增溅射伤害）；无参无返回。
   { id:'g_quake',  rar:'epic',   name:'震地引信', desc:'溅射半径 +80%、溅射伤害 +30%',        apply:function(){ BUFFS.splash += 0.80; BUFFS.splashDmg += 0.30; } },
   // 增幅信标 apply：BUFFS.aura += 0.60（辅助塔光环效果倍率 +60%，auraBonus 的 k）；无参无返回。
@@ -281,44 +284,71 @@ function builtElemSet(){
   for (var i = 0; i < towers.length; i++) s[towers[i].elem] = 1;
   return s;
 }
+/* 当前局面下这张通用卡是否还有实际作用（P1-05 build-aware 过滤）。
+ * 规则只基于当前已建塔/下一波是否有 BOSS；0 塔时专属卡另由 pickBuffs 过滤。
+ * @param {object} b BUFF_POOL 卡对象；@param {object} have builtElemSet() 结果；@returns {boolean} 可用返回 true。 */
+function usefulBuffCard(b, have){
+  have = have || builtElemSet();
+  var splashTower = false;
+  for (var i = 0; i < towers.length; i++){
+    var d = ELEMS[towers[i].elem];
+    if (d && d.splashR) { splashTower = true; break; }
+  }
+  var id = b && b.id;
+  if (id === 'venom') return !!have.poison;                       /* 没有剧毒塔，毒伤加成完全无用 */
+  if (id === 'zero' || id === 'g_frost') return !!have.ice;      /* 没有冰霜塔，减速时长完全无用 */
+  if (id === 'splash' || id === 'blast' || id === 'g_quake') return splashTower; /* 没有溅射塔，溅射加成为 0 */
+  if (id === 'g_acid') return !!have.poison || splashTower;      /* 毒伤或溅射至少有一个落点 */
+  if (id === 'g_beacon') return !!have.support;                  /* 没有辅助塔，光环加成为 0 */
+  if (id === 'hp') return hp < MAXHP;                              /* 满血时回血卡 0 收益，等受伤后再给 */
+  if (id === 'bossh' || id === 'g_bounty'){
+    /* 只有下一波就是 BOSS 波才给“对 BOSS 增伤”卡，避免前中期长期压箱底。 */
+    var every = (PACT && PACT.bossEvery) || 10;
+    var nextW = (wave | 0) + 1;
+    if (!endless && typeof WAVES_TOTAL === 'number' && nextW > WAVES_TOTAL) return false;
+    return nextW % every === 0;
+  }
+  return true;
+}
+/* 抽卡权重：BOSS 卡在“下一波是 BOSS”时加权，其他卡按稀有度；纯计算。 */
+function buffWeightOf(b){
+  var w = rarityWeight(b.rar, wave);
+  if ((b.id === 'bossh' || b.id === 'g_bounty') && usefulBuffCard(b)) w *= 2;
+  return w;
+}
 /* 强化卡抽取核心：先保底一张「已建炮塔」的专属强化，其余按稀有度权重抽，且优先未抽过的卡；返回 n 张卡 */
 // @param {number} n 期望返回张数（正常 3）；@param {object} [excludeIds] 本次刷新额外排除的卡 id 集合（如换一批时的当前手牌）。
 // @returns {Array<object>} 抽出的卡对象数组（引用 BUFF_POOL 元素），数量可能少于 n（可选池耗尽）；无卡时返回 []。
 // 副作用：向 pickedIds 写入本次抽中的 id（跨次偏好未抽过的卡）；不执行 apply，不直接改 BUFFS/手牌。
-// 流程：① 过滤掉本局禁卡 bannedIds 与 excludeIds；② 专属卡优先从“已建对应元素塔”的卡里抽，若没有则放宽到
-// 全部允许的专属卡、最后即使全部被禁/排除也退到池中任意专属卡（防止专属保底为空）；在有资格的专属卡里优先
-// 未选过的（eFresh），随机取一张；③ 其余名额只从通用卡（!elKey）允许池里抽，未抽过的通用卡够填满时只看未抽过的；
-// ④ 加权不放回抽样：每轮按 rarityWeight(rar, wave) 计算权重总和后用随机数落桶，选中即从 pool splice 掉。
-// 注意专属卡只保底 1 张，通用池不够时结果会少于 n；bannedIds/excludeIds 不会过滤第三次专属兜底。
+// 流程：① 无塔时不发专属卡（0 塔首手不死卡）；有塔时从“已建对应元素塔”的专属卡里保底 1 张（不再放宽到未建塔的专属卡）；
+// ② 通用卡先按 usefulBuffCard 过滤掉当前无落点的废卡（无冰/无毒/无溅射/无辅助/下一波无 BOSS 等）；
+// ③ 优先未抽过的卡；④ 加权不放回抽样，BOSS 卡在 BOSS 前加权。
+// 注意：bannedIds/excludeIds 不会再被“专属兜底”绕过。
 function pickBuffs(n, excludeIds){
   var out = [], i;
   var ex = excludeIds || {};
-  // 局部函数表达式 okCard：@param {object} b 卡对象；@returns {boolean} 未被禁且不在本次排除表中为 true。
-  var okCard = function(b){ return !bannedIds[b.id] && !ex[b.id]; };   /* v8.7：本局禁掉的卡 + 本次刷新要排除的卡 */
-  /* —— ① 保底一张炮塔专属强化：只从「玩家已经建了的塔」里抽（没建的塔抽到也白搭）—— */
+  var okCard = function(b){ return !bannedIds[b.id] && !ex[b.id]; };
   var have = builtElemSet();
-  // filter 匿名回调：只保留 elKey 且对应塔已建、通过 okCard 的专属卡。
+  /* —— ① 保底一张已建塔专属强化：0 塔或没有可用专属时不强行塞专属卡 —— */
   var experts = BUFF_POOL.filter(function(b){ return b.elKey && have[b.elKey] && okCard(b); });
-  // 放宽一档：没建对应塔也允许抽，但仍排除禁卡/本次排除。
-  if (!experts.length) experts = BUFF_POOL.filter(function(b){ return b.elKey && okCard(b); });
-  // 最后兜底：只要池里还有专属卡就返回（不再看禁用/排除，避免没有保底可给）。
-  if (!experts.length) experts = BUFF_POOL.filter(function(b){ return b.elKey; });
   if (experts.length){
-    // filter 匿名回调：筛出本局还未抽到过的专属卡，尽量给新鲜感。
     var eFresh = experts.filter(function(b){ return !pickedIds[b.id]; });
     var ep = eFresh.length ? eFresh : experts;
     var e1 = ep[Math.floor(Math.random() * ep.length)];
     out.push(e1); pickedIds[e1.id] = 1;
   }
-  /* —— ② 其余位置：通用卡按稀有度加权；若「没见过的通用卡」还有余量就优先给新的 —— */
-  // filter 匿名回调：通用卡（无 elKey）且允许抽的进入候选池。
-  var pool = BUFF_POOL.filter(function(b){ return !b.elKey && okCard(b); });
-  // filter 匿名回调：通用候选池中尚未抽到过的卡；够补满剩余名额时整体替换候选池。
+  /* —— ② 其余位置：只从“当前局面有用”的通用卡里抽 —— */
+  var pool = BUFF_POOL.filter(function(b){ return !b.elKey && okCard(b) && usefulBuffCard(b, have); });
   var freshPool = pool.filter(function(b){ return !pickedIds[b.id]; });
   if (freshPool.length >= (n - out.length)) pool = freshPool;
+  /* 极端兜底：过滤后不足 3 张时，只补“未禁且未被排除”的通用卡，仍不塞无对应塔的专属卡； */
+  if (pool.length < (n - out.length)){
+    var extra = BUFF_POOL.filter(function(b){ return !b.elKey && okCard(b) && pool.indexOf(b) < 0; });
+    pool = pool.concat(extra);
+  }
   while (out.length < n && pool.length){
     var total = 0, w = [];
-    for (i = 0; i < pool.length; i++){ w[i] = rarityWeight(pool[i].rar, wave); total += w[i]; }
+    for (i = 0; i < pool.length; i++){ w[i] = buffWeightOf(pool[i]); total += w[i]; }
     var r = Math.random() * total, pick = 0;
     for (i = 0; i < pool.length; i++){ r -= w[i]; if (r <= 0){ pick = i; break; } }
     var chosen = pool.splice(pick, 1)[0];
@@ -348,7 +378,7 @@ function showPactChoices(){
     btn.className = 'btn';
     btn.style.cssText = 'padding:13px 15px;font-size:14.5px;width:100%;line-height:1.5;text-align:left;'
       + 'border-color:#ff9a6a;box-shadow:0 0 12px #ff9a6a55;';
-    btn.innerHTML = '<b>' + p.name + '</b><br><span style="font-size:12px;color:#bb9cff">' + p.desc + '</span>';
+    btn.innerHTML = '<b>' + p.name + '</b><br><span style="font-size:12px;color:#FBF9FE">' + p.desc + '</span>';
     // 契约选择点击回调：阻止冒泡→p.apply() 累加契约效果并记入 PACT.taken→重算共鸣/刷新 HUD→
     // 关闭弹层恢复对局→音效/飘字→showBuffChoices() 接着弹本波强化卡三选一。
     btn.addEventListener('click', function(ev){
@@ -375,8 +405,17 @@ function updateBuffHead(){
   var _bt = document.getElementById('buffTitle'), _bs = document.getElementById('buffSub');
   var _ar = archetypeNow();
   if (_bt) _bt.textContent = banMode ? '🚫 选一张禁掉（本局不再出现）' : '选择强化';
-  if (_bs) _bs.innerHTML = '🎯 当前倾向：<b style="color:#ffd76a">' + _ar.name + '</b>　<span style="font-size:11px;color:#bb9cff">'
-    + _ar.hint + '</span><br><span style="font-size:10.5px;color:#8f83b5;">🔄 换一批 ' + rerollLeft + ' 次　🚫 禁卡 ' + banLeft + ' 次</span>';
+  if (_bs){
+    /* P1-05：把套装进度 1/3、2/3 直接显示在选卡面板顶部，避免玩家不知道离套装还差几张。 */
+    var prog = '', pn = 0;
+    for (var pk in ELEM_SETS){
+      var pc = SET_COUNT[pk] || 0;
+      if (pc > 0){ prog += (pn ? '　' : '') + String(ELEM_SETS[pk].name).split(' ')[0] + ' ' + Math.min(pc, 3) + '/3' + (setOn(pk) ? '✅' : ''); pn++; }
+    }
+    _bs.innerHTML = '🎯 当前倾向：<b style="color:#ffd76a">' + _ar.name + '</b>　<span style="font-size:11px;color:#e5dcff">'
+      + _ar.hint + '</span><br><span style="font-size:10.5px;color:#8f83b5;">🔄 换一批 ' + rerollLeft + ' 次　🚫 禁卡 ' + banLeft + ' 次</span>'
+      + (pn ? '<br><span style="font-size:10.5px;color:#8f83b5;">🧩 套装进度：' + prog + '</span>' : '');
+  }
   var _bb = document.getElementById('banBtn');
   if (_bb) _bb.style.outline = banMode ? '2px solid #ffd76a' : 'none';
 }
@@ -391,6 +430,7 @@ function updateBuffHead(){
 // 换一批（耗一次 rerollLeft，排除当前 3 张后 showBuffChoices(ex)）、禁一张（仅切换 banMode 并 updateBuffHead，
 // 绝不重抽——曾修过无限刷新 bug）、商店（closeBuffPanel→openShop）；最后显示 #buffOv。
 function showBuffChoices(excludeIds, reuse){
+  if (typeof hideHint === 'function') hideHint();
   running = false; paused = true;
   setSkipBtnVisible(true);            /* v8.12：强化卡界面才显示「跳过」，并且它是唯一可用的场景 */
   /* v8.26 修毛毛报的「退出商店也会刷新」：从商店回来时必须**沿用原来的 3 张**，
@@ -410,16 +450,21 @@ function showBuffChoices(excludeIds, reuse){
     btn.style.borderColor = rar.color;
     btn.style.boxShadow = '0 0 12px ' + rar.color + '55';
     btn.innerHTML = '<b>' + b.name + '</b><span style="font-size:10px;color:' + rar.color +
-      ';border:1px solid ' + rar.color + ';border-radius:8px;padding:0 5px;margin-left:6px;">' + rar.name + '</span>' +
-      '<br><span style="font-size:12px;color:#bb9cff">' + b.desc + '</span>';
+      ';border:1px solid ' + rar.color + ';border-radius:8px;padding:0 5px;margin-left:6px;background:#1b1338;">' + rar.name + '</span>' +
+      '<br><span style="font-size:12px;color:#FBF9FE">' + b.desc + '</span>';
     // 卡牌点击回调：禁卡模式下消耗一次禁卡名额把该卡本局拉黑并重抽（return 不进 grantCard）；
     // 正常模式走统一 grantCard(b) 生效，并负责教学标记、重算共鸣、刷新 HUD、关闭弹层、恢复对局、音效/飘字。
     btn.addEventListener('click', function(ev){
       ev.stopPropagation();
-      if (banMode && banLeft > 0){             /* v8.7 禁卡模式：点哪张就禁掉哪张，然后重抽 */
+      if (banMode && banLeft > 0){             /* v8.7 禁卡模式：只禁掉并替换这一张，保留另外两张 */
         bannedIds[b.id] = 1; banLeft--; banMode = false;
-        showTip('已禁掉「' + b.name + '」，本局不再出现（还剩 ' + banLeft + ' 次）');
-        SFX.upgrade(); showBuffChoices(); return;
+        var keep = [], ex = {};
+        curPicks.forEach(function(c){ if (c.id !== b.id) keep.push(c); ex[c.id] = 1; });
+        ex[b.id] = 1;
+        var repl = pickBuffs(1, ex);           /* P1-05：只换被禁卡；不再整批重抽三张 */
+        curPicks = repl.length ? keep.concat(repl) : keep;
+        showTip('已禁掉「' + b.name + '」，只替换这一张（还剩 ' + banLeft + ' 次）');
+        SFX.upgrade(); showBuffChoices(undefined, true); return;
       }
       grantCard(b);                            /* v8.6：走统一入口（含套装计数） */
       recalcResonance(); updateHud();
@@ -438,7 +483,7 @@ function showBuffChoices(excludeIds, reuse){
   rerollBtn.id = 'rerollBtn';
   rerollBtn.style.cssText = 'flex:1;padding:9px 6px;font-size:12.5px;'
     + (rerollLeft > 0 ? '' : 'opacity:.45;');
-  rerollBtn.innerHTML = '🔄 换一批<br><span style="font-size:10.5px;color:#bb9cff">剩 ' + rerollLeft + ' 次</span>';
+  rerollBtn.innerHTML = '🔄 换一批<br><span style="font-size:10.5px;color:#FBF9FE">剩 ' + rerollLeft + ' 次</span>';
   // 换一批点击回调：次数为 0 只提示（每 5 波补 1 次由 addDraftTools 负责）；否则扣 1 次，构造 ex 表排除
   // 当前三张，播放音效后 showBuffChoices(ex) 重抽，并提示剩余次数。
   rerollBtn.addEventListener('click', function(ev){
@@ -456,7 +501,7 @@ function showBuffChoices(excludeIds, reuse){
   banBtn.id = 'banBtn';
   banBtn.style.cssText = 'flex:1;padding:9px 6px;font-size:12.5px;'
     + (banLeft > 0 ? '' : 'opacity:.45;');
-  banBtn.innerHTML = '🚫 禁一张<br><span style="font-size:10.5px;color:#bb9cff">剩 ' + banLeft + ' 次</span>';
+  banBtn.innerHTML = '🚫 禁一张<br><span style="font-size:10.5px;color:#FBF9FE">剩 ' + banLeft + ' 次</span>';
   // 禁一张点击回调：没次数只提示；否则仅翻转 banMode 并 updateBuffHead() 改标题/高亮和提示，
   // 不重抽也不扣次数（真正禁掉在点击一张卡时扣 banLeft）；避免曾经点开/取消禁卡模式就白刷新。
   banBtn.addEventListener('click', function(ev){

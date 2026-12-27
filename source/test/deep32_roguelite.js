@@ -1,8 +1,8 @@
 /*
- * v8.7 肉鸽闭环补强专项：① 抽卡工具行（换一批/禁卡/商店三项）：每局起始换一批 3 次、按钮显示剩 3 次，点击扣 1 且三张 id 序列改变，用完后不再变；addDraftTools() 补 1 次并确认波次结算调用；② 每局禁卡 2 次：点「禁一张」进 banMode、点卡片把该 id 记入 bannedIds、扣次数并退出模式，之后 60 次 pickBuffs 不再出它；重开新局清空禁用表与次数；③ 6 种 ARCHETYPES：空手 score0 未成型，堆暴击→暴击流、利息与金币→经济流、九雷塔+攻速→连锁流，面板顶部显示当前倾向与换一批次数；④ 失败也给星核：12 波 0 颗、24 波 ≥1、70 波增量 >5 且结算含“转生 +”；⑤ 结束界面有 retryBtn 并已绑定；全程无异常。
+ * v8.7 肉鸽闭环补强专项：① 抽卡工具行（换一批/禁卡/商店三项）：每局起始换一批 3 次、按钮显示剩 3 次，点击扣 1 且三张 id 序列改变，用完后不再变；addDraftTools() 补 1 次并确认波次结算调用；② 每局禁卡 2 次：点「禁一张」进 banMode、点卡片把该 id 记入 bannedIds、扣次数并退出模式，之后 60 次 pickBuffs 不再出它；重开新局清空禁用表与次数；③ 7 种 ARCHETYPES（P1-05 新增共鸣流）：空手 score0 未成型，堆暴击→暴击流、利息与金币→经济流、九雷塔+攻速→连锁流，面板顶部显示当前倾向与换一批次数；④ 失败也给星核：12 波 0 颗、24 波 ≥1、70 波增量 >5 且结算含“转生 +”；⑤ 结束界面有 retryBtn 并已绑定；全程无异常。
  * 运行：node test/deep32_roguelite.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower/showBuffChoices/pickBuffs/archetypeNow/ARCHETYPES/grantCard/addDraftTools/resetDraftTools/gameOver、getState()（rerollLeft/banLeft/bannedIds/banMode/curPicks）、starcore/addStarcore、setWave/setGold（goldSet）、getTalents、BUFF_POOL、BUFFS_OF、getS（塔/波次/BUFFS/SET_COUNT/lvIndex）与 el，不写文件。
- * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。随机抽卡未固定种子，“换出来不同”“60 次不再出”有极小概率偶然误差；起始次数 3、禁卡 2、流派数 6、星核 20/24/70 阈值是按当前设计锁的。
+ * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。随机抽卡未固定种子，“换出来不同”“60 次不再出”有极小概率偶然误差；起始次数 3、禁卡 2、流派数 7、星核 20/24/70 阈值是按当前设计锁的。
  * 改版注意：抽卡预算/禁卡次数、流派算法、星核按波换算或结束界面按钮 id 改名时要更新测试；不能取消次数耗尽/重开清空检查来掩盖状态泄漏。
  */
 
@@ -101,7 +101,7 @@ ok(!T.getState().bannedIds[victim.id] && T.getState().banLeft === 2 && T.getStat
 // ③ 流派：ARCHETYPES.length===6；新关卡空手 archetypeNow() 应 score===0 且 name 匹配 /未成型/。保留原脚本无操作的 T.getGold=null 赋值；把 getS().BUFFS.crit 设 0.5 后应识别含“暴击流”；重开关卡把 interest=0.32、gold=1.7 后识别“经济流”；再重开在 (0,0..8) 建 9 座 thunder 塔并 BUFFS.rate=1.8 应识别“连锁流”。每次直接写 BUFFS 是受控特征输入，不是真实抽卡得到。最后第 1 关建火塔 showBuffChoices，buffSub._html 必须同时匹配 /当前倾向/ 与 /换一批/（顶部显示倾向与剩余次数）。
 console.log('=== ③ 流派识别：能看出自己在凑什么 ===');
 T.startLevel(0);
-ok(T.ARCHETYPES.length === 6, '共识别 ' + T.ARCHETYPES.length + ' 种流派（' + T.ARCHETYPES.map(function(a){ return a.name; }).join(' ') + '）');
+ok(T.ARCHETYPES.length === 7, '共识别 ' + T.ARCHETYPES.length + ' 种流派（' + T.ARCHETYPES.map(function(a){ return a.name; }).join(' ') + '）');
 var a0 = T.archetypeNow();
 ok(a0.score === 0 && /未成型/.test(a0.name), '空手开局：提示未成型（' + a0.name + '）');
 T.getGold = null;

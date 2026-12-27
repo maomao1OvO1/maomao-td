@@ -89,7 +89,11 @@ function stepSim(d){
       /* 所有队列和场上敌人都空了 → 本波结束。先关 waveActive，再设 2.2 秒休整，然后发奖励。
        * 普通通关判定在下方继续走；无尽模式不会在此结算，而是自动存档、成长并进入选卡。 */
       waveActive = false; waveBreak = 2.2;
-      var bonus = 22 + Math.min(70, wave * 5); goldAdd(bonus);
+      var bonus = 22 + Math.min(70, wave * 5);
+      /* P1-06 首关 BOSS 前货币回收：首关第 6 波起波次奖励 ×0.6（其他关卡/无尽不变）。
+         目的：3 塔满级后 BOSS 前仍有大量闲置金币；回收一部分，让“升级还是多建塔”继续有取舍。 */
+      if (!endless && lvIndex === 0 && wave >= 6) bonus = Math.round(bonus * 0.6);
+      goldAdd(bonus);
       /* 区间：基础 22，加随波次增长的奖励但封顶 70，即单次最多 92 金币。
        * 封顶是为后期经济设上限，避免塔海叠加利息后金币无限膨胀。 */
       if (BUFFS.interest > 0){                                   // v7.4 金库利息
@@ -178,7 +182,7 @@ function syncRefundBtn(){
   var t = sel._tower, b = (t && sel._refundShown) ? document.getElementById('refundBtn') : null;
   if (!b) return;
   if (!(t.fresh > 0)){ b.style.display = 'none'; sel._refundShown = false; return; }
-  b.textContent = '↩ 全额退款（' + Math.ceil(t.fresh) + ' 秒） +' + ELEMS[t.elem].cost;
+  b.textContent = '↩ 全额退款（' + Math.ceil(t.fresh) + ' 秒） +' + (t.paid || ELEMS[t.elem].cost);
 }
 /* 主循环（每帧由 requestAnimationFrame 调用）：算帧间隔、按倍速跑若干子步的 stepSim，再绘制与刷新 HUD */
 /* 浏览器每帧回调入口（末尾 22-boot.js 首帧调度，本函数开头立即预约下一帧）。
@@ -274,9 +278,15 @@ function frame(now){
     if (tipT <= 0 && HINT_ON){
       var te = document.getElementById('tip');
       te.style.color = '#a894d8';
-      te.textContent = '点空地建塔 · 点塔升级/出售 · 相邻不同元素会共鸣';
+      /* 教学关用带 4 个核心操作的长句；普通关（HINT_ON 一般为假）保持原常驻提示。 */
+      te.textContent = (typeof tutorial !== 'undefined' && tutorial && typeof TUT_COACH_TIP !== 'undefined')
+        ? TUT_COACH_TIP
+        : '点空地建塔 · 点塔升级/出售 · 相邻不同元素会共鸣';
     }
   }
-  draw();
+  /* P1-07 低风险性能项：首页/暂停/选卡/失败等覆盖层出现时不再每帧全量 draw()。
+     建塔/升级面板打开时 menuPause=true 但 pvOn=true，仍要绘制射程预览与脉冲，所以单独放行；
+     其余覆盖层（图鉴/帮助/设置等）menuPause=true 且无预览时也跳过。恢复对局/关闭面板后下一帧自动补画。 */
+  if (running && !paused && (pvOn || !menuPause)) draw();
 }
 

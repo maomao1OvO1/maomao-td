@@ -1005,6 +1005,8 @@ var tutorial = false;      /* true = 当前处于教学关（教学关之外恒�
 /* 旧 TUT_STEPS/TUT_TOTAL 任务清单与 tutStep/tutBuffCount/tutSellBase 等步骤计数在 v9.9 弱指引
  * 改造后已无读写方；2026-12-27 清理轮确认安全，连同 tutAdvance/tutTick 等旧步骤代码一并删除。 */
 var TUT_HINT_TXT = '（建议先过教学）';   /* 仅用于清理可能残留的旧后缀，不再追加（毛毛要求：主按钮就叫「开始防御」）*/
+/* 教学关常驻底部提示：用一句短话覆盖 4 个核心操作，弱指引、不强制、不新增波次。 */
+var TUT_COACH_TIP = '先点空地建火焰塔 · ⏸暂停 / ⏩2倍速 / ❄️冰冻在顶部 · 每波结束选一张强化卡';
 /* ══════════════════════════════════════════════════════════════════════════
  * v9.9 弱指引（毛毛要求：「要弱指引，不要强制，让玩家一种是他自己发现的感觉」）
  *
@@ -1021,18 +1023,57 @@ var hintEl = null, hintTimer = 0;
  * @returns {void} 首次调用创建/追加 #hintLine 到 #wrap（缺省 body），后续复用同一元素；
  *   设 className='on' 触发淡入，清掉上一个定时器，再预约 4200ms 后把 className 清空淡出。
  *   CSS 负责 pointer-events:none 不挡点击；不写存档、不改教学状态/战场状态。 */
-function showHint(text){
+/* 计算弱提示条应放在哪：贴到顶部 HUD + 竖屏提示/下一波情报/教学条的下方，绝不压住金币/技能/倍速/暂停/血条。 */
+// 无参数；@returns {number} 相对视口的 top 像素；DOM/计算样式不可用时回退 76。
+function hintTopPx(){
+  var bottom = 0;
+  var ids = ['top', 'rotHint', 'waveInfo', 'tutBar'];
+  for (var i = 0; i < ids.length; i++){
+    var el = document.getElementById(ids[i]);
+    if (!el) continue;
+    try {
+      if (typeof getComputedStyle === 'function'){
+        var cs = getComputedStyle(el);
+        if (cs && (cs.display === 'none' || cs.visibility === 'hidden')) continue;
+      }
+      var r = el.getBoundingClientRect();
+      if (r && r.height > 0 && r.bottom > bottom) bottom = r.bottom;
+    } catch (e) {}
+  }
+  return Math.round((bottom > 0 ? bottom : 68) + 8);
+}
+/* 刷新弱提示条位置（窗口旋转/弹层收放导致 HUD 高度变化时由 resize 监听调用）。 */
+// 无参数、无返回值；hintEl 不存在时为空操作，不改文字/计时。
+function positionHintLine(){
+  if (!hintEl) return;
+  try { hintEl.style.top = hintTopPx() + 'px'; } catch (e) {}
+}
+/* 收起当前弱提示（打开建塔面板或离开关卡时调用，避免提示条盖住被顶置的战场）。 */
+// 无参数、无返回值；只清 className 和计时器，不删除元素。
+function hideHint(){
+  if (!hintEl) return;
+  if (hintTimer){ clearTimeout(hintTimer); hintTimer = 0; }
+  hintEl.className = '';
+}
+/* 在顶部 HUD 下方显示一行弱引导提示（不是强制任务）。
+ * @param {string} text 提示正文（调用方会自行加上 💡 等前缀）；@param {number} [ms] 停留毫秒数（默认 4200）。
+ * @returns {void} 首次调用创建/追加 #hintLine 到 #wrap（缺省 body），后续复用同一元素；
+ *   设 className='on' 触发淡入，清掉上一个定时器，再预约 ms 后把 className 清空淡出。
+ *   CSS 负责 pointer-events:none 不挡点击；不写存档、不改教学状态/战场状态。 */
+function showHint(text, ms){
   if (!hintEl){
     hintEl = document.createElement('div');
     hintEl.id = 'hintLine';
     (document.getElementById('wrap') || document.body).appendChild(hintEl);
   }
   hintEl.textContent = text;
+  positionHintLine();                 /* P1-04：放到顶部 HUD 下方，不遮 HUD */
   hintEl.className = 'on';
   if (hintTimer) clearTimeout(hintTimer);
-  /* 4200ms 定时回调：若提示元素还在，清空 className 触发 CSS 淡出；元素复用不删除。
+  var dur = (typeof ms === 'number' && ms > 0) ? ms : 4200;
+  /* 定时回调：若提示元素还在，清空 className 触发 CSS 淡出；元素复用不删除。
    * 再次 showHint 会先 clearTimeout 旧定时器，避免旧回调提前关闭新提示。 */
-  hintTimer = setTimeout(function(){ if (hintEl) hintEl.className = ''; }, 4200);
+  hintTimer = setTimeout(function(){ if (hintEl) hintEl.className = ''; }, dur);
 }
 /* 同一类弱提示只触发一次。
  * @param {string} key 内存去重键（调用方按提示类别命名）；@param {string} text 提示正文
@@ -1110,7 +1151,7 @@ function tutorialClear(){
  *     initAudio/bgmPlay/startWave/updateHud/updateWaveInfo，首发延迟 6 秒，显示横幅/提示。
  * 它复制而不是调用 startLevel，未调用 resetRunState，也不写正式进度或存档（tutorialClear 才写）。 */
 function startTutorial(){
-  hintOnce('tutOpen', '这张图随便玩、金币给得足 —— 想先搞懂什么就点什么，我不会催你');
+  hintOnce('tutOpen', '⏸暂停 / ⏩2倍速 / ❄️冰冻都在顶部；这张图随便玩、金币给得足，我不会催你');
   tutorial = true;                 /* 先置位：hideAll() 里的 tutBarSync() 依赖它 */
   endless = false;
   lvIndex = 0;                     /* 教学关不属于任何正式关卡：lvIndex 仅作兜底索引 */
@@ -1147,7 +1188,7 @@ function startTutorial(){
   spawnTimer = 6.0;                                    /* 教学关专属：第 1 只怪 6 秒后才出现，先让玩家把塔建起来 */
   tutBarSync();
   showBanner('🎓 新兵训练');
-  showTip('先点战场上的空地，建一座火焰塔');
+  showTip(TUT_COACH_TIP);
   /* v9.9 起任务清单已撤；旧「任务 1/5」飘字因读已空数组曾显示 undefined。
    * 现行欢迎语不依赖任何旧任务数组，只报一句固定文案；旧步骤代码已整段删除。 */
   addFloat(W / 2, H * 0.45, '🎓 新兵训练 · 先点亮你的第一座塔', '#ffd76a');
@@ -1275,6 +1316,12 @@ function startLevel(i, asEndless, noIntro){
   if (noIntro){ running = true; paused = false; }
   else if (endless) showEndlessIntro();
   else showLevelIntro(i);                             /* v8.4：关卡开幕提示（点「开始战斗」才真正开打） */
+  /* P1-01：未完成教学的新玩家首次进第 1 关，直接给一条不阻挡操作的建塔弱提示。
+     只走 showHint（pointer-events:none），8 秒后自动淡出；不弹层、不锁操作、不遮 HUD。 */
+  if (i === 0 && !endless && !(prog && prog.tutorialDone) && !HINT_SEEN.firstBuild){
+    HINT_SEEN.firstBuild = 1;
+    showHint('💡 先点地图空位建塔，至少造 2 座；相邻放不同元素会触发共鸣', 8000);
+  }
 }
 /* 无尽模式：地图固定用第 1 关，波次无上限（WAVES_TOTAL=999），难度沿用原公式继续攀升 */
 /* ===== v5.9 无尽模式中途存档：每波结束自动存一次，也可手动「保存并退出」 ===== */
@@ -1429,7 +1476,7 @@ function resumeGame(){
  * 建塔面板。不清 running/menuPause，也不写存档。调用端 22-boot.js 已限制只在
  * running && !paused 时触发，避免重复调用。 */
 function pauseGame(){
-  paused = true;
+  paused = true; if (typeof hideHint === 'function') hideHint();
   bgmSetVol(0.18);               // 暂停时把 BGM 压低而不是硬停（回来更顺）
   hintBar(false);
   document.getElementById('pauseInfo').textContent = (endless ? '♾ 无尽模式' : (tutorial ? TUTORIAL.name : LEVELS[lvIndex].name))
@@ -1458,6 +1505,7 @@ function pauseGame(){
  *   无尽中途存档；写存储失败由 saveProg 等内部吞掉。 */
 function levelClear(){
   running = false; paused = false;
+  if (typeof hideHint === 'function') hideHint();
   bgmSetVol(0.30);
   var b0 = prog.best[lvIndex] || 0;
   if (wave > b0) prog.best[lvIndex] = wave;
@@ -1508,7 +1556,14 @@ function levelClear(){
 /* 直接开第 1 关的历史快捷入口：无参数无返回值，hideAll 后 startLevel(0)。当前 22-boot.js
  * 把首页 startBtn 绑定到 showLevels（选关地图），源码里没有直接调用本函数；保留供其它
  * 入口/测试调用，不改变行为。 */
-function startGame(){ hideAll(); startLevel(0); }
+function startGame(){
+  /* 首页「开始防御」直达当前可玩关卡：新玩家从第 1 关开始，有进度则进入下一未通关卡。
+     选关仍由「🗺 选关」承担；这里不再先弹一层选关，保证新玩家点完立刻能看到建塔提示。 */
+  var startIdx = 0;
+  if (prog && prog.unlocked > 1) startIdx = Math.min(LEVELS.length - 1, (prog.unlocked | 0) - 1);
+  hideAll();
+  startLevel(startIdx);
+}
 /* 失败结算：记录最高波次、清无尽存档、弹失败面板并给出重试/回首页入口 */
 /* 基地血量归零后的失败结算。无参数、无返回值。副作用：
  *   ① running=false、BGM 音量 0.22；无条件清 isDaily、dailyWeatherLock，避免每日标记
@@ -1527,6 +1582,7 @@ function startGame(){ hideAll(); startLevel(0); }
  *   prog.unlocked，普通关卡失败也不会得星核。 */
 function gameOver(){
   running = false;
+  if (typeof hideHint === 'function') hideHint();
   bgmSetVol(0.22);
   /* 根因修复：无尽每波结束会自动写一份 td_endless_save 中途档，但旧版失败结算从不删除它，
    * 于是基地归零、弹出「防线失守」后，回首页/选关仍出现「继续无尽」，点了又能回到本局上一波末继续打。
@@ -1554,15 +1610,19 @@ function gameOver(){
      v8.7：不到 50 波也按每 20 波 1 颗给（失败不再白打 —— 肉鸽的长线钩子） */
   var gained = 0;
   if (endless){
-    gained = (wave >= 50) ? Math.floor(wave / 10) : Math.floor(wave / 20);
+    gained = starcoreGain(wave);
     if (gained > 0) addStarcore(gained);
   }
   var ebEl = document.getElementById('ovEndless');
   if (ebEl){
+    var gap = nextStarcoreWave(wave);
     ebEl.style.display = endless ? 'block' : 'none';
     ebEl.textContent = '♾ 无尽最高波次 ' + eb
       + (endless ? ('　🏆 本局评分 ' + score + ' · 评分王 ' + bestScore) : '')
-      + (gained > 0 ? ('　🌟 转生 +' + gained + ' 星核（累计 ' + starcore() + '）') : '');
+      + (endless ? (gained > 0
+            ? ('　🌟 转生 +' + gained + ' 星核（累计 ' + starcore() + '）')
+            : '　🌟 本波暂无星核')
+          + (gap ? '；下一档还差 ' + gap + ' 波' : '') : '');
   }
   /* v9.16（毛毛：「星核和无尽模式绑死」）：传承天赋只在**无尽模式**的失败面板出现 ——
      原来这里是无条件 `inline-block`，普通关卡失败也挂着一个「🌟 传承天赋（星核 N）」，
@@ -1572,6 +1632,21 @@ function gameOver(){
     tbEl.style.display = endless ? 'inline-block' : 'none';
     tbEl.textContent = '🌟 传承天赋（星核 ' + starcore() + '）';
   }
+  /* P1-01：失败页给出下一步归因，而不是只写「再来一局」。按当前塔数/升级情况区分新手最常见卡点。 */
+  var nextEl = document.getElementById('ovNext');
+  if (nextEl){
+    var nT = towers.length, upgraded = false;
+    for (var nt = 0; nt < towers.length; nt++) if ((towers[nt].lv || 1) > 1) upgraded = true;
+    var msg;
+    if (nT === 0) msg = '你还没建塔：先点地图空位建 2 座攻击塔；打开建塔面板时战场会自动暂停。';
+    else if (nT === 1) msg = '只建了 1 座塔：再建一座不同元素的塔，相邻会触发共鸣、补上输出。';
+    else if (!upgraded) msg = '还没升级过：点已建塔可升级，升到 Lv3 解锁「精通」二选一。';
+    else msg = '塔和升级都试过了：可多建几座、换一批强化卡，或去教学再练一遍。';
+    nextEl.textContent = msg;
+    nextEl.style.display = 'block';
+  }
+  var tutEl2 = document.getElementById('overTutBtn');
+  if (tutEl2) tutEl2.style.display = tutorial ? 'none' : '';
   tdOvShow('overOv');   // 2026-12-26：失败结算层淡入（running=false、星核/最高波次均已同步处理）
   hideSel();
   SFX.gameover();
@@ -1579,7 +1654,7 @@ function gameOver(){
 /* 窗口尺寸变化回调（浏览器传入 Event，本回调不使用参数，无返回值）：先 resize() 按新窗口
  * 重新计算画布尺寸/布局，再 draw() 立刻重画一帧，避免缩放到下一帧之间出现拉伸/空白。
  * 监听不解除，页面生命周期内常驻。 */
-window.addEventListener('resize', function(){ resize(); draw(); });
+window.addEventListener('resize', function(){ resize(); draw(); if (typeof positionHintLine === 'function') positionHintLine(); });
 /* 模块加载时先按当前窗口算一次尺寸；此时 12-draw.js 等已按序加载，保证首帧前画布不是
  * 默认尺寸。不启动主循环（22-boot.js 末尾才 requestAnimationFrame(frame)）。 */
 resize();

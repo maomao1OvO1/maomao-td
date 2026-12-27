@@ -38,7 +38,8 @@
   /* 页面底板：上、右、下、左的内边距分别为 34/20/40/20px；flex 水平居中 .card。
      背景是固定在顶部偏上的径向渐变（椭圆半径 1100×560px、圆心在水平正中、垂直 -14% 处，从 #1d2233 过渡到 #0a0c11），纯 CSS 无图片。
      正文字号 15px、行高 1.95 照顾中文长文；字体栈优先系统苹方/思源黑体，macOS/WebKit 的字体抗锯齿只影响渲染观感。 */
-  body{margin:0;padding:34px 20px 40px;display:flex;justify-content:center;color:var(--txt);
+  /* P1-04：顶部留出全站固定「← 主站」胶囊（10~54px）的高度，避免压住页面 h1 标题。 */
+  body{margin:0;padding:78px 20px 40px;display:flex;justify-content:center;color:var(--txt);
        background:radial-gradient(1100px 560px at 50% -14%,#1d2233,#0a0c11 64%);
        font:15px/1.95 -apple-system,"PingFang SC","Noto Sans SC",system-ui,sans-serif;
        -webkit-font-smoothing:antialiased}

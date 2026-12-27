@@ -2,7 +2,7 @@
  * v4.0 综合专项：塔的配色/六套造型与毒气泡特效、建塔/塔面板数值透明化、辅助塔只加光环不攻击、难度曲线与 BOSS 前怪物数值、每轮三选一必含元素专精与专属强化生效、普通关卡不显示新手提示（v9.15 只归教学关）、连跑四波稳定性、打开建塔/升级面板时冻结敌人与波次。
  * 运行：node test/deep5.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas；内存源码注入 window.__T 导出关卡/frame/建塔、openBuild/openTower/hideSel、waveComp/pickBuffs/showBuffChoices/statAt/auraBonus/towerStat、ELEMS/LEVELS/ENEMIES、getS 快照与 setGold、el，不写文件。
- * 判定：ok 累计 fail，但本文件没有非零退出处理（fail>0 仍退出 0），需读控制台 ❌ 或汇总。固定数值断言依赖当时的设计（如火塔颜色 #ff5a2a、第一关初始金币 150、normal 血量 72、fast 速度 2.0、1 波≥6 敌、第 2 波有 fast、第 4 波有 armor、成长式含 (wave - 1) * 0.27/lateK/lvDiff）；其中局部强化/专属卡只验“至少一项变化”。
+ * 判定：ok 累计 fail，但本文件没有非零退出处理（fail>0 仍退出 0），需读控制台 ❌ 或汇总。固定数值断言依赖当时的设计（P1-06 后：第一关初始金币 154、第 1 波 4 敌、normal 血量 72、fast 速度 2.0、第 2 波有 fast、第 4 波有 armor、成长式含 (wave - 1) * 0.27/lateK/lvDiff）；局部强化/专属卡只验“至少一项变化”。
  * 改版注意：塔外观、卡池、经济/平衡数值、提示栏规则或面板 DOM 变了时，应确认真实新设计后更新期望，不要取消辅助塔不攻击/面板冻结等行为断言来掩盖回归。
  */
 
@@ -120,22 +120,29 @@ console.log('=== ④ 难度调整 ===');
 // 波次组成辅助：cnt(c) 把波次分组数组每组的数量 g.n 求和并返回总数；has(c,t) 用 some 判断是否存在 type===t 的分组。它们是检查 waveComp 的只读工具，不修改波次。
 function cnt(c){ var s = 0; c.forEach(function(g){ s += g.n; }); return s; }
 function has(c, t){ return c.some(function(g){ return g.type === t; }); }
-ok(cnt(T.waveComp(1)) >= 6, '第 1 波敌人数 = ' + cnt(T.waveComp(1)) + '（原 4）');
+ok(cnt(T.waveComp(1)) === 4, '第 1 波敌人数 = ' + cnt(T.waveComp(1)) + '（P1-06 调为 4，保证单火塔首波不漏）');
 ok(cnt(T.waveComp(5)) >= cnt(T.waveComp(1)) * 2, '第 5 波数量明显增长 = ' + cnt(T.waveComp(5)));
 ok(has(T.waveComp(2), 'fast'), '第 2 波就出现快速怪（原第 3 波）');
 ok(has(T.waveComp(4), 'armor'), '第 4 波出现装甲（原第 5 波）');
-ok(T.LEVELS[0].gold === 150, '第 1 关初始金币 150');
+ok(T.LEVELS[0].gold === 154, '第 1 关初始金币 154（火 76 + 冰 75 = 151，能买两座）');
 ok(typeof T.ELEMS.fire.cost === 'number' && T.ELEMS.fire.cost > 0 && typeof T.ELEMS.thunder.cost === 'number', '建塔费用正常（火 ' + T.ELEMS.fire.cost + ' / 雷 ' + T.ELEMS.thunder.cost + '）');
 ok(T.ENEMIES.normal.hp === 72 && T.ENEMIES.fast.speed === 2.00, '怪物血量/速度（步兵 72 / 疾行 2.0）');
 ok(html.indexOf('(wave - 1) * 0.27') >= 0 && html.indexOf('lateK') >= 0 && html.indexOf('lvDiff') >= 0, '血量成长 0.27 + 二次项封顶(lateK) + 关卡难度系数');
 ok((T.ELEMS.phys.antiArmor || 0) > 0 || (T.ELEMS.phys.pierce || 0) > 0, '物理塔有破甲能力（antiArmor=' + T.ELEMS.phys.antiArmor + ' / pierce=' + T.ELEMS.phys.pierce + '）');
 
-// ⑤ 局部强化：pickBuffs(3) 抽样 30 次，每轮三张里必须至少有一张带 elKey 的元素专精卡（这里用 some 回调 b 检查，概率性测试，种子未固定）。另开局给金币后 showBuffChoices()，按 v8.1 结构断言 #buffList.children 长度为 4（三张卡+底部工具行），工具行 children===3（换一批/禁卡/商店）；点第一张卡后要求 BUFFS.el 至少一个 >1、或 aura>1、或 BUFFS.tw 有专属强化键——兼容 v7.8 首张可能是专属强化，不是精确数量断言。
+// ⑤ 局部强化：P1-05 起 0 塔首手不发专属死卡；有已建塔时仍保底 1 张专属。另开局给金币后 showBuffChoices()，
+// 按 v8.1 结构断言 #buffList.children 长度为 4（三张卡+底部工具行），工具行 children===3（换一批/禁卡/商店）；
+// 点第一张卡后要求专属强化写入 BUFFS.tw（或有元素专精/光环变化）。
 console.log('=== ⑤ 局部强化（元素专精）===');
-var allOk = true;
-for (var k = 0; k < 30; k++){ if (!T.pickBuffs(3).some(function(b){ return b.elKey; })) allOk = false; }
-ok(allOk, '每轮三选一必含一个局部强化（30 次抽样）');
 T.startLevel(0); T.setGold(9999);
+var noEl = true;
+for (var k = 0; k < 30; k++){ if (T.pickBuffs(3).some(function(b){ return b.elKey; })) noEl = false; }
+ok(noEl, '0 塔首手不出现专属死卡（30 次抽样）');
+T.startLevel(0); T.setGold(9999); T.addTower(0, 0, 'fire');
+var allOk = true;
+for (var k = 0; k < 30; k++){ if (!T.pickBuffs(3).some(function(b){ return b.elKey === 'fire'; })) allOk = false; }
+ok(allOk, '有已建火塔时每轮保底一张火专属（30 次抽样）');
+T.startLevel(0); T.setGold(9999); T.addTower(0, 0, 'fire');
 T.showBuffChoices();
 var cards = T.el('buffList').children;
 /* v8.1：强化卡界面末尾追加了「进波间商店」入口按钮 → 断言改为 3 张卡 + 商店按钮 */

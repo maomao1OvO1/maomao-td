@@ -36,7 +36,11 @@ function waveComp(w){
   var late = Math.max(0, w - 6);
   // 普通怪：第1波起就有，数量随波次和 late 双线性增长（5+w+2×late），间隔从 0.84 秒随 late 收紧、最低 0.50 秒。
   // late 后期怪海的“加密”只作用于普通/快速两行；其余新怪用温和阶梯公式避免爆炸。
-  add('normal', 5 + Math.floor(w * 1.00) + late * 2, Math.max(0.50, 0.84 - late * 0.035));
+  /* P1-06：首波 6→5 只（仅第 1 波），让“只建 1 座火焰塔”不因开局必漏 3~4 血劝退；后续波次不变，
+     仍保留“完全不建塔会输”的压力。 */
+  var normalN = 5 + Math.floor(w * 1.00) + late * 2;
+  if (w === 1) normalN = 4;
+  add('normal', normalN, Math.max(0.50, 0.84 - late * 0.035));
   // 疾行者：第2波起，数量 2+floor(0.6w)+late，间隔从 0.62 秒递减、下限 0.42 秒（高速怪用来考验减速/链式）。
   if (w >= 2) add('fast',   2 + Math.floor(w * 0.60) + late, Math.max(0.42, 0.62 - late * 0.02));
   // 装甲（第4波起，间隔1.0秒）和护盾（第6波起，间隔1.15秒）：按波次缓慢线性增长，late 只给部分增量。

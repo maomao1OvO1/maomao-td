@@ -48,7 +48,11 @@ var sel = document.getElementById('sel');
 /* hideSel：收起面板并恢复战斗推进；任何状态下调用都会执行，不检查面板是否已隐藏。
  * 无参数、@returns {undefined}。副作用：把 #sel.style.display 设为 none、menuPause=false、
  * pvClear() 清预览、SFX.panelClose() 尝试发声（无音频上下文时静默）。不清 sel._tower/_px/_py。 */
-function hideSel(){ sel.style.display = 'none'; menuPause = false; pvClear(); SFX.panelClose(); }
+function hideSel(){
+  sel.style.display = 'none'; menuPause = false; pvClear();
+  if (typeof setBoardTopMode === 'function') setBoardTopMode(false);   /* P1-02：收起抽屉后战场回中 */
+  SFX.panelClose();
+}
 /* 摆放建塔/升级面板的位置：自动躲开候选格（候选在左半屏就贴右，反之贴左），竖屏则贴底限高 */
 /* placeMenu：只调整 #sel 的定位/尺寸样式，不改面板内容。
  * @param {number} px 触发面板的指针逻辑像素 X；@param {number} py 指针逻辑像素 Y（本函数实际只用 px 判断左右）。
@@ -79,8 +83,34 @@ function placeMenu(px, py){
     sel.style.width = 'auto';
     sel.style.left = '4px'; sel.style.right = '4px';
     sel.style.top = 'auto'; sel.style.bottom = '6px';
-    sel.style.maxHeight = '58vh';
+    /* P1-02：抽屉最多占视口 45%，且不能盖住已顶置的战场（H - 战场底部 - 间距）。
+       320 这类极矮屏会被 avail 压小，面板内部滚动，但战场/射程圈仍可见。 */
+    var avail = Math.floor(H - (OY + CELL * ROWS) - 14);
+    var cap = Math.floor((window.innerHeight || H) * 0.45);
+    var maxH = Math.max(150, Math.min(cap, avail));
+    sel.style.maxHeight = maxH + 'px';
   }
+}
+/* 生成当前预览的「射程 x 格 · 覆盖 y 格路」文字：建塔面板按元素/全局射程，升级面板按 statAt 口径。
+ * @param {string} elem 塔元素；@param {object|null} tower 已有塔（建塔传 null）；@param {number} c/r 预览格；@returns {string}。 */
+function pvInfoText(elem, tower, c, r){
+  if (!CELL) return '';
+  var rad = 0;
+  if (tower) rad = statAt(tower, tower.lv).range * CELL;
+  else if (elem && ELEMS[elem]) rad = pvRangePx(elem, null);
+  else return '';
+  return '射程 ' + (rad / CELL).toFixed(1) + ' 格 · 覆盖 ' + pvCoverCount(c, r, rad) + ' 格路';
+}
+/* 取面板里那行射程文字元素（用 class，不用 id：同一份源码里两处面板会生成同名节点，
+   静态审计会把 selPvInfo 当成重复 id）。 */
+function findPvInfoEl(){
+  try { return (sel.querySelector ? sel.querySelector('.selPvInfo') : null); } catch (e) { return null; }
+}
+/* 同步选卡面板里那行射程文字（玩家在塔卡间滑动时更新）。 */
+function syncPvInfo(elem){
+  if (!sel._pvInfoEl) return;
+  var c = sel.dataset.c | 0, r = sel.dataset.r | 0;
+  sel._pvInfoEl.textContent = pvInfoText(elem, null, c, r);
 }
 /* 生成塔属性的一行文字（伤害/攻速/射程/特殊机制），建塔卡与升级面板共用 */
 /* statLine：用 ELEMS 的 1 级基础数据加上简化的每级线性成长，生成新手可读的数值摘要。
@@ -211,10 +241,13 @@ function buildCard(k){
  * 本函数也不校验金币、路径、占用或裂隙；调用前的 pointerdown 只检查边界、非路径与是否已有塔，
  * 并未在点击分支里检查裂隙。 */
 function openBuild(c, r, px, py){
-  var keys = Object.keys(ELEMS), html = '<div class="t">⏸ 已暂停 · 选择塔 · 可上下滑动查看全部</div><div class="cards">';
+  var pvElemNow = pvElem || pvLastElem || 'fire';
+  var pvInfo = pvInfoText(pvElemNow, null, c, r);
+  var keys = Object.keys(ELEMS), html = '<div class="t">⏸ 已暂停 · 选择塔' + (pvInfo ? ' · <span class="selPvInfo">' + pvInfo + '</span>' : '') + ' · 可上下滑动查看全部</div><div class="cards">';
   for (var i = 0; i < keys.length; i++) html += buildCard(keys[i]);
   html += '</div>';
   sel.innerHTML = html;
+  sel._pvInfoEl = findPvInfoEl();
   sel._refundShown = false;
   sel.style.display = 'block'; placeMenu(px, py);
   SFX.panelOpen();
@@ -302,8 +335,8 @@ function openTower(t, px, py){
     } else if (!t.spec){
       specHtml = '<div class="ce" style="margin:3px 0 0;color:#ffd76a">🔀 选择精通分支（<b>互斥</b>，选定不可改）</div>'
         + '<div class="row" style="margin-top:4px">'
-        + '<button data-spec="dmg" style="padding:8px">🔥 强化弹头<br><span style="font-size:11px;color:#bb9cff">伤害 +40%</span></button>'
-        + '<button data-spec="rate" style="padding:8px">⚡ 超载循环<br><span style="font-size:11px;color:#bb9cff">攻速 +35%</span></button>'
+        + '<button data-spec="dmg" style="padding:8px">🔥 强化弹头<br><span style="font-size:11px;color:#FBF9FE">伤害 +40%</span></button>'
+        + '<button data-spec="rate" style="padding:8px">⚡ 超载循环<br><span style="font-size:11px;color:#FBF9FE">攻速 +35%</span></button>'
         + '</div>';
     } else {
       specHtml = '<div class="ce" style="margin:3px 0 0;color:#8ff0ff">🔀 精通：' +
@@ -314,10 +347,11 @@ function openTower(t, px, py){
   /* 下面把上面准备好的各段拼成一整张面板并写入 #sel：共鸣标签 → 每级专属成长 → 体系档位 →
    * 当前属性/伤害估算 → 随机词条 → 精通 → 辅助光环 → 下一级预览 → 升级/出售按钮 → 悔棋全退按钮。
    * 升级按钮在金币不足或 Lv6 时只把 opacity 调到 .38（视觉提示，按钮仍可点，click 分支会再校验）；
-   * 出售金额取 sellValue(t)（累计投入的 60%）。全额退款按钮只在 t.fresh>0 的 5 秒窗口内出现，
-   * 倒计时显示 Math.ceil(t.fresh) 秒；注意这里加号后的金额显示的是 ELEMS[t.elem].cost，
-   * 而点击退款分支实际退的是 t.paid（建塔实付，动态造价时两者可能不同），本任务只记录不改口径。 */
-  sel.innerHTML = '<div class="t">⏸ ' + d.icon + ' ' + d.name + ' Lv' + t.lv + '</div>' + res + upLine + sysTxt
+   * 出售金额取 sellValue(t)（累计投入的 60%）。全额退款按钮只在 t.fresh>0 的 5 秒窗口内出现；
+   * P1-06：退款金额改为显示 t.paid（建塔实付，动态造价时才是真正退回的钱），与退款分支一致。 */
+  var pvInfoT = pvInfoText(t.elem, t, t.c, t.r);
+  sel.innerHTML = '<div class="t">⏸ ' + d.icon + ' ' + d.name + ' Lv' + t.lv
+    + (pvInfoT ? ' · <span class="selPvInfo">' + pvInfoT + '</span>' : '') + '</div>' + res + upLine + sysTxt
     + '<div class="cs" style="margin:2px 0 3px">' + curTxt + '</div>'
     + dmgBox
     + affixHtml
@@ -329,8 +363,9 @@ function openTower(t, px, py){
     + '<button class="sell" data-sell="1">出售<br><span style="color:#ffb0b0">+' + sv + '</span></button>'
     + '</div>'
     + (t.fresh > 0
-        ? ('<div class="row" style="margin-top:6px"><button class="refund" id="refundBtn" data-refund="1">↩ 全额退款（' + Math.ceil(t.fresh) + ' 秒）<br><span style="color:#ffe6a6">+' + d.cost + '</span></button></div>')
+        ? ('<div class="row" style="margin-top:6px"><button class="refund" id="refundBtn" data-refund="1">↩ 全额退款（' + Math.ceil(t.fresh) + ' 秒）<br><span style="color:#ffe6a6">+' + (t.paid || d.cost) + '</span></button></div>')
         : '');
+  sel._pvInfoEl = findPvInfoEl();
   sel._refundShown = (t.fresh > 0);
   sel.style.display = 'block'; placeMenu(px, py);
 }
@@ -492,7 +527,11 @@ function shieldPanelFromTap(){
    * 预览上次选择/默认 fire 的塔射程（pvLastElem 由建房成功或悬停卡牌更新）；再调原始 ob 填卡与显示，
    * 最后再 placeMenu 一次确保位置正确。 */
   openBuild = function(c, r, px, py){
+    if (typeof tutorial !== 'undefined' && tutorial) hintOnce('tutPause', '⏸ 打开面板时战场会自动暂停；顶部暂停按钮也能随时停下');
     sel.dataset.c = c; sel.dataset.r = r; menuPause = true;
+    if (typeof hideHint === 'function') hideHint();   /* 提示条让位，别盖住选中格/射程圈 */
+    setBoardTopMode(W <= H);                 /* P1-02：竖屏先把战场顶到上方，再算抽屉位置 */
+    layout();
     pvAt(c, r, pvLastElem, null);            // 建塔面板：候选格中心亮射程圈（默认沿用上次建的塔型）
     ob(c, r, px, py); placeMenu(px, py);
     shieldPanelFromTap();                    // 挡住开面板这一下手指抬起补发的 click（否则会直接点到塔卡）
@@ -502,7 +541,11 @@ function shieldPanelFromTap(){
    * @returns {undefined}。副作用：sel._tower=t 供 click 分支读；menuPause=true 冻结；pvAt(t.c,t.r,t.elem,t)
    * 用这座塔当前等级/共鸣计算真实射程圈；调用原始 ot 生成面板 HTML，再 placeMenu 定位。 */
   openTower = function(t, px, py){
+    if (typeof tutorial !== 'undefined' && tutorial) hintOnce('tutPause', '⏸ 打开面板时战场会自动暂停；顶部暂停按钮也能随时停下');
     sel._tower = t; menuPause = true;
+    if (typeof hideHint === 'function') hideHint();   /* 提示条让位，别盖住选中格/射程圈 */
+    setBoardTopMode(W <= H);                 /* P1-02：竖屏先把战场顶到上方，再算抽屉位置 */
+    layout();
     pvAt(t.c, t.r, t.elem, t);               // 升级面板：该塔位置亮射程圈（按当前等级/共鸣算）
     ot(t, px, py); placeMenu(px, py);
     shieldPanelFromTap();                    // 同理挡住同一次点击的兼容 click，避免刚点开塔就被自动升级/出售
@@ -517,7 +560,7 @@ function shieldPanelFromTap(){
 function pvFocusFrom(ev){
   var el = ev && ev.target;
   var b = (el && el.closest) ? el.closest('button[data-mk]') : null;
-  if (b && b.dataset && b.dataset.mk){ pvElem = b.dataset.mk; pvLastElem = pvElem; }
+  if (b && b.dataset && b.dataset.mk){ pvElem = b.dataset.mk; pvLastElem = pvElem; syncPvInfo(pvElem); }
 }
 /* pointerover 在指针每次进入某元素（含其子元素）时触发，用来发现「开始悬停/换卡」；
  * pointermove 在悬停滑动过程中持续触发，保证手指沿多张卡划过时预览跟着变。两者都冒泡到 sel，

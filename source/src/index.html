@@ -204,7 +204,7 @@
     </div>
     <div class="home-foot">守住基地 · 元素相邻触发共鸣</div>
     <!-- v9.16 支持作者入口（主界面页脚 · 低调小字）——v9.0 像素风重构时丢过一次，已补回 -->
-    <div class="home-support" id="supportBtn">💛 喜欢这个小游戏？支持作者</div>
+    <button type="button" class="home-support" id="supportBtn">💛 喜欢这个小游戏？支持作者</button>
   </div>
 </div>
 <!-- v8.23 版本信息面板：点主界面右上角的版本号打开，再点一下关上（方便别人反馈 bug 时报版本与环境）-->
@@ -217,10 +217,10 @@
   <button class="btn" id="verCopyBtn" style="padding:10px 26px;font-size:14px;background:rgba(30,80,60,.9);border-color:rgba(140,240,180,.5)">📋 复制全部信息</button>
   <button class="btn" id="verCloseBtn" style="margin-top:6px;padding:10px 32px;font-size:15px;background:rgba(40,60,100,.85)">关 闭</button>
 </div>
-<!-- ===== 弹层：玩法说明 helpOv ===== 静态长文（基本玩法、造价、索敌、八座塔、共鸣机制等）-->
+<!-- ===== 弹层：玩法说明 helpOv ===== 静态长文（基本玩法、造价、索敌、九座塔、共鸣机制等）-->
 <!-- 区块：玩法说明弹层 #helpOv（内容是静态写在本文件的长文，不来自 JS 数据表；01-base.css 的 .el/.el b/.el i 负责排版，本容器里的 .el 用行内 max-width:520px 覆盖基础 330px；
      #helpBtn 与 #helpBackBtn 由 22-boot.js 绑定：打开本层、返回首页并收起本层）。
-     本层正文是历史静态文案，与现行数据表已有出入：④ 仍写「八座塔的分工」（ELEMS 现为 9 座，第 9 座机枪未写入正文）；⑩ 写「5 张地图…波数 10~18」（LEVELS 现为 15 关、10~38 波）；其余数值请以 src/js 的数据表为准。正文不改，仅在此提示。 -->
+     本层正文已与现行数据表对齐（9 座塔 / 15 关 / 10~38 波）；若后续再改数据表，请同步此处与 docs/manual.md。 -->
 <div class="ov hidden" id="helpOv">
   <h1>玩法说明</h1>
   <div class="sub">在路径两侧布置元素塔，阻止敌人抵达终点 · 基地 20 血</div>
@@ -239,7 +239,7 @@
     <i>🎯狙击塔例外</i>：它优先锁定<b>医疗兵 / 精英队长 / BOSS</b> 这类高价值目标。<br>
     <i>刚出生的怪有 3 秒【出生护盾】</i>（受伤仅 15%），所以别指望在起点就把它们秒了。<br><br>
 
-    <b>④ 八座塔的分工</b><br>
+    <b>④ 九座塔的分工</b><br>
     🎯 <i>狙击</i>：射程 4.5 格、单发 95 伤害，专点高价值目标（对单 ★★★★★）<br>
     💥 <i>榴弹</i>：溅射 2.2 格超大范围，怪海杀手（对群 ★★★★★）<br>
     ⚡ <i>雷电</i>：链式弹射 5 个目标，密集队列最爽（对群 ★★★★）<br>
@@ -247,7 +247,8 @@
     🔨 <i>物理</i>：单伤最高的纯输出，对有甲敌人 +35%（对单 ★★★★）<br>
     🔥 <i>火焰</i>：命中点 1 格溅射，全能过渡（对单 ★★ / 对群 ★★★）<br>
     ❄️ <i>冰霜</i>：伤害最低，但命中点一圈全部减速（控场 ★★）<br>
-    📡 <i>辅助</i>：自己不攻击，给相邻塔 +25% 伤害、+18% 攻速<br><br>
+    📡 <i>辅助</i>：自己不攻击，给相邻塔 +25% 伤害、+18% 攻速<br>
+    🔫 <i>机枪</i>：单发 6 伤害、攻速 0.16 秒，高频低伤，专克「壁垒兵」的单次减伤与「硬化」词缀（对单 ★★★ / 对群 ★★）<br><br>
 
     <b>⑤ 元素共鸣（核心原创机制）</b><br>
     相邻的<b>不同元素</b>塔触发组合，<b>同元素相邻</b>则「共振」（伤害+35%、射程+15%）：<br>
@@ -278,7 +279,7 @@
     下次进选关页会看到「💾 继续无尽 · 第 N 波」，接着打就行。<br><br>
 
     <b>⑩ 关卡与星级</b><br>
-    5 张地图（直廊/双弯/回环/迷宫/螺旋），波数 10~18，每关难度按路径长度单独校准。<br>
+    15 张地图（第 1 关「直廊」到第 15 关，含双入口关卡），波数 10~38，每关难度按路径长度单独校准。<br>
     通关按剩余基地血量评星：≥18 血 3★、≥12 血 2★、其余 1★；选关页显示历史最好星数。
   </div>
   <button class="btn" id="helpBackBtn">返 回</button>
@@ -324,14 +325,14 @@
   <button class="btn" id="nextBtn">下一关</button>
   <button class="btn" id="toLevelsBtn2" style="margin-top:6px;padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回选关</button>
   <!-- v9.16 支持作者入口（通关结算 · 低调小字）-->
-  <div class="sub support-line" id="clearSupport">💛 玩得开心？支持作者</div>
+  <button type="button" class="sub support-line" id="clearSupport">💛 玩得开心？支持作者</button>
 </div>
 <!-- TUTORIAL_PATCH_V1：教学完成弹窗（独立于 #clearOv → 不触发选关/下一关流程，不写 prog.unlocked / best）-->
 <!-- ===== 弹层：教学完成 tutDoneOv ===== 独立于通关结算，不触发选关流程、不写正式进度 -->
 <!-- 区块：教学完成弹层 #tutDoneOv（独立于 #clearOv；20-book.js 的教学完成流程写 #tutDoneInfo；22-boot.js 绑定 #tutGoBtn 进入第 1 关、#tutAgainBtn 再练一次、#tutHomeBtn 返回首页；不写正式通关进度/解锁。样式同 .ov 通用规则 + 04-pixel.css 的弹层覆盖）。 -->
 <div class="ov hidden" id="tutDoneOv">
   <h1>🎓 教学完成</h1>
-  <div class="sub" style="color:#ffd76a">建塔 → 共鸣 → 升级 → 强化 → 守家，你已经全部走通</div>
+  <div class="sub" style="color:#ffd76a">建塔 → 共鸣 → 升级 → 强化，你已经都体验过了；实战里随时可以再回来练</div>
   <div class="sub" id="tutDoneInfo">--</div>
   <button class="btn" id="tutGoBtn">▶ 进入第 1 关</button>
   <button class="btn" id="tutAgainBtn" style="margin-top:6px;padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">🎓 再练一次</button>
@@ -356,7 +357,7 @@
   <div id="lvMapWrap" style="width:100%;overflow-x:auto;overflow-y:hidden;-webkit-overflow-scrolling:touch;padding:2px 0 0;">
     <div id="lvList" style="display:flex;align-items:flex-start;gap:0;padding:6px 22px 12px;min-width:max-content;"></div>
   </div>
-  <div class="sub" style="font-size:10.5px;opacity:.72;margin-top:1px;">← 左右滑动查看全部 15 张地图 · 点圆形节点进入关卡 →</div>
+  <div class="sub" style="font-size:10.5px;opacity:.72;margin-top:1px;">← 左右滑动查看全部 15 张地图 · 点方形节点进入关卡 →</div>
   <button class="btn" id="lvBackBtn" style="margin-top:6px;padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回首页</button>
 </div>
 <!-- ===== 弹层：更新提示 updOv ===== 检查到新版本时弹出，展示版本说明并提供下载入口 -->
@@ -385,11 +386,13 @@
   <div class="sub">坚持到 <b id="ovWave" style="color:#ffd76a;font-size:20px">1</b> 波</div>
   <div class="sub" style="font-size:12px">击杀 <span id="ovKills">0</span> · 建塔 <span id="ovTowers">0</span> · 最高波次 <span id="ovBest">0</span></div>
   <div class="sub" id="ovEndless" style="display:none;font-size:13px;color:#ffd76a;">♾ 无尽最高波次 0</div>
+  <div class="sub" id="ovNext" style="display:none;font-size:12.5px;color:#ffd76a;line-height:1.55;max-width:420px;"></div>
   <button class="btn" id="talentBtn" style="display:none;margin-top:6px;font-size:13px;">🌟 传承天赋（星核 0）</button>
   <button class="btn" id="retryBtn" style="margin-top:6px;font-size:14px;border-color:rgba(140,240,180,.55);background:linear-gradient(180deg,rgba(20,90,66,.95),rgba(12,54,40,.95));color:#c8ffe4;">🔁 立刻重开本关</button>
-  <button class="btn" id="againBtn">再来一局</button>
+  <button class="btn" id="againBtn">🗺 返回选关</button>
+  <button class="btn" id="overTutBtn" style="margin-top:6px;font-size:14px;background:rgba(40,60,100,.85)">🎓 去教学</button>
   <!-- v9.16 支持作者入口（失败结算 · 低调小字）-->
-  <div class="sub support-line" id="overSupport">💛 打得不顺？去作者的 GitHub 主页看看</div>
+  <button type="button" class="sub support-line" id="overSupport">💛 打得不顺？去作者的 GitHub 主页看看</button>
 </div>
 <!-- ===== 弹层：设置 setOv ===== 音效/音乐/画质/敌人美术/文字详略、清档、存档码导入导出 -->
 <!-- 区块：设置弹层 #setOv（设置读写与按钮同步在 15-settings.js：loadSettings()/saveSettings()/syncSetBtns()/showSet()/hideSet() 等；#setSfxBtn 音效、#setMusBtn 音乐、#setFxBtn 画质、#setArtBtn 敌人美术、#setBriefBtn 文字模式、#setClearBtn 清除进度、#setBackBtn 返回）。

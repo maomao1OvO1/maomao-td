@@ -417,7 +417,10 @@ function killEnemy(e, idx){
     addRing(e.x, e.y, '#4fe060', CELL * 1.5, 0.5);
   }
   /* v5.5：精英队长掉落双倍金币 */
-  var g2 = Math.round(e.gold * BUFFS.gold * (e.dblGold ? 2 : 1) * (PACT.gold || 1)) + (e.stolen || 0);   /* v8.0：契约金币倍率 + 盗金贼连本带利吐回 */
+  /* P1-06 首关 BOSS 前货币回收：第 1 关第 6 波起击杀金币 ×0.88（只影响首关普通模式，其他关与无尽不变）；
+     不让 3 塔满级后金币一路空转到 BOSS 前，后期升级变得更需要取舍。盗金贼赃款不参与此折扣。 */
+  var lateGoldK = (!endless && lvIndex === 0 && wave >= 6) ? 0.88 : 1;
+  var g2 = Math.round(e.gold * BUFFS.gold * (e.dblGold ? 2 : 1) * (PACT.gold || 1) * lateGoldK) + (e.stolen || 0);   /* v8.0：契约金币倍率 + 盗金贼连本带利吐回 */
   goldAdd(g2); kills++;
   var comboPrevTier = comboTier(comboCount);
   comboCount++; comboT = 2.2;

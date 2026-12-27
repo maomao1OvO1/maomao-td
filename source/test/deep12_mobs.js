@@ -251,13 +251,15 @@ ok(rises >= 2, '10 秒内周期性冲锋 ' + rises + ' 次（每 5 秒一次）'
 ok(Math.abs(tMax - 1.5) < 0.06, '单次冲锋持续 ≈ 1.5 秒（实测 ' + tMax.toFixed(2) + '）');
 ok(sawIdle && cdSeen > 0, '冲锋结束后 chargingT 归零并进入 3.5 秒冷却（回到非冲锋状态）');
 
-// ⑦ 前期回归：oldComp(w) 是打补丁前的原始波次公式冻结副本（不调用游戏，只做对照）：add(t,n,gap) 在 n>0 时 push {type,n,gap}；late=max(0,w−6)，normal 数量 5+floor(w×1)+late×2，gap=max(0.50,0.84−late×0.035)；w≥2 加 fast 2+floor(w×0.60)+late，gap=max(0.42,0.62−late×0.02)；w≥4 加 armor 1+floor(w×0.45)+floor(late×0.4)，gap1；w≥6 加 shield 1+floor(w×0.38)+floor(late×0.3)，gap1.15；w%10===0 加 boss 1，gap1.7；返回 g。对 w=1..4 用 JSON.stringify(T.waveComp(w)) 与 oldComp(w) 比较必须全等；并把四波所有 g.type 收集 early，NEW5.every(t=>early.indexOf(t)<0) 为真（前四波完全未引入五种新怪，保证前期难度不突变）。
-console.log('=== ⑦ 第 1-4 波 waveComp 与旧版完全一致（不引入前期难度）===');
+// ⑦ 前期回归：oldComp(w) 是当前公式的冻结副本（不调用游戏，只做对照；P1-06 把第 1 波 normal 数改为 4）：add(t,n,gap) 在 n>0 时 push {type,n,gap}；late=max(0,w−6)，normal 数量 5+floor(w×1)+late×2（w=1 为 4），gap=max(0.50,0.84−late×0.035)；w≥2 加 fast 2+floor(w×0.60)+late，gap=max(0.42,0.62−late×0.02)；w≥4 加 armor 1+floor(w×0.45)+floor(late×0.4)，gap1；w≥6 加 shield 1+floor(w×0.38)+floor(late×0.3)，gap1.15；w%10===0 加 boss 1，gap1.7；返回 g。对 w=1..4 用 JSON.stringify(T.waveComp(w)) 与 oldComp(w) 比较必须全等；并把四波所有 g.type 收集 early，NEW5.every(t=>early.indexOf(t)<0) 为真（前四波完全未引入五种新怪，保证前期难度不突变）。
+console.log('=== ⑦ 第 1-4 波 waveComp 与冻结副本完全一致（第 1 波按 P1-06 调为 4 只）===');
 function oldComp(w){                              // 补丁前的原始公式（冻结副本）
   var g = [];
   function add(t, n, gap){ if (n > 0) g.push({ type:t, n:n, gap:gap }); }
   var late = Math.max(0, w - 6);
-  add('normal', 5 + Math.floor(w * 1.00) + late * 2, Math.max(0.50, 0.84 - late * 0.035));
+  var normalN = 5 + Math.floor(w * 1.00) + late * 2;
+  if (w === 1) normalN = 4;
+  add('normal', normalN, Math.max(0.50, 0.84 - late * 0.035));
   if (w >= 2) add('fast',   2 + Math.floor(w * 0.60) + late, Math.max(0.42, 0.62 - late * 0.02));
   if (w >= 4) add('armor',  1 + Math.floor(w * 0.45) + Math.floor(late * 0.4), 1.00);
   if (w >= 6) add('shield', 1 + Math.floor(w * 0.38) + Math.floor(late * 0.3), 1.15);

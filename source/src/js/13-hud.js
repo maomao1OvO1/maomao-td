@@ -254,11 +254,15 @@ function swBodyHtml(){
   h += '<div class="swSec"><div class="swT">🧩 已激活套装 · ' + sets.length + '</div>';
   if (!sets.length){
     h += '<div style="font-size:10.5px;color:#7c6f9e;">集齐 3 张同元素专属卡即激活</div>';
-  } else {
-    for (i = 0; i < sets.length; i++){
-      h += '<div style="font-size:11px;color:#ffd76a;font-weight:700;">' + sets[i].name + '</div>'
-        + '<div class="udesc" style="font-size:10px;color:#a894d8;line-height:1.4;">' + sets[i].desc + '</div>';
-    }
+  }
+  /* P1-05：不只显示已激活，也把 1/3、2/3 的进度列出来，玩家能看到离套装还差几张。 */
+  for (k in ELEM_SETS){
+    var pc = SET_COUNT[k] || 0;
+    if (pc <= 0 && !setOn(k)) continue;
+    var nShow = Math.min(pc, 3);
+    h += '<div style="font-size:11px;color:' + (setOn(k) ? '#ffd76a' : '#dcd2ff') + ';font-weight:700;">'
+      + ELEM_SETS[k].name + '　' + nShow + '/3' + (setOn(k) ? ' ✅ 已激活' : '') + '</div>'
+      + (setOn(k) ? '<div class="udesc" style="font-size:10px;color:#a894d8;line-height:1.4;">' + ELEM_SETS[k].desc + '</div>' : '');
   }
   h += '</div>';
   return h;
@@ -293,7 +297,7 @@ function updateSideBar(){
              PACT.gold, PACT.bossEvery].join('|');
   for (var i = 0; i < SIDE_MAIN.length; i++) sig += '|' + BUFFS[SIDE_MAIN[i].k];
   for (var j = 0; j < SIDE_EXTRA.length; j++) sig += '|' + BUFFS[SIDE_EXTRA[j].k];
-  for (var k in ELEM_SETS) sig += '|' + (setOn(k) ? 1 : 0);
+  for (var k in ELEM_SETS) sig += '|' + (setOn(k) ? 1 : 0) + ':' + (SET_COUNT[k] || 0);
   sig += '|' + (runCards.length ? (runCards[runCards.length - 1].name || '') : '');
   if (sig === sideSig) return;
   sideSig = sig;

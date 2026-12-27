@@ -121,7 +121,7 @@ function pvRing(x, y, rad, color, alpha, lw, fill){
  * 并重跑构建与 test/。不要把拐点写成斜线——buildPath 用 Math.sign 同时累加行列，会把斜段标记成对角格。
  */
 var LEVELS = [
-  { name:'1 · 直廊', waves:10, gold:150, diff:0.78,
+  { name:'1 · 直廊', waves:10, gold:154, diff:0.78,
     path:[[0,1],[14,1],[14,4],[1,4],[1,7],[15,7],[15,9]] },
   { name:'2 · 双弯', waves:12, gold:172, diff:0.95,
     path:[[0,2],[13,2],[13,6],[2,6],[2,9],[15,9]] },

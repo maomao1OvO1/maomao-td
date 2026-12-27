@@ -1,5 +1,5 @@
 /*
- * v8.0 无尽改造专项：① 敌人血量每波×1.09 的缓慢不封顶曲线（旧版 105 波后冻结；150/105 比值应接近 1.09^45 误差<2%，正式关卡 1 波仍 72×首关 diff）；② 无尽契约 PACT：每 5 波三选一、必选（隐藏跳过），点选立即改倍率并记 taken；血×2/护甲+0.12/数量×1.25 真进敌人；③ 双 BOSS（10 波 1 只、20/40 波 2 只、8 波没有）、悬赏契约 bossEvery=8 提前到 8/16/24 波；盗金贼 12 波起登场且后期更多；④ 盗金贼偷金并击杀吐回，账本仍是精确字符串；⑤ 无尽结束写冲波评分 td_endless_score（>42000）并只保留最高；⑥ 普通/无尽重开清空契约；普通关卡不弹契约且开局仍 20 血/150 金；全程无异常。
+ * v8.0 无尽改造专项：① 敌人血量每波×1.09 的缓慢不封顶曲线（旧版 105 波后冻结；150/105 比值应接近 1.09^45 误差<2%，正式关卡 1 波仍 72×首关 diff）；② 无尽契约 PACT：每 5 波三选一、必选（隐藏跳过），点选立即改倍率并记 taken；血×2/护甲+0.12/数量×1.25 真进敌人；③ 双 BOSS（10 波 1 只、20/40 波 2 只、8 波没有）、悬赏契约 bossEvery=8 提前到 8/16/24 波；盗金贼 12 波起登场且后期更多；④ 盗金贼偷金并击杀吐回，账本仍是精确字符串；⑤ 无尽结束写冲波评分 td_endless_score（>42000）并只保留最高；⑥ 普通/无尽重开清空契约；普通关卡不弹契约且开局仍 20 血/154 金；全程无异常。
  * 运行：node test/deep25_endless_v8.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs、自带假 DOM/Canvas、内存 localStorage LS；内存注入 window.__T 导出 startLevel/startEndless/frame/spawnEnemy/killEnemy/updateMobSkills/waveComp/gameOver/showPactChoices/showBuffChoices/pactReset/goldText、getPACT() 取 PACT 对象（可直接改倍率做受控实验）、setWave/setGold（走 goldSet）、clearE、addTower、getS、el、LEVELS/ELEMS/ENEMIES，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。所有倍率为近似容差（血比 0.01、护甲 1e-6、期望血量比 2%），其余多为严格值/文本匹配；波次曲线 1.09 的幂、BOSS 每 10/8 波、盗金贼 12 波起是当前平衡设计。
@@ -164,12 +164,12 @@ T.getPACT().hp = 2.5;
 T.startEndless();
 ok(T.getPACT().hp === 1, '无尽重新开局也清空契约');
 
-// ⑧ 普通关隔离：源码需含带 endless 条件的完整片段 if (endless && wave % 5 === 0){ showPactChoices(); return; }，确认普通关不会弹契约；startLevel(0) 后 MAXHP===20、goldText==='150'。最后要求 errs 为空、汇总 fail（>0 则 exit(1)）。
+// ⑧ 普通关隔离：源码需含带 endless 条件的完整片段 if (endless && wave % 5 === 0){ showPactChoices(); return; }，确认普通关不会弹契约；startLevel(0) 后 MAXHP===20、goldText==='154'。最后要求 errs 为空、汇总 fail（>0 则 exit(1)）。
 console.log('=== ⑧ 正式关卡完全不受影响（只有无尽会弹契约）===');
 ok(html.indexOf("if (endless && wave % 5 === 0){ showPactChoices(); return; }") >= 0,
    '契约触发带 endless 判定，普通关卡不会弹');
 T.startLevel(0);
-ok(T.getS().MAXHP === 20 && T.goldText() === '150', '第 1 关开局仍是 20 血 / 150 金币');
+ok(T.getS().MAXHP === 20 && T.goldText() === '154', '第 1 关开局仍是 20 血 / 154 金币');
 
 ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');

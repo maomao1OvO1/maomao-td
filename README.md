@@ -16,7 +16,7 @@
 ## 游戏内容（当前 v9.19 / versionCode 109）
 
 - **9 座塔**（不同元素/定位），**91 种元素共鸣**（两两 21 + 三元素 35 + 四元素 35），同元素相邻触发共振
-- **15 个关卡**、**76 张强化卡**、**6 种天气**、**4 个主动技能**、**8 个元素套装**、**14 个成就**
+- **15 个关卡**、**76 张强化卡**、**6 种天气**、**4 个主动技能**、**9 个元素套装**、**14 个成就**
 - **无尽模式**（中途存档/续玩/最佳波次）、**每日挑战**、**图鉴**、**教学**、**离线存档码**导入/导出
 - 纯 Canvas 像素美术 + Web Audio 合成音效/BGM；无广告、无内购、不锁内容
 - 核心玩法离线可玩；联网只用于可选的版本更新检查（支持页的 GitHub 主页链接仅点击时跳转）
@@ -33,7 +33,7 @@
 │   │   ├── build.js       # 构建脚本：src/ → game.html
 │   │   ├── css/           # 4 个样式表（base/responsive/home/pixel）
 │   │   └── js/            # 22 个模块（01-core … 22-boot）
-│   ├── test/              # 59 个 Node 自动化测试脚本
+│   ├── test/              # 60 个 Node 自动化测试脚本
 │   ├── patches/           # 开发历史补丁/记录（历史留档，不参与运行）
 │   ├── README.md          # 源码/数据/改造详细说明
 │   └── _split_game.*      # 历史拆分脚本（留档）
@@ -67,15 +67,15 @@ node source/src/build.js /tmp/game.html
 
 ## 测试
 
-59 个 Node 测试脚本（不需要浏览器；把游戏代码注入假 DOM 运行，覆盖通关、存档、塔/卡数值、图鉴、无尽、每日、支持页等）：
+60 个 Node 测试脚本（不需要浏览器；把游戏代码注入假 DOM 运行，覆盖通关、存档、塔/卡数值、图鉴、无尽、每日、支持页等）：
 
 ```bash
 cd source
 node test/deep4.js game.html          # 单跑一套（deep4 = 完整通关）
-for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套 59 个
+for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套 60 个
 ```
 
-当前迁移基线：**59/59 通过**（2026-12-28 实测，Node 24 / Android Termux）。测试读的是单文件 `source/game.html`；改完 `source/src/` 先构建再跑测试。
+当前迁移基线：**60/60 通过**（2026-12-28 实测，Node 24 / Android Termux）。测试读的是单文件 `source/game.html`；改完 `source/src/` 先构建再跑测试。
 
 ## 下载（APK / 源码包）
 

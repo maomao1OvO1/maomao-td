@@ -235,7 +235,8 @@ function hitEnemy(t, e, st, def, isChain){
   /* TOWERS_V6_PATCH 物理塔：antiArmor = 对有甲目标 +35%（取代原 pierce 穿甲）
      v7.8：再加上专属强化 tw.antiArmor（不改变原来 tw 为空时的数值） */
   var antiK = (def.antiArmor || 0) + ((tw && tw.antiArmor) || 0) + ((t.elem === 'phys') ? wxEff('physAntiArmor') : 0)
-            + ((t.elem === 'phys' && setOn('phys')) ? 0.30 : 0);   /* v8.3 铁潮 + v8.6 破军套装 */
+            + ((t.elem === 'phys' && setOn('phys')) ? 0.30 : 0)
+            + ((t.elem === 'gatling' && setOn('gatling')) ? 0.30 : 0);   /* v8.3 铁潮 + 破军/弹链套装 */
   var antiMul = (antiK && (e.armor || 0) > 0) ? (1 + antiK) : 1;
   var comboMul = 1 + Math.min(comboCount, 40) * 0.02 * (1 + BUFFS.combo);   // 连杀加成
   /* 碎冰：本塔暴击率 +15% ｜ v7.8：狙击/物理等专属卡可再加本塔暴击率 */

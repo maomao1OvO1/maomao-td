@@ -154,7 +154,7 @@ ok(twHtml.indexOf('热震') >= 0 && twHtml.indexOf('等离子') >= 0 && twHtml.i
   ok(twHtml.indexOf('（相邻 📡 辅助塔）') >= 0, '攻击塔标注增幅场（抽样 ' + k + '）');
 });
 
-// ⑤ 返回：fire bookBackBtn 后 bookOv 隐藏、startOv 恢复显示、menuPause 等于打开前 pauseBefore；startBtn/setBtn1 仍有 click 监听器；fire startBtn 应进选关页 #levelsOv 可见，再 fire lvBackBtn 回首页，证明既有首页流程未被图鉴入口破坏。
+// ⑤ 返回：fire bookBackBtn 后 bookOv 隐藏、startOv 恢复显示、menuPause 等于打开前 pauseBefore；startBtn/setBtn1 仍有 click 监听器；P1-01 起 fire startBtn 直接进入第 1 关（不走选关页），而 levelsBtn 仍进选关，再 lvBackBtn 回首页。
 console.log('=== ⑤ 关闭：回首页 + menuPause 原样恢复 ===');
 T.el('bookBackBtn').fire('click');
 ok(T.el('bookOv')._hidden === true, '点「返回」后 #bookOv 隐藏');
@@ -163,7 +163,10 @@ ok(T.getS().menuPause === pauseBefore, 'menuPause 恢复为打开前的值（' +
 ok(T.el('startBtn')._handlers.click !== undefined && T.el('setBtn1')._handlers.click !== undefined,
    '首页原有按钮绑定未被破坏');
 T.el('startBtn').fire('click');
-ok(T.el('levelsOv')._hidden === false, '点「开始防守」仍能进选关页（既有流程未受影响）');
+ok(T.el('levelsOv')._hidden === true && T.getS().running === true && T.getS().lvIndex === 0,
+   '点「开始防御」直接进入第 1 关（新玩家 5 秒内能看到建塔提示）');
+T.el('levelsBtn').fire('click');
+ok(T.el('levelsOv')._hidden === false, '「选关」按钮仍能进选关页');
 T.el('lvBackBtn').fire('click');
 ok(T.el('startOv')._hidden === false, '选关页返回首页正常');
 

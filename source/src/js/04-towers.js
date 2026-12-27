@@ -221,8 +221,10 @@ function resetDraftTools(){
 // 每过一档波次补 1 次换牌：无参数、无返回值；只让 rerollLeft++，不直接刷新当前手牌。
 function addDraftTools(){ rerollLeft += 1; }                       /* 每 5 波补一次「换一批」 */
 var ARCHETYPES = [
-  /* 六种流派评分器（界面文案提示用，不直接给战斗加成）：每个 score 回调无参数，返回数值评分；
+  /* 七种流派评分器（界面文案提示用，不直接给战斗加成）：每个 score 回调无参数，返回数值评分；
    * 评分越高 archetypeNow() 越优先显示该流派。以下逐项解释回调的计分来源：
+   * 共鸣流（P1-05 新增）：已激活套装数×2 + 带共鸣/共振标签的塔数（封顶 4）+ 已拿共鸣增幅(+1)；
+   *   破军等套装成型时不会被只有一座雷塔的“连锁流”误标，真正按元素相邻/套装判定。
    * 灼烧流：套装计数 fire+poison、毒伤加成每 0.3 计 1（封顶 3）、溅射伤害加成每 0.4 计 1（封顶 3）。
    * 连锁流：thunder 套装数 + 场上雷电塔数（封顶 3）+ 全局攻速超过 1 的部分每 0.2 计 1（封顶 4）。
    * 永冻流：ice 套装数 + 场上冰霜塔数（封顶 3）+ 减速时长加成每 0.3 计 1（封顶 3）。
@@ -231,6 +233,18 @@ var ARCHETYPES = [
    *         建塔折扣每 0.15 计 1（封顶 2）。
    * 塔海流：塔数÷6 向下取整（封顶 6）。
   */
+  { name:'✨ 共鸣流', hint:'异元素相邻 + 套装联动',
+    // 匿名 score 回调：激活套装数×2 + 有共鸣/共振标签的塔数（封顶4）+ BUFFS.reso 已加成（+1）；只读全局。
+    score:function(){
+      var nSet = 0, k2;
+      for (k2 in ELEM_SETS) if (setOn(k2)) nSet++;
+      var nRes = 0;
+      for (var ti = 0; ti < towers.length; ti++){
+        var rr = towers[ti].res;
+        if (rr && rr.tags && rr.tags.length) nRes++;
+      }
+      return nSet * 2 + Math.min(4, nRes) + ((BUFFS.reso || 1) > 1.0001 ? 1 : 0);
+    } },
   { name:'🔥 灼烧流', hint:'火塔溅射 + 毒伤叠加',
     // 匿名 score 回调：套装 fire/poison 数 + 毒伤加成每0.3计1(封顶3) + 溅射增伤每0.4计1(封顶3)；只读全局。
     score:function(){ return (SET_COUNT.fire || 0) + (SET_COUNT.poison || 0)
@@ -276,12 +290,12 @@ function archetypeNow(){
    毛毛发的方案里「让卡牌选择更有意义」那一条：集齐 3 张同元素的专属强化卡 → 激活该元素套装。
    套装是「构筑目标」：逼玩家在抽卡时主动往某个方向凑，而不是无脑拿最高稀有度。 */
 /* ELEM_SETS 字段：key（fire/ice/thunder/poison/phys/support/sniper/mortar，必须与 BUFFS.sets、
- * SET_COUNT 和 BUFF_CARDS 的 elKey 对齐；当前没有 gatling 套装）；name 激活横幅/提示名；desc 展示说明。
+ * SET_COUNT 和 BUFF_CARDS 的 elKey 对齐；9 座塔各有一套）；name 激活横幅/提示名；desc 展示说明。
  * 激活：grantCard() 为 card.elKey 增加 SET_COUNT，checkElemSets() 在 SET_COUNT[k] >= SET_NEED(3) 时
  * 把 BUFFS.sets[k]=1（“3 张同元素专属卡”，不是 3 座塔——旧注释口径以实际代码为准）。实际效果分散在：
  * fire 溅射半径×1.3（09-fire hitEnemy）、ice 对被减速目标暴击率+20%、thunder elemAt 中 chainK=1、
  * poison 中毒死亡传播 1.5 格（08-boss killEnemy）、phys 对护甲目标额外+30%、support 光环×1.5、
- * sniper 暴击倍率 2.5→3.2、mortar 溅射半径×1.3/伤害×1.25。新增/改 key 必须同时补对应分支和强化卡池，
+ * sniper 暴击倍率 2.5→3.2、mortar 溅射半径×1.3/伤害×1.25、gatling 对带甲目标无视 30% 护甲。新增/改 key 必须同时补对应分支和强化卡池，
  * 否则 desc 与规则会脱节；改完同步 manual.md 并重建/测试。
  */
 var ELEM_SETS = {
@@ -292,7 +306,8 @@ var ELEM_SETS = {
   phys:    { name:'🔨 破军套装', desc:'物理塔对有护甲目标再 +30%' },
   support: { name:'📡 共鸣套装', desc:'辅助塔光环效果 +50%' },
   sniper:  { name:'🎯 狙击套装', desc:'暴击伤害从 2.5 倍提升到 3.2 倍' },
-  mortar:  { name:'💥 轰炸套装', desc:'榴弹塔溅射半径 +30%、溅射伤害 +25%' }
+  mortar:  { name:'💥 轰炸套装', desc:'榴弹塔溅射半径 +30%、溅射伤害 +25%' },
+  gatling: { name:'🔫 弹链套装', desc:'机枪塔无视敌人 30% 护甲' }
 };
 /* ===== v8.21 成就系统（方案里的「缺少长期目标系统」→ 补齐）=====
    14 个成就，覆盖通关 / 无尽 / 构筑 / 收藏四条线。
@@ -968,10 +983,11 @@ function wxReset(){ weather = 'none'; wxIdx = 0; nextWeather = pickWeather(); }
 // dailyWeatherLock 每日锁定的天气 key（独立于调试 WX_LOCK，startWave 优先读它）。
 var isDaily = false, dailySeed = 0, dailyMods = null, dailyWeatherLock = null;
 /* 今日种子 = 年月日拼成的整数（如 20260913）；每日挑战与种子分享都用它 */
-// 无参数；@returns {number} 本地时间的 YYYYMMDD 整数（月+1、日用两位拼到 10000/100 位）；无副作用。
+// 无参数；@returns {number} Asia/Shanghai（UTC+8）的 YYYYMMDD 整数（月+1、日用两位拼到 10000/100 位）；无副作用。
+// P1-05 修复：旧实现用设备本地时区，UTC 环境会比上海早一天；这里固定 +8 小时后取 UTC 年月日，全世界同一天。
 function todaySeed(){
-  var d = new Date();
-  return d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+  var d = new Date(Date.now() + 8 * 3600 * 1000);
+  return d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 }
 /* 由种子推导每日挑战的固定修正：天气锁定、敌人血量/金币/数量倍率、指定关卡（同一天全世界一致）*/
 // @param {number} seed 年月日种子整数；@returns {{weather:string,hp:number,gold:number,count:number,lv:number}}。
@@ -1084,6 +1100,22 @@ function rollAffix(){ return AFFIX_POOL[Math.floor(Math.random() * AFFIX_POOL.le
 /* ===== v8.2 转生 / 巅峰：给「撑不下去」之后一个长期目标 =====
    无尽撑到 50 波起可以转生，按波数拿到「星核」，星核换成永久天赋（每局开局自动生效）。
    注意：天赋是永久成长，只影响「你自己变强」，不改敌人曲线 —— 曲线仍然会赢你，只是把极限往后推。 */
+/* 无尽失败结算可获得的星核数：与 gameOver 的结算共用同一口径。
+ * 20~49 波每 20 波 1 颗；50 波起每 10 波 1 颗（按当前波次向下取整，不是增量）。
+ * @param {number} w 当前波数（整数，1 起）；@returns {number} 非负整数；纯计算、无副作用。 */
+function starcoreGain(w){
+  return (w >= 50) ? Math.floor(w / 10) : Math.floor(w / 20);
+}
+/* 距下一档星核还差多少波：找第一个 starcoreGain 比当前波次更高的波数。
+ * 说明：49→50 波会从 2 颗跳到 5 颗，所以“下一颗”按下一档结算波数显示。
+ * @param {number} w 当前波数；@returns {number} 还差波数；没有更高档时返回 0；纯计算。 */
+function nextStarcoreWave(w){
+  var cur = starcoreGain(w);
+  for (var n = (w | 0) + 1; n <= (w | 0) + 100; n++){
+    if (starcoreGain(n) > cur) return n - (w | 0);
+  }
+  return 0;
+}
 /* TALENT_DEF 字段：id 唯一键（talents 对象与本地存储读取的键）；name/desc 展示；max 最高等级（整数）；
  * cost 每升 1 级要花的星核数（所有等级同价，不递增）。效果：gold 开局 +50 金币/级；hp 基地上限 +2/级
  * （开局生命回满到新上限）；dmg 全塔伤害 +0.05/级；coin 击杀金币倍率 +0.10/级。由 renderTalents 购买、
@@ -1142,8 +1174,14 @@ function applyTalents(){
 function renderTalents(){
   lastPanel = 'talent';
   var el = document.getElementById('buffList');
+  var nextGap = nextStarcoreWave(wave || 0);
+  var curGain = starcoreGain(wave || 0);
   var h = '<div style="font-size:13.5px;font-weight:700;color:#ffd76a;text-align:center;margin-bottom:4px;">🌟 传承天赋 · 星核 ' + starcore() + '</div>'
-    + '<div style="font-size:11px;color:#a894d8;text-align:center;margin-bottom:7px;">无尽撑到 50 波起可转生：每 10 波 = 1 星核（永久生效，每局开局自动应用）</div>';
+    + '<div style="font-size:11px;color:#a894d8;text-align:center;margin-bottom:7px;line-height:1.55;">'
+    + '无尽失败结算：20–49 波每 20 波 1 星核；50 波起每 10 波 1 星核<br>'
+    + '当前第 ' + (wave || 0) + ' 波可结算 <b style="color:#ffd76a">' + curGain + '</b> 颗'
+    + (nextGap ? ('；下一档还差 <b style="color:#ffd76a">' + nextGap + '</b> 波（第 ' + ((wave | 0) + nextGap) + ' 波）') : '')
+    + '<br>永久生效，每局开局自动应用</div>';
   el.innerHTML = h;
   // 匿名遍历回调：为每项天赋创建按钮；内部按当前 talents 等级与 td.max/td.cost 渲染并注册购买点击回调。
   TALENT_DEF.forEach(function(td){
@@ -1154,7 +1192,7 @@ function renderTalents(){
       + ((maxed || starcore() < td.cost) ? 'opacity:.45;' : '');
     btn.innerHTML = '<b>' + td.name + '</b><span style="float:right;color:#ffd76a;">'
       + (maxed ? '已满级 Lv' + lv : ('Lv' + lv + '/' + td.max + '　升级 ' + td.cost + ' 星核')) + '</span>'
-      + '<br><span class="udesc" style="font-size:12px;color:#bb9cff">' + td.desc + '</span>';
+      + '<br><span class="udesc" style="font-size:12px;color:#FBF9FE">' + td.desc + '</span>';
     // 天赋购买按钮点击回调：阻止冒泡；满级或星核不足时只提示并返回；否则扣星核、升级并保存、
     // 播升级音效、就地重渲染面板，并提示提升要到下一局才生效（闭包里的 lv 是本次渲染时的旧等级）。
     btn.addEventListener('click', function(ev){
@@ -1172,18 +1210,37 @@ function renderTalents(){
   close.className = 'btn';
   close.style.cssText = 'padding:10px 14px;font-size:13px;width:100%;margin-top:6px;';
   close.innerHTML = '✅ 关闭';
-  // 天赋面板关闭按钮点击回调：阻止冒泡并 closeBuffPanel() 隐藏弹层/清理选卡状态，不改对局暂停状态。
+  // 天赋面板关闭按钮点击回调：阻止冒泡，关闭面板后按进入来源恢复失败页/首页。
   close.addEventListener('click', function(ev){
     ev.stopPropagation();
     closeBuffPanel();
+    if (talentReturnOv){
+      var back = document.getElementById(talentReturnOv);
+      talentReturnOv = null;
+      if (back && !running) tdOvShow(back);
+    }
   });
   el.appendChild(close);
 }
 /* 打开天赋面板（复用 buffOv 弹层），先渲染再显示 */
 // 无参数、无返回值；副作用：setSkipBtnVisible(false)（天赋不是三选一，禁止跳过领金币）、renderTalents()
 // 重写列表、移除 #buffOv 的 hidden；不改 running/paused（由调用流程决定）。
+var talentReturnOv = null;             /* 天赋面板关闭后要恢复的层：'overOv' 或 'startOv' */
 function openTalents(){
+  /* 根因修复（P1-03）：天赋复用 #buffOv，原来只显示 #buffOv，没有隐藏后置同 z-index 的 #overOv，
+     导致无尽失败页点「传承天赋」后仍被失败层盖住。进入前记住来源，先 hideAll() 收起失败页/首页，
+     再显示天赋；关闭后按来源恢复对应层。 */
+  var overEl = document.getElementById('overOv');
+  var startEl = document.getElementById('startOv');
+  var from = (overEl && !overEl.classList.contains('hidden')) ? 'overOv'
+           : ((startEl && !startEl.classList.contains('hidden')) ? 'startOv' : null);
+  talentReturnOv = from;
+  hideAll();                          /* 收起 overOv/startOv 等全屏层并复位 menuPause */
   setSkipBtnVisible(false);           /* v8.12：天赋面板不算选卡状态 */
+  var bt = document.getElementById('buffTitle');
+  if (bt) bt.textContent = '🌟 传承天赋';
+  var bs = document.getElementById('buffSub');
+  if (bs) bs.innerHTML = '星核来自无尽模式失败结算 · 永久生效，每局开局自动应用';
   renderTalents();
   tdOvShow('buffOv');                 /* 2026-12-26：淡入 */
 }
@@ -1404,7 +1461,7 @@ function renderShop(){
       + (can ? '' : 'opacity:.45;');
     btn.innerHTML = '<b>' + item.name + '</b><span style="float:right;color:#ffd76a;">'
       + (item.sold ? '已售罄' : (price + ' 金')) + '</span>'
-      + '<br><span class="udesc" style="font-size:12px;color:#bb9cff">' + item.desc + '</span>';
+      + '<br><span class="udesc" style="font-size:12px;color:#FBF9FE">' + item.desc + '</span>';
     // 商品购买点击回调：阻止冒泡；已售直接返回；重新算价并比较金币；成功后扣款、立即应用效果并标已售，
     // 重算共鸣/刷新 HUD/播金币音效、飘购买文字，再重绘商店（不自动补货，售罄后可刷新）。
     btn.addEventListener('click', function(ev){
@@ -1435,7 +1492,7 @@ function renderShop(){
   var lv = document.createElement('button');
   lv.className = 'btn';
   lv.style.cssText = 'flex:1;padding:10px;font-size:13px;';
-  lv.innerHTML = '🚪 离开商店<br><span style="color:#bb9cff">回去选强化卡</span>';
+  lv.innerHTML = '🚪 离开商店<br><span style="color:#FBF9FE">回去选强化卡</span>';
   // 离开商店点击回调：关闭当前弹层后以 reuse=true 返回原来的三张强化卡（绝不重新抽卡，保留玩家已看到的选择）。
   lv.addEventListener('click', function(ev){
     ev.stopPropagation();
@@ -1684,6 +1741,7 @@ function addTower(c, r, elem){
   updateHud();
   SFX.build();
   hintOnce('build', '相邻放不同元素的塔会【共鸣】—— 试试在旁边建座别的元素');
+  if (tutorial) hintOnce('tutTools', '⏩ 顶部可切 2 倍速 · ❄️ 冰冻技能能全屏冻住敌人（冷却 26 秒）');
   if (t.res && t.res.tags.length){
     addFloat(cx(c), cy(r) - CELL * 0.6, '共鸣 ' + t.res.tags.join('+') + '  伤害×' + t.res.dmgMul, '#8ff0ff');
     hintOnce('reso', '共鸣成立！一共 91 种组合 —— 图鉴里「共鸣」页可以慢慢查');

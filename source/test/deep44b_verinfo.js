@@ -64,8 +64,8 @@ ok(T.el('homeVer')._handlers.click !== undefined, '主界面版本号 #homeVer �
 ok(/#homeVer\{[^}]*cursor:pointer/.test(html.replace(/\s+/g, '')), '版本号样式带手型光标（一眼看出能点）');
 ok(/id="homeVer"[^>]*>v[0-9]/.test(html), '版本号已在构建时注入真实版本号（不再是占位符，构建脚本负责）');
 ok(html.indexOf('max-height:640px') > 0, '★ 新增 640px 档压缩规则（原来只有 480px 档，横屏手机 540px 高时不生效 → 内容被裁）');
-// 截取 640px 媒体查询后的 1600 字符并去掉空白，用正则核对 .logo、home-stats.st、home-menu.btn 在压缩档里分别有 clamp 字号、padding 调整；这是源码启发式校验，改 CSS 排版/命名时需要同步维护。
-var _mq = html.slice(html.indexOf('@media (max-height:640px)'), html.indexOf('@media (max-height:640px)') + 1600).replace(/\s+/g, '');
+// 截取 640px 媒体查询后的 2200 字符并去掉空白，用正则核对 .logo、home-stats.st、home-menu.btn 在压缩档里分别有 clamp 字号、padding 调整；这是源码启发式校验，改 CSS 排版/命名时需要同步维护。
+var _mq = html.slice(html.indexOf('@media (max-height:640px)'), html.indexOf('@media (max-height:640px)') + 2200).replace(/\s+/g, '');
 ok(/\.logo\{font-size:clamp/.test(_mq) && /home-stats\.st\{padding/.test(_mq) && /home-menu\.btn\{padding:7px4px/.test(_mq),
    '压缩档里把 logo / 战绩胶囊 / 网格瓦片都压扁了（保证一屏放得下）');
 

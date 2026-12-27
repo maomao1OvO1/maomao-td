@@ -202,6 +202,10 @@ function statAt(t, lv){
      不是乘区，只在 hitEnemy 里单独处理；这里只取 dmgMul / rangeMul / rateMul 三个倍率 */
   var r = t.res || { dmgMul:1, rateMul:1, rangeMul:1 };
   var resoK = 1 + (r.dmgMul - 1) * BUFFS.reso;
+  /* P1-06 共鸣软上限：2.0×以内全额保留“小簇共鸣”的爽感；超过 2.0 的部分按 50% 折算，
+     最终伤害乘区封顶 2.4×。避免 2×3 角落异元素堆叠无限叠乘，同时保留 2~3 塔共鸣的收益。 */
+  if (resoK > 2.0) resoK = 2.0 + (resoK - 2.0) * 0.5;
+  if (resoK > 2.4) resoK = 2.4;
   var elKB = (BUFFS.el && BUFFS.el[t.elem]) ? BUFFS.el[t.elem] : 1;
   var elK = 1 + (elKB - 1) * (1 + (BUFFS.elBoost || 0));      // v7.4 元素超载：专精收益放大
   var au = auraBonus(t);

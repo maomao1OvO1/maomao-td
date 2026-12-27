@@ -43,16 +43,19 @@
    * @param {Function} fn 无参点击回调，本函数会代它阻止事件冒泡后调用；不向 fn 传事件对象
    * @returns {void} 只挂监听，不立即执行回调；监听为 click */
   function on(id, fn){ var el = document.getElementById(id); if (el) el.addEventListener('click', function(e){ e.stopPropagation(); fn(); }); }
-  /* 首页「▶ 开始防御」：进入选关地图（不是直接开始某关）。showLevels 内部会 hideAll。 */
-  on('startBtn', function(){ showLevels(); });
+  /* 首页「▶ 开始防御」：直接进入当前可玩关卡（新玩家即第 1 关；有进度则续下一未通关卡）。
+     选关仍可通过「🗺 选关」进入；这样新玩家第一次点击就能在 5 秒内看到建塔提示。 */
+  on('startBtn', function(){ startGame(); });
   /* 结算页的「再来/返回」类按钮：同样回到选关地图。 */
   on('againBtn', function(){ showLevels(); });
+  /* 失败页的「🎓 去教学」：复用首页的新手教学入口，帮助没建塔/不会升级的新玩家补课。 */
+  on('overTutBtn', function(){ startTutorial(); });
   /* 打开永久天赋面板（消耗星核的转生成长由 openTalents 负责）。 */
   on('talentBtn', function(){ openTalents(); });   /* v8.2 转生天赋面板 */
   /* 失败页「重试」：无尽就开新无尽局，否则以 lvIndex 指定关卡重开；|0 把索引规整为整数。
    * 最后 hideAll 收起失败层，start* 已负责重置战场与显示开幕层。 */
   on('retryBtn', function(){                          /* v8.7 失败后立刻重开（不用回首页重新点） */
-    if (endless) startEndless(); else startLevel(lvIndex | 0);
+    if (tutorial) startTutorial(); else if (endless) startEndless(); else startLevel(lvIndex | 0);
     hideAll();
   });
   /* 关卡/无尽开幕层「开始战斗」：只藏开幕层并恢复运行；last=0 让下一帧不拿旧时间差计算。 */

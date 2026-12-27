@@ -121,13 +121,13 @@ ok(T.goldText() === '0', 'NaN / Infinity 增量被安全忽略（' + T.goldText(
 T.goldSet('不是数字');
 ok(T.goldText() === '0', '脏数据兜底不崩（' + T.goldText() + '）');
 
-// ⑧ 普通关兼容：startLevel(0) 后 goldText==='150' 且兼容视图 getS().gold===150；取火塔当前造价 c0 建塔后 goldText 必须为 String(150-c0)，小额下与旧逻辑一致。最后要求 errs 为空、汇总 fail（>0 则 exit(1)）。
+// ⑧ 普通关兼容：P1-06 后 startLevel(0) 初始 154 金；取火塔当前造价 c0 建塔后 goldText 必须为 String(154-c0)，小额下与旧逻辑一致。最后要求 errs 为空、汇总 fail（>0 则 exit(1)）。
 console.log('=== ⑧ 普通关卡流程仍然正常（不因精确记账改变玩法）===');
 T.startLevel(0);
-ok(T.goldText() === '150' && T.getS().gold === 150, '第 1 关开局 150 金币');
+ok(T.goldText() === '154' && T.getS().gold === 154, '第 1 关开局 154 金币');
 var c0 = T.towerCost('fire');
 T.addTower(0, 0, 'fire');
-ok(T.goldText() === String(150 - c0), '小额下扣费与原逻辑一致（150 → ' + T.goldText() + '）');
+ok(T.goldText() === String(154 - c0), '小额下扣费与原逻辑一致（154 → ' + T.goldText() + '）');
 
 ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');

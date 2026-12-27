@@ -109,7 +109,7 @@ ok(html.indexOf('本关主动技能') < 0, '开幕弹层已停用（v9.15）：�
 // ③ 集卡：Object.keys(ELEM_SETS).length===8、SET_NEED===3；fireCards=BUFF_POOL.filter(c=>c.elKey==='fire') 至少 3 张。startLevel(0) 后依次 grantCard(fireCards[0])→未激活且 SET_COUNT.fire===1；grant fireCards[1]→setOn('fire') 仍假；grant 第 3 张→setOn('fire') 真。再 startLevel(0)，对一张通用卡 !elKey 取 genCard 连 grant 三次，SET_COUNT.fire 仍假且键数为 0（通用卡不推进套装）；再重开一局后 SET_COUNT 键数 0 且 setOn('fire') 假（进度清零）。
 console.log('=== ③ 套装卡：集 3 张同元素专属卡激活 ===');
 T.startLevel(0);
-ok(Object.keys(T.ELEM_SETS).length === 8, '共 8 个元素套装（' + Object.keys(T.ELEM_SETS).map(function(k){ return T.ELEM_SETS[k].name; }).join(' ') + '）');
+ok(Object.keys(T.ELEM_SETS).length === 9, '共 9 个元素套装（含机枪弹链；' + Object.keys(T.ELEM_SETS).map(function(k){ return T.ELEM_SETS[k].name; }).join(' ') + '）');
 ok(T.SET_NEED === 3, '每个套装需要集齐 ' + T.SET_NEED + ' 张同元素专属卡');
 var fireCards = T.BUFF_POOL.filter(function(c){ return c.elKey === 'fire'; });
 ok(fireCards.length >= 3, '火焰塔专属卡有 ' + fireCards.length + ' 张（够凑套装）');

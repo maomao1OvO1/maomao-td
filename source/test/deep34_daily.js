@@ -50,11 +50,11 @@ var T = global.window.__T;
 var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
-// ① 种子与规则：todaySeed() 应等于 new Date() 按本地 getFullYear×10000+(getMonth+1)×100+getDate 拼出的数字。同 seed 两次 buildDailyMods 的 weather/hp/gold/lv 完全相同；天气键在 WEATHER_KEYS；hp 在 [1,1.4]、gold 在 [1,1.45]、lv 是 0..LEVELS.length−1 的有效索引；dailyDesc(m1) 须含 /天气锁定/ 与 /敌人血量/。另对 20260913–20260920 八个固定日期计算 mods，用 weather+'/'+hp.toFixed(2) 去重，至少 4 种组合，说明不是每天都一样（有被当前算法命中的可能）。
+// ① 种子与规则：P1-05 起 todaySeed() 固定按 Asia/Shanghai（UTC+8）取年月日，不再受设备本地时区影响。同 seed 两次 buildDailyMods 的 weather/hp/gold/lv 完全相同；天气键在 WEATHER_KEYS；hp 在 [1,1.4]、gold 在 [1,1.45]、lv 是 0..LEVELS.length−1 的有效索引；dailyDesc(m1) 须含 /天气锁定/ 与 /敌人血量/。另对 20260913–20260920 八个固定日期计算 mods，用 weather+'/'+hp.toFixed(2) 去重，至少 4 种组合，说明不是每天都一样（有被当前算法命中的可能）。
 console.log('=== ① 种子与挑战规则：同一天完全一致 ===');
 var seed = T.todaySeed();
-var d = new Date();
-var expect = d.getFullYear() * 10000 + (d.getMonth() + 1) * 100 + d.getDate();
+var d = new Date(Date.now() + 8 * 3600 * 1000);
+var expect = d.getUTCFullYear() * 10000 + (d.getUTCMonth() + 1) * 100 + d.getUTCDate();
 ok(seed === expect, '今日种子 = 日期数字 #' + seed + '（同一天所有玩家一致）');
 var m1 = T.buildDailyMods(seed), m2 = T.buildDailyMods(seed);
 ok(m1.weather === m2.weather && m1.hp === m2.hp && m1.gold === m2.gold && m1.lv === m2.lv,

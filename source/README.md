@@ -65,7 +65,7 @@ node src/build.js          # 把 src/ 拼回 ../game.html
 | 15 个关卡（波数 / 初始金币 / 难度 / 路径） | `var LEVELS = [` | `js/04-towers.js` |
 | 6 种天气 | `var WEATHERS = {` | `js/10-waves.js` |
 | 4 个主动技能 | `var SKILLS = [` | `js/04-towers.js` |
-| 8 个元素套装 | `var ELEM_SETS = {` | `js/04-towers.js` |
+| 9 个元素套装 | `var ELEM_SETS = {` | `js/04-towers.js` |
 | 14 个成就 | `var ACHIEVEMENTS = [` | `js/04-towers.js` |
 
 > **加一座塔只需要加一条数据** —— 建塔面板、图鉴、升级面板都是遍历 `ELEMS` 生成的，会自动收录。
@@ -109,7 +109,7 @@ source/
 │       ├── 21-pixel.js         像素主题开关与外观覆盖（必须排在启动脚本之前）
 │       └── 22-boot.js          启动绑定与进入主循环
 ├── game.html               ★ 构建产物（单文件；测试 / 一键下载用它，别直接改）
-├── test/                   59 个自动化测试脚本（Node 跑，含 fuzz 审计与历史/探索性脚本）
+├── test/                   60 个自动化测试脚本（Node 跑，含 fuzz 审计与历史/探索性脚本）
 ├── patches/                开发过程存档（p_v*.py 按序可重放）
 ├── _split_game.sh          当初把单文件拆成 src/ 的一次性脚本（留档，一般不用跑）
 └── README.md               本文件
@@ -122,7 +122,7 @@ source/
 
 ## 跑测试（改完建议跑一遍）
 
-仓库自带 **59 个自动化测试脚本**，用 Node 跑，不需要浏览器 —— 它把游戏代码抽出来塞进一个假 DOM 里模拟运行：
+仓库自带 **60 个自动化测试脚本**，用 Node 跑，不需要浏览器 —— 它把游戏代码抽出来塞进一个假 DOM 里模拟运行：
 
 ```bash
 node test/deep4.js game.html          # 单跑一套（deep4 = 完整通关）

@@ -100,7 +100,7 @@ marks.forEach(function(m){
 });
 ok(html.indexOf('class="udesc"') >= 0 && (SRC.match(/udesc/g) || []).length >= 9,
    '共 ' + (SRC.match(/udesc/g) || []).length + ' 处说明文字被标记');
-var keepCore = SRC.indexOf("'<b>' + p.name + '</b><br><span style=\"font-size:12px;color:#bb9cff\">' + p.desc");
+var keepCore = SRC.indexOf("'<b>' + p.name + '</b><br><span style=\"font-size:12px;color:#FBF9FE\">' + p.desc");
 ok(keepCore >= 0, '契约面板的「代价与收益」保留（那是核心信息，不藏）');
 
 // ③ 面板登记：普通第 1 关补足金币后依次 openTalents/getLast==='talent' 且 #buffList 某子项 _html 匹配 /完整说明|收起说明/；openShop 后 last==='shop' 同样有切换按钮；showSkillHelp 后 last==='skill'；连续两次 showBuffChoices 后 last==='buff'；bookShow('mob') 后 last==='book'，SRC 含 bb.id = 'bookBriefBtn'（图鉴顶部的切换按钮）。只验登记与按钮存在，不逐面板验点击后内容变化。

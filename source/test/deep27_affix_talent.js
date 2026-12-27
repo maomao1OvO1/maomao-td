@@ -141,7 +141,7 @@ ok(/转生 \+12/.test(String(T.el('ovEndless').textContent)), '结束界面显�
 ok(String(T.el('talentBtn').style.display) === 'inline-block' && /星核 \d+/.test(String(T.el('talentBtn').textContent)),
    '「传承天赋」按钮已显示（' + T.el('talentBtn').textContent + '）');
 
-// ⑤ 天赋：openTalents 后面板 #buffList._html 匹配 /传承天赋 · 星核 数字/ 且 children≥5（4 项天赋 + 关闭）。为不受随机所得影响，手工 talents.gold=0、addStarcore(20) 后记 scBefore，重开面板点第一项（启动资金）：等级 0→1、星核严格 scBefore−1。startLevel(0) 后金币应显示 '200'（第 1 关 150+启动资金 Lv1 的 50）。再直接设 talents.hp=2/dmg=1/coin=3 并开局：MAXHP 与 hp 都 24（20+2×2）、BUFFS.dmg≈1.05（±1e-9）、BUFFS.gold≈1.30；最后 ok(getTalents().gold===1,'天赋等级已存进 localStorage…') 实际只检查内存对象等级，并未读取 LS/td_talents。
+// ⑤ 天赋：openTalents 后面板 #buffList._html 匹配 /传承天赋 · 星核 数字/ 且 children≥5（4 项天赋 + 关闭）。为不受随机所得影响，手工 talents.gold=0、addStarcore(20) 后记 scBefore，重开面板点第一项（启动资金）：等级 0→1、星核严格 scBefore−1。startLevel(0) 后金币应显示 '204'（第 1 关 154+启动资金 Lv1 的 50）。再直接设 talents.hp=2/dmg=1/coin=3 并开局：MAXHP 与 hp 都 24（20+2×2）、BUFFS.dmg≈1.05（±1e-9）、BUFFS.gold≈1.30；最后 ok(getTalents().gold===1,'天赋等级已存进 localStorage…') 实际只检查内存对象等级，并未读取 LS/td_talents。
 console.log('=== ⑤ 天赋：花星核升级、开局自动生效 ===');
 T.openTalents();
 var list = T.el('buffList');
@@ -157,7 +157,7 @@ goldTalentBtn.fire('click');
 ok(T.getTalents().gold === 1 && T.starcore() === scBefore - 1,
    '点「启动资金」升级：等级 0→1、星核 ' + scBefore + '→' + T.starcore());
 T.startLevel(0);
-ok(T.goldText() === '200', '「启动资金」Lv1 开局 150+50 = ' + T.goldText() + ' 金币');
+ok(T.goldText() === '204', '「启动资金」Lv1 开局 154+50 = ' + T.goldText() + ' 金币');
 /* 血量天赋 */
 T.getTalents().hp = 2; T.getTalents().dmg = 1; T.getTalents().coin = 3;
 T.startLevel(0);

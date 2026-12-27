@@ -215,6 +215,8 @@ button:active, .btn:active, .btn-hero:active{
 /* ── 技能栏：亮蓝，跟塔的紫区分开 ── */
 /* 技能栏 #skillBar 里的按钮与 .sk 图标格用辅助蓝 --c-blue 做边框，与紫色塔/面板区分。 */
 #skillBar button, #skillBar .sk{ border-color:var(--c-blue) !important; }
+/* P1-04 触控热区：技能/帮助按钮最小 44×44（视觉仍保持紧凑；手机 HUD 允许折成两行，不遮战场）。 */
+#skillBar button{ min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
 
 /* ── 图鉴页签：激活态金色 ── */
 /* 选关节点与图鉴页签的激活态 .on：边框和文字都改金色（结构由 JS 切换 .on 类）。 */
@@ -349,3 +351,41 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
   text-decoration:underline; text-underline-offset:3px;
 }
 .support-line:active{ color:#ffd76a !important; }
+
+
+/* ── ⑯ P1-04：支持入口改成真实 button 后，保持原来的文字链接外观，并把触控热区补到 44px ── */
+/* #supportBtn（首页）与 #clearSupport/#overSupport（结算）在 DOM 里改为 <button>，这样键盘可聚焦、
+   Enter/Space 可触发；全站 .ov button 的紫色键帽样式必须在这里压回去，只保留原文字链接样貌。
+   这些入口是次要操作，不抢主按钮；:focus-visible 给键盘用户明确的焦点环。 */
+.ov button.home-support,
+.ov button.support-line{
+  background:transparent !important;
+  background-image:none !important;
+  border:0 !important;
+  box-shadow:none !important;
+  color:#8f7fb8 !important;
+  font-family:inherit;
+  font-weight:400;
+  letter-spacing:inherit;
+  min-height:44px;
+  padding:8px 10px;
+  margin-top:4px;
+  display:inline-flex;
+  align-items:center;
+  justify-content:center;
+  line-height:1.35;
+  text-align:center;
+  min-width:44px;
+}
+.ov button.home-support{ margin-top:9px; font-size:12px; letter-spacing:.6px; }
+.ov button.support-line{ font-size:12px !important; letter-spacing:.4px; }
+.ov button.home-support:hover,
+.ov button.support-line:hover,
+.ov button.home-support:focus-visible,
+.ov button.support-line:focus-visible{
+  color:#ffd76a !important;
+  outline:2px solid #ffd76a;
+  outline-offset:2px;
+}
+.ov button.home-support:active,
+.ov button.support-line:active{ transform:none !important; }

@@ -23,7 +23,24 @@ var COLS = 16, ROWS = 10, CELL = 0, OX = 0, OY = 0;   // v6.3：横屏比例（�
 /* 网格布局：按 16x10 的 COLS/ROWS 算出单格边长 CELL 与战场居中偏移 OX/OY（resize 后调用，cx/cy 依赖它）*/
 // 无参数、无返回值；副作用是改写全局 CELL/OX/OY。Math.min 取宽高约束中较小的一边，
 // 保证整张 16×10 网格完整落在画布内且不变形；余下空间平分到两侧成为 OX/OY。
-function layout(){ CELL = Math.min(W / COLS, H / ROWS); OX = (W - CELL*COLS)/2; OY = (H - CELL*ROWS)/2; }
+var boardTopMode = false;   /* P1-02：竖屏打开建塔/升级抽屉时，把 16×10 战场顶到画布上方，给底部抽屉让位 */
+function layout(){
+  CELL = Math.min(W / COLS, H / ROWS);
+  OX = (W - CELL * COLS) / 2;
+  OY = (H - CELL * ROWS) / 2;
+  /* 竖屏 + 抽屉打开：OY 归到顶部 8px，战场完整露出；横屏/桌面保持原来的上下居中。 */
+  if (boardTopMode && H > W) OY = 8;
+}
+/* 切换“竖屏抽屉打开时战场顶置”模式：立即重算布局并重绘一帧。 */
+// @param {boolean} on 是否顶置；横屏时自动忽略；无返回值。副作用：改 boardTopMode/layout，并尝试 draw()。
+function setBoardTopMode(on){
+  on = !!on;
+  if (W > H) on = false;
+  if (boardTopMode === on) return;
+  boardTopMode = on;
+  layout();
+  if (typeof draw === 'function'){ try { draw(); } catch (e) {} }
+}
 /* 网格列号 c → 屏幕像素 X（格子中心）：所有绘制与命中判定都用它换算坐标 */
 // @param {number} c 列号，0 起（通常为整数）；@returns {number} 该列中心的逻辑像素 X。
 // 无副作用；与 cy(r) 配对使用，结果依赖 layout() 计算出的 OX/CELL。
