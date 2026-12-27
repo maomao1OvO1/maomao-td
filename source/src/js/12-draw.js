@@ -77,6 +77,18 @@ function poly(x, y, rad, sides, rot){
  * 副作用：ctx.save()/restore() 包住；按 towers.length 决定是否 glow，画深色底与彩色描边后，关闭
  * shadowBlur 画内部标志（防止标志也带一圈光晕）；毒气泡、辅助塔辐条读取 gameT 做循环动画。 */
 function drawTowerBody(x, y, rad, elem, color, k){
+  /* 新美术：塔身拆件（base-128）；图片未加载 / 测试环境时自动走下面的旧矢量绘制。
+     128 画布中塔身外沿约 60px，游戏里 rad 对应旧外沿半径，所以按 128/60 倍放大到 rad。 */
+  var _ta = (typeof TDArt !== 'undefined') ? TDArt.elemArtKey(elem) : '';
+  var _tb = _ta ? ('tower.' + _ta + '.base') : '';
+  if (_tb && TDArt.ready(_tb)){
+    ctx.save();
+    if (towers.length > 40) ctx.shadowBlur = 0; else glow(color, 16);
+    var _ts = rad * (128 / 60);
+    ctx.drawImage(TDArt.el(_tb), x - _ts / 2, y - _ts / 2, _ts, _ts);
+    ctx.restore();
+    return;
+  }
   ctx.save();
   /* v7.6：塔多了（>40 座）就省掉塔身发光 —— 帧稳优先，视觉差异很小 */
   if (towers.length > 40) ctx.shadowBlur = 0; else glow(color, 16);
@@ -210,6 +222,74 @@ function drawTowerBody(x, y, rad, elem, color, k){
   }
   ctx.restore();
 }
+/* 新背景（2026-12-28 美术接入）：圆角描边工具 + 路径点取样。只用于静态层缓存，不参与判定。 */
+function _bgRoundRect(g, x, y, w, h, r){
+  r = Math.min(r, w / 2, h / 2);
+  g.beginPath();
+  g.moveTo(x + r, y);
+  g.arcTo(x + w, y, x + w, y + h, r);
+  g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r);
+  g.arcTo(x, y, x + w, y, r);
+  g.closePath();
+}
+/* 取一条路径的像素点（WAYPOINTS / 可选 WAYPOINTS2），用于静态背景多层描线。 */
+function _bgPathPoints(pl){
+  var pts = [];
+  for (var i = 0; i < pl.length; i++) pts.push({ x: cx(pl[i][0]), y: cy(pl[i][1]) });
+  return pts;
+}
+/* 在静态背景上轻量画路径装饰：能量珠 + 金色方向 V 形箭头（不参与动画/判定）。 */
+function _bgPathDecor(g, pts, cell){
+  if (!pts || pts.length < 2) return;
+  var segs = [], total = 0;
+  for (var i = 0; i < pts.length - 1; i++){
+    var a = pts[i], b = pts[i + 1];
+    var L = Math.hypot(b.x - a.x, b.y - a.y); if (L <= 0) continue;
+    segs.push({ ax: a.x, ay: a.y, bx: b.x, by: b.y, t0: total, L: L });
+    total += L;
+  }
+  if (!total) return;
+  function at(dist){
+    for (var k = 0; k < segs.length; k++){
+      var sg = segs[k];
+      if (dist <= sg.t0 + sg.L || k === segs.length - 1){
+        var q = Math.max(0, Math.min(1, (dist - sg.t0) / sg.L));
+        return { x: sg.ax + (sg.bx - sg.ax) * q, y: sg.ay + (sg.by - sg.ay) * q,
+                 ang: Math.atan2(sg.by - sg.ay, sg.bx - sg.ax) };
+      }
+    }
+    return null;
+  }
+  var stepB = Math.max(12, cell * 1.22);
+  for (var d = cell * 0.62, n = 0; d < total - cell * 0.35; d += stepB, n++){
+    var p = at(d); if (!p) continue;
+    if (n % 4 === 1){
+      var ax = p.x + Math.cos(p.ang) * cell * 0.13, ay = p.y + Math.sin(p.ang) * cell * 0.13;
+      g.save();
+      g.strokeStyle = 'rgba(255,215,106,.82)';
+      g.lineWidth = Math.max(1.5, cell * 0.035);
+      g.lineCap = 'round';
+      g.beginPath();
+      for (var side = -1; side <= 1; side += 2){
+        g.moveTo(ax, ay);
+        g.lineTo(ax - Math.cos(p.ang) * cell * 0.25 - Math.sin(p.ang) * side * cell * 0.15,
+                 ay - Math.sin(p.ang) * cell * 0.25 + Math.cos(p.ang) * side * cell * 0.15);
+      }
+      g.stroke();
+      g.fillStyle = 'rgba(255,244,214,.9)';
+      g.beginPath(); g.arc(ax, ay, Math.max(1, cell * 0.025), 0, 6.3); g.fill();
+      g.restore();
+    } else {
+      g.save();
+      g.fillStyle = 'rgba(74,212,255,.16)';
+      g.beginPath(); g.arc(p.x, p.y, Math.max(1.5, cell * 0.085), 0, 6.3); g.fill();
+      g.fillStyle = 'rgba(232,251,255,.92)';
+      g.beginPath(); g.arc(p.x, p.y, Math.max(0.8, cell * 0.032), 0, 6.3); g.fill();
+      g.restore();
+    }
+  }
+}
 /* 静态层（网格 + 路径底色）：只在布局/关卡变化时重画一次，之后每帧只 drawImage
    —— 原来每帧要画 20+ 条网格线 + 3 次路径描边，是移动端最浪费的一块 */
 var bgCv = null, bgKey = '';
@@ -240,33 +320,123 @@ function drawStaticBg(){
     bgCv.height = Math.max(1, Math.floor(H * DPR));
     var g = bgCv.getContext('2d');
     if (g.setTransform) g.setTransform(DPR, 0, 0, DPR, 0, 0);
-    g.strokeStyle = 'rgba(124,92,191,.16)'; g.lineWidth = 1;
-    /* 先画淡紫细网格：竖线 c=0..COLS 共 17 条、横线 r=0..ROWS 共 11 条，线落在格线上；范围从 OX/OY 到
-     * OX+COLS×CELL、OY+ROWS×CELL。线宽 1、低透明度，只作坐标参考，不能盖过敌人路径。 */
-    for (var c = 0; c <= COLS; c++){
-      g.beginPath(); g.moveTo(OX + c*CELL, OY); g.lineTo(OX + c*CELL, OY + ROWS*CELL); g.stroke();
+    /* ── 新战场背景（2026-12-28）：深夜紫渐变 + 星点 + 圆角棋盘格 + 多层能量路径 ──
+       全部只画一次存进 bgCv；地图/布局/DPR 变化才重建。 */
+    var _bgG = g;
+    var _grad = _bgG.createLinearGradient(0, 0, 0, H);
+    _grad.addColorStop(0, '#0d0a1e'); _grad.addColorStop(1, '#17102f');
+    _bgG.fillStyle = _grad; _bgG.fillRect(0, 0, W, H);
+    var _neb = [['rgba(58,42,122,.20)', W*0.18, H*0.20, Math.max(W,H)*0.42],
+                ['rgba(24,79,120,.16)', W*0.82, H*0.80, Math.max(W,H)*0.46],
+                ['rgba(42,28,92,.14)', W*0.52, H*0.50, Math.max(W,H)*0.55]];
+    for (var _ni = 0; _ni < _neb.length; _ni++){
+      var _ng = _bgG.createRadialGradient(_neb[_ni][1], _neb[_ni][2], 0, _neb[_ni][1], _neb[_ni][2], _neb[_ni][3]);
+      _ng.addColorStop(0, _neb[_ni][0]); _ng.addColorStop(1, 'rgba(13,10,30,0)');
+      _bgG.fillStyle = _ng; _bgG.fillRect(0, 0, W, H);
     }
-    for (var r = 0; r <= ROWS; r++){
-      g.beginPath(); g.moveTo(OX, OY + r*CELL); g.lineTo(OX + COLS*CELL, OY + r*CELL); g.stroke();
+    var _seed = 20261227;
+    function _rand(){ _seed = (_seed * 1664525 + 1013904223) >>> 0; return _seed / 4294967296; }
+    var _starCols = ['#8a76c8', '#6f5fae', '#b9a6ff', '#5aa8d8', '#f6efff'];
+    for (var _si = 0; _si < 150; _si++){
+      var _sx = _rand() * W, _sy = _rand() * H;
+      var _sr = (0.55 + _rand() * 1.15) * Math.max(0.75, CELL * 0.055);
+      var _scol = _starCols[Math.floor(_rand() * _starCols.length)];
+      _bgG.globalAlpha = 0.35 + _rand() * 0.45;
+      _bgG.fillStyle = _scol;
+      _bgG.beginPath(); _bgG.arc(_sx, _sy, _sr, 0, 6.3); _bgG.fill();
     }
-    g.lineWidth = CELL * 0.86; g.strokeStyle = 'rgba(36,26,74,.95)';
-    g.lineJoin = 'round'; g.lineCap = 'round';
-    /* v8.10：双入口关卡要画两条路（样式完全一致，玩家一眼能看出「有两路要守」） */
-    /* 路径走格子中心（cx/cy 把拐点转成像素）。先以 0.86×CELL 的粗深紫线画路面（占格宽大部分、拐角圆润），
-     * 立即用 2px 浅紫线在同一路径上再 stroke 一次得到细亮中心线；每画完一条路径都把 g 的线宽/颜色还原，
-     * 保证第二条路也使用相同样式。注意这里遍历的是 WAYPOINTS/WAYPOINTS2 的拐点，不是逐格点。 */
-    var _allPaths = WAYPOINTS2 ? [WAYPOINTS, WAYPOINTS2] : [WAYPOINTS];
-    for (var _pi = 0; _pi < _allPaths.length; _pi++){
-      var _pl = _allPaths[_pi];
-      g.beginPath();
-      for (var i = 0; i < _pl.length; i++){
-        var p = { x: cx(_pl[i][0]), y: cy(_pl[i][1]) };
-        if (i === 0) g.moveTo(p.x, p.y); else g.lineTo(p.x, p.y);
+    _bgG.globalAlpha = 1;
+    for (var _cross = 0; _cross < 5; _cross++){
+      var _cx2 = _rand() * W, _cy2 = _rand() * H, _cr = Math.max(2.2, CELL * 0.14);
+      _bgG.strokeStyle = 'rgba(203,184,255,.55)'; _bgG.lineWidth = 1;
+      _bgG.beginPath();
+      _bgG.moveTo(_cx2 - _cr, _cy2); _bgG.lineTo(_cx2 + _cr, _cy2);
+      _bgG.moveTo(_cx2, _cy2 - _cr); _bgG.lineTo(_cx2, _cy2 + _cr);
+      _bgG.stroke();
+    }
+    var _fm = Math.min(CELL * 0.18, OX * 0.92, OY * 0.92);
+    if (_fm > 2.5){
+      _bgG.save();
+      _bgRoundRect(_bgG, OX - _fm, OY - _fm, COLS * CELL + _fm * 2, ROWS * CELL + _fm * 2, Math.max(6, CELL * 0.28));
+      _bgG.fillStyle = '#100b24'; _bgG.fill();
+      _bgG.strokeStyle = 'rgba(90,58,150,.9)'; _bgG.lineWidth = Math.max(1.5, CELL * 0.035); _bgG.stroke();
+      _bgG.strokeStyle = 'rgba(43,27,82,.85)'; _bgG.lineWidth = Math.max(1, CELL * 0.02);
+      _bgG.save(); _bgG.translate(_fm * -0.05, _fm * -0.05);
+      _bgRoundRect(_bgG, OX - _fm, OY - _fm, COLS * CELL + _fm * 2, ROWS * CELL + _fm * 2, Math.max(5, CELL * 0.22));
+      _bgG.stroke(); _bgG.restore();
+      _bgG.strokeStyle = 'rgba(255,215,106,.55)'; _bgG.lineWidth = Math.max(1, CELL * 0.025);
+      for (var _tx = OX + CELL * 0.75; _tx < OX + COLS * CELL - CELL * 0.6; _tx += Math.max(CELL * 1.2, 44)){
+        _bgG.beginPath(); _bgG.moveTo(_tx, OY - _fm); _bgG.lineTo(_tx + CELL * 0.28, OY - _fm);
+        _bgG.moveTo(_tx, OY + ROWS * CELL + _fm); _bgG.lineTo(_tx + CELL * 0.28, OY + ROWS * CELL + _fm); _bgG.stroke();
       }
-      g.stroke();
-      g.lineWidth = 2; g.strokeStyle = 'rgba(187,156,255,.35)';
-      g.stroke();
-      g.lineWidth = CELL * 0.86; g.strokeStyle = 'rgba(36,26,74,.95)';
+      _bgG.restore();
+    }
+    for (var _c = 0; _c < COLS; _c++){
+      for (var _r = 0; _r < ROWS; _r++){
+        var _x = OX + _c * CELL, _y = OY + _r * CELL;
+        var _in = Math.max(1, CELL * 0.028), _rad = Math.max(2, CELL * 0.115);
+        _bgRoundRect(_bgG, _x + _in, _y + _in, CELL - _in * 2, CELL - _in * 2, _rad);
+        _bgG.fillStyle = ((_c + _r) & 1) ? '#15102c' : '#181132'; _bgG.fill();
+        _bgG.strokeStyle = '#251b45'; _bgG.lineWidth = Math.max(1, CELL * 0.012); _bgG.stroke();
+        var _hl = Math.max(1, CELL * 0.014);
+        _bgG.fillStyle = 'rgba(58,42,99,.42)';
+        _bgG.fillRect(_x + CELL * 0.14, _y + _in + 1, CELL * 0.72, _hl);
+        _bgG.fillStyle = 'rgba(50,36,84,.38)';
+        _bgG.fillRect(_x + _in + 1, _y + CELL * 0.14, _hl, CELL * 0.72);
+        _bgG.fillStyle = 'rgba(13,8,28,.5)';
+        _bgG.fillRect(_x + CELL * 0.14, _y + CELL - _in - _hl - 1, CELL * 0.72, _hl);
+        _bgG.fillStyle = 'rgba(74,58,122,.55)';
+        for (var _p = 0; _p < 4; _p++){
+          var _px = _x + _in + (_p & 1 ? CELL - _in * 2 - CELL * 0.12 : CELL * 0.12) - 0.5;
+          var _py = _y + _in + (_p & 2 ? CELL - _in * 2 - CELL * 0.12 : CELL * 0.12) - 0.5;
+          _bgG.beginPath(); _bgG.arc(_px, _py, Math.max(0.6, CELL * 0.018), 0, 6.3); _bgG.fill();
+        }
+        if ((_c * 7 + _r * 11) % 29 === 0){
+          _bgG.strokeStyle = 'rgba(107,74,174,.42)'; _bgG.lineWidth = 1;
+          var _rx = _x + CELL * 0.5, _ry = _y + CELL * 0.5, _rrr = CELL * 0.10;
+          _bgG.beginPath();
+          _bgG.moveTo(_rx, _ry - _rrr); _bgG.lineTo(_rx + _rrr, _ry); _bgG.lineTo(_rx, _ry + _rrr); _bgG.lineTo(_rx - _rrr, _ry); _bgG.closePath(); _bgG.stroke();
+          _bgG.fillStyle = 'rgba(159,123,226,.38)';
+          _bgG.beginPath(); _bgG.arc(_rx, _ry, Math.max(0.7, CELL * 0.018), 0, 6.3); _bgG.fill();
+        }
+      }
+    }
+    _bgRoundRect(_bgG, OX, OY, COLS * CELL, ROWS * CELL, Math.max(3, CELL * 0.09));
+    _bgG.strokeStyle = 'rgba(106,70,176,.65)'; _bgG.lineWidth = Math.max(1.5, CELL * 0.03); _bgG.stroke();
+    _bgG.save(); _bgG.translate(Math.max(1.5, CELL*0.035), Math.max(1.5, CELL*0.035));
+    _bgRoundRect(_bgG, OX, OY, COLS * CELL, ROWS * CELL, Math.max(3, CELL * 0.09));
+    _bgG.strokeStyle = 'rgba(27,18,59,.85)'; _bgG.lineWidth = Math.max(1, CELL * 0.02); _bgG.stroke(); _bgG.restore();
+    var _bgPaths = WAYPOINTS2 ? [WAYPOINTS, WAYPOINTS2] : [WAYPOINTS];
+    for (var _bpi = 0; _bpi < _bgPaths.length; _bpi++){
+      var _pp = _bgPathPoints(_bgPaths[_bpi]);
+      _bgG.save();
+      _bgG.lineJoin = 'round'; _bgG.lineCap = 'round';
+      _bgG.beginPath();
+      for (var _pi2 = 0; _pi2 < _pp.length; _pi2++){
+        if (!_pi2) _bgG.moveTo(_pp[_pi2].x, _pp[_pi2].y); else _bgG.lineTo(_pp[_pi2].x, _pp[_pi2].y);
+      }
+      _bgG.save();
+      _bgG.translate(CELL * 0.055, CELL * 0.09);
+      _bgG.strokeStyle = 'rgba(5,2,13,.58)'; _bgG.lineWidth = CELL * 1.08; _bgG.stroke();
+      _bgG.restore();
+      var _layers = [
+        ['rgba(106,75,192,.24)', CELL * 1.02],
+        ['#0b0617', CELL * 0.96],
+        ['#4c2f82', CELL * 0.90],
+        ['#2a1c52', CELL * 0.81],
+        ['#1b1338', CELL * 0.73],
+        ['#221846', CELL * 0.51],
+        ['#0d0920', CELL * 0.195],
+        ['rgba(74,212,255,.34)', CELL * 0.115],
+        ['rgba(191,244,255,.92)', Math.max(1, CELL * 0.042)]
+      ];
+      for (var _li = 0; _li < _layers.length; _li++){
+        _bgG.strokeStyle = _layers[_li][0];
+        _bgG.lineWidth = Math.max(1, _layers[_li][1]);
+        _bgG.stroke();
+      }
+      _bgG.restore();
+      _bgPathDecor(_bgG, _pp, CELL);
     }
     bgKey = key;
   }
@@ -297,7 +467,7 @@ var COMBO_EDGE    = ['rgba(143,228,255,.55)', 'rgba(255,178,74,.62)',
 var COMBO_GLOW    = ['rgba(187,156,255,.9)', 'rgba(255,170,60,.9)',
                      'rgba(255,90,60,.95)', 'rgba(255,70,200,.95)', 'rgba(255,238,214,1)'];
 /* 连杀徽章五档配色之一：档位后缀符号（✦ / ⚡ / 🔥 等）*/
-var COMBO_TAG     = ['', ' \u2726', ' \u26a1', ' \ud83d\udd25', ' \ud83d\udd25\ud83d\udd25'];   // 档位后缀（不改汉字部分）
+var COMBO_TAG     = ['', '', '', '', ''];   // 新美术：旧 emoji 后缀撤掉，改由 combo 图标徽记承担档位区分
 /* 最高档连杀用的彩虹渐变取色环 */
 var COMBO_RAINBOW = ['#ff4d4d', '#ffb24a', '#ffe94a', '#5aff9a', '#4ad4ff', '#b06aff'];       // 40+ 彩虹外圈
 /* 按当前连杀档位取主色（连杀徽章与文字用）*/
@@ -372,6 +542,23 @@ function drawComboBadge(){
    * (-tw/2,-fz×0.34)；后者约是字形高度的 1/3，给最高档的圆形光环/多重描边定中心。 */
   var tw = ctx.measureText(txt).width;
   var ccx = -tw * 0.5, ccy = -fz * 0.34;
+  /* 新美术：左侧胶囊底 + combo 档位徽记。保持右对齐文字的 x / 主色 / 透明度 / 弹入不变；
+     本段不使用 save/restore，避免打断上面刚建立、由函数末尾 ctx.restore() 收尾的右对齐窗口。 */
+  if (typeof TDArt !== 'undefined'){
+    var _cbSize = fz * 1.0;
+    var _cbX = -tw - _cbSize * 0.70;
+    var _cbY = -_cbSize * 0.50;
+    var _px0 = -tw - _cbSize * 1.45, _px1 = fz * 0.16;
+    var _py0 = -fz * 0.74, _py1 = fz * 0.27;
+    roundRect(_px0, _py0, _px1 - _px0, _py1 - _py0, fz * 0.32);
+    ctx.fillStyle = 'rgba(18,13,47,.50)'; ctx.fill();
+    ctx.lineWidth = Math.max(1, fz * 0.045); ctx.strokeStyle = COMBO_EDGE[tier]; ctx.stroke();
+    var _cbKey = 'fxicon.combo-' + (tier + 1);
+    if (TDArt.ready(_cbKey)){
+      var _cbImg = TDArt.el(_cbKey);
+      ctx.drawImage(_cbImg, _cbX - _cbSize / 2, _cbY - _cbSize / 2, _cbSize, _cbSize);
+    }
+  }
   if (tier >= 4){                  // 40+：扩散光环——半径随存活时间增长、透明度衰减
     /* hAge = 自提示出现后经过的时间（COMBO_T_MAX 为 2.4 秒完整展示时长，comboT 随时间减小）。
      * 三个光环的相位相差 1/3（hi×0.333），每 1.1 秒循环一轮：相位越大半径从 0.85·fz 向外扩到 2.35·fz，
@@ -517,6 +704,27 @@ function enemySprite(color, r, flash, style, type){
   style = style || ENEMY_ART || 'orbs';
   var key = color + '|' + Math.round(r * 10) + '|' + (flash ? 1 : 0) + '|' + style + '|' + (type || '');
   if (enemyTex[key]) return enemyTex[key];
+  /* 新美术：按当前 style / type / 受击态取 128 内嵌图；视觉范围按预览里旧贴图的包围盒换算
+     （enemyScale），与旧球体占位一致，碰撞半径仍是 e.r，不改任何数值。图片未加载 / 测试假 DOM /
+     未知 style 时回退到下面的旧矢量绘制。 */
+  var _atype = type || 'normal';
+  var _ekey = (flash ? 'enemyflash.' : 'enemy.') + style + '.' + _atype;
+  if (typeof TDArt !== 'undefined' && TDArt.ready(_ekey)){
+    var _rr = Math.max(6, r) * 1.3;
+    var _oldSize = Math.ceil(_rr * 2.6);
+    var _scaleMap = (typeof TD_ART !== 'undefined' && TD_ART.enemyScale && TD_ART.enemyScale[style]) || null;
+    var _sc = (_scaleMap && _scaleMap[_atype]) || 1;
+    var _D = _oldSize * _sc;
+    var _cs = Math.max(1, Math.ceil(_D));
+    var _artCv = document.createElement('canvas');
+    _artCv.width = _artCv.height = _cs;
+    var _ag = _artCv.getContext('2d');
+    var _aimg = TDArt.el(_ekey);
+    _ag.drawImage(_aimg, 0, 0, _aimg.width, _aimg.height, 0, 0, _cs, _cs);
+    var _aout = { cv: _artCv, size: _cs, r: _rr, base: r, art: true };
+    enemyTex[key] = _aout;
+    return _aout;
+  }
   /* 几何：rr 为含余量的绘制半径，至少 6px 再乘 1.3；1.3 倍是给外描边/装甲片/尖刺留出画布余量，避免被裁。
    * size 取 rr×2.6 向上取整（约等于直径 2rr 再留 30% 安全边），贴图是正方形、中心在 (size/2,size/2)=cc。
    * 这些尺寸按“无受击/受击”共享，绘制到战场时由 draw() 按当前 e.r 和弹入/摆动比例统一缩放。 */
@@ -605,6 +813,170 @@ function enemySprite(color, r, flash, style, type){
   enemyTex[key] = o;
   return o;
 }
+/* ── 新美术运行时绘制助手（2026-12-28）：只读字体/图片/调色，不触碰战斗数值 ── */
+function _tdStatusRingColor(key){ return 'statusring.' + key; }
+function _tdDrawStatusRing(x, y, radius, colorName, alpha){
+  if (typeof TDArt === 'undefined') return false;
+  var key = _tdStatusRingColor(colorName);
+  if (!TDArt.ready(key)) return false;
+  var side = radius * (160 / 65.5);            /* 状态环素材可见外圈 ≈ 65.5/160 半径 */
+  ctx.save(); ctx.globalAlpha = alpha;
+  ctx.drawImage(TDArt.el(key), x - side / 2, y - side / 2, side, side);
+  ctx.restore(); return true;
+}
+function _tdEnemyBadgeKeys(e){
+  var arr = [], i;
+  function add(k){ if (arr.indexOf(k) < 0) arr.push(k); }
+  if (e.aff) add('affix-' + e.aff.key);
+  if (e.hidden) add('affix-stealth');
+  if (e.slowT > 0) add(e.slowF <= 0.15 ? 'status-freeze' : 'status-slow');
+  if (e.dotT > 0) add('status-poison');
+  if (e.phase) add(e.phaseElem ? 'status-phase-phys' : 'status-phase-elem');
+  if (e.steal) add('status-steal');
+  if (e.immuneSlow) add('status-immune-slow');
+  if (e.shieldBuffT > 0) add('status-ward');
+  return arr.slice(0, 4);
+}
+function _tdDrawEnemyBadges(e){
+  if (typeof TDArt === 'undefined') return;
+  var keys = _tdEnemyBadgeKeys(e), imgs = [], k;
+  for (k = 0; k < keys.length; k++) if (TDArt.ready('fxicon.' + keys[k])) imgs.push(keys[k]);
+  if (!imgs.length) return;
+  var size = Math.max(13, Math.round(e.r * 1.05)), gap = 3;
+  var total = imgs.length * size + (imgs.length - 1) * gap;
+  var x0 = e.x - total / 2, yb = e.y - e.r - 11 - size;
+  ctx.save();
+  ctx.globalAlpha = e.hidden ? 0.35 : 1;
+  ctx.imageSmoothingEnabled = false;
+  for (k = 0; k < imgs.length; k++) ctx.drawImage(TDArt.el('fxicon.' + imgs[k]), x0 + k * (size + gap), yb, size, size);
+  ctx.restore();
+}
+function _tdDrawTowerBadges(tw, x, y, rad){
+  if (typeof TDArt === 'undefined') return;
+  var keys = [], k;
+  if (tw.silencedT > 0) keys.push('status-silence');
+  if (tw.stunT > 0) keys.push('status-stun');
+  if (tw.overT > 0) keys.push('status-overload');
+  var imgs = [];
+  for (k = 0; k < keys.length; k++) if (TDArt.ready('fxicon.' + keys[k])) imgs.push(keys[k]);
+  if (!imgs.length) return;
+  var size = Math.max(13, Math.round(CELL * 0.28)), gap = 3;
+  var total = imgs.length * size + (imgs.length - 1) * gap;
+  var x0 = x - total / 2, yb = y - rad - 4 - size;
+  ctx.save();
+  ctx.imageSmoothingEnabled = false;
+  for (k = 0; k < imgs.length; k++) ctx.drawImage(TDArt.el('fxicon.' + imgs[k]), x0 + k * (size + gap), yb, size, size);
+  ctx.restore();
+}
+/* 链弹跳弧：纯视觉；从起点到终点画抖动电弧 + 光晕，寿命由 beams 池统一递减。 */
+function _tdDrawChainArc(b, a){
+  var dx = b.x2 - b.x1, dy = b.y2 - b.y1, L = Math.hypot(dx, dy) || 1;
+  var nx = -dy / L, ny = dx / L;
+  var segs = Math.max(4, Math.min(9, Math.round(L / Math.max(14, CELL * 0.45))));
+  ctx.save();
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  function trace(){
+    ctx.beginPath(); ctx.moveTo(b.x1, b.y1);
+    for (var i = 1; i < segs; i++){
+      var t = i / segs;
+      var off = (i & 1 ? 1 : -1) * Math.max(2, CELL * 0.11) * (0.55 + 0.45 * Math.abs(Math.sin(i * 2.3 + b.x1 * 0.01)));
+      ctx.lineTo(b.x1 + dx * t + nx * off, b.y1 + dy * t + ny * off);
+    }
+    ctx.lineTo(b.x2, b.y2);
+  }
+  trace(); ctx.strokeStyle = b.color; ctx.lineWidth = Math.max(4, CELL * 0.10); ctx.globalAlpha = a * 0.32; ctx.stroke();
+  trace(); ctx.strokeStyle = 'rgba(255,246,200,.95)'; ctx.lineWidth = Math.max(1.4, CELL * 0.032); ctx.globalAlpha = a; ctx.stroke();
+  ctx.restore();
+}
+/* 新光束贴图：按 Beam 素材拉伸到起终点，保持像素风；没有素材的旧颜色仍回退旧线条。 */
+function _tdDrawBeamImage(b, a){
+  if (typeof TDArt === 'undefined') return false;
+  var key = TDArt.beamKey(b.color);
+  if (!TDArt.ready(key)) return false;
+  var im = TDArt.el(key);
+  var dx = b.x2 - b.x1, dy = b.y2 - b.y1, L = Math.hypot(dx, dy) || 1;
+  var bw = Math.max(24, L * 1.08), bh = Math.max(18, CELL * 0.34);
+  ctx.save();
+  ctx.globalAlpha = a;
+  ctx.translate((b.x1 + b.x2) / 2, (b.y1 + b.y2) / 2);
+  ctx.rotate(Math.atan2(dy, dx));
+  ctx.drawImage(im, -bw / 2, -bh / 2, bw, bh);
+  ctx.restore();
+  return true;
+}
+/* 射程环：火/冰用预览对应色，其他塔用同一线稿派生单色版；素材未就绪回退旧 pvRing。 */
+function _tdDrawRangeRing(x, y, rad, elem){
+  if (typeof TDArt === 'undefined') return false;
+  var ak = TDArt.elemArtKey(elem), img = null;
+  if ((ak === 'fire' || ak === 'ice') && TDArt.ready('range.' + ak)) img = TDArt.el('range.' + ak);
+  else if (TDArt.ready('range.fire')) img = TDArt.tinted('range.fire', ELEMS[elem].color);
+  if (!img) return false;
+  var D = rad * (256 / 96.5);                 /* 射程环线稿可见半径 ≈96.5/256 */
+  ctx.save(); ctx.globalAlpha = 0.94;
+  ctx.drawImage(img, x - D/2, y - D/2, D, D);
+  ctx.restore(); return true;
+}
+/* 候选格：火/冰/辅助用预览三色；其余元素派生 cell.fire 单色版。 */
+function _tdDrawPvCell(c, r, elem){
+  if (typeof TDArt === 'undefined') return false;
+  var ak = TDArt.elemArtKey(elem), img = null;
+  if ((ak === 'fire' || ak === 'ice' || ak === 'aura') && TDArt.ready('cell.' + ak)) img = TDArt.el('cell.' + ak);
+  else if (TDArt.ready('cell.fire')) img = TDArt.tinted('cell.fire', ELEMS[elem].color);
+  if (!img) return false;
+  ctx.save(); ctx.globalAlpha = 0.95;
+  ctx.drawImage(img, OX + c * CELL, OY + r * CELL, CELL, CELL);
+  ctx.restore(); return true;
+}
+/* 新波次/事件横幅：暗带 + 侧翼 + 新 icons 图标 + 描边文字。只影响绘制，不改 banner 字符串。 */
+function _tdDrawBanner(text, alpha){
+  var raw = String(text || '');
+  var t = raw.replace(/^(📅|🎓|♾|🏆|⚡)\s*/, '');
+  var color = '#8fe4ff', iconKey = null;
+  if (/BOSS/.test(t)){ color = '#ff6a6a'; iconKey = 'fxicon.affix-rage'; }
+  else if (/冻结/.test(t)){ color = '#bff4ff'; iconKey = 'fxicon.status-freeze'; }
+  else if (/套装|激活/.test(t)){ color = '#ffd76a'; iconKey = 'fxicon.combo-4'; }
+  else if (/教学/.test(t)){ iconKey = 'icon.grad'; }
+  else if (/每日/.test(t)){ iconKey = 'icon.calendar'; }
+  else if (/无尽/.test(t)){ iconKey = 'icon.inf'; }
+  else if (/第\s*\d+\s*波|波/.test(t)){ iconKey = 'icon.wave'; }
+  ctx.save();
+  ctx.globalAlpha = alpha;
+  ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+  ctx.lineJoin = 'round';
+  var fs = Math.max(16, Math.min(W * 0.075, H * 0.10));
+  ctx.font = 'bold ' + fs + 'px sans-serif';
+  var tw = ctx.measureText(t).width;
+  var iconSize = fs * 1.22;
+  var hasIcon = iconKey && typeof TDArt !== 'undefined' && TDArt.ready(iconKey);
+  var gap = hasIcon ? fs * 0.42 : 0;
+  var need = tw + (hasIcon ? iconSize + gap : 0);
+  var maxW = W * 0.84;
+  if (need > maxW){ fs *= maxW / need; ctx.font = 'bold ' + fs + 'px sans-serif'; tw = ctx.measureText(t).width; iconSize = fs * 1.22; gap = hasIcon ? fs * 0.42 : 0; need = tw + (hasIcon ? iconSize + gap : 0); }
+  var cy = H * 0.32;
+  var bw = Math.min(W * 0.90, need + fs * 2.4), bh = fs * 1.55;
+  var bx = W / 2 - bw / 2, by = cy - bh / 2;
+  roundRect(bx, by, bw, bh, bh * 0.34);
+  ctx.fillStyle = 'rgba(14,8,32,.80)'; ctx.fill();
+  ctx.lineWidth = Math.max(1.5, fs * 0.04); ctx.strokeStyle = 'rgba(' + (color === '#ff6a6a' ? '255,106,106' : color === '#ffd76a' ? '255,215,106' : color === '#bff4ff' ? '191,244,255' : '143,228,255') + ',.55)'; ctx.stroke();
+  ctx.fillStyle = 'rgba(255,215,106,.38)';
+  ctx.beginPath(); ctx.moveTo(bx + fs*0.35, cy - fs*0.34); ctx.lineTo(bx + fs*0.62, cy); ctx.lineTo(bx + fs*0.35, cy + fs*0.34); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(bx + bw - fs*0.35, cy - fs*0.34); ctx.lineTo(bx + bw - fs*0.62, cy); ctx.lineTo(bx + bw - fs*0.35, cy + fs*0.34); ctx.closePath(); ctx.fill();
+  var startX = W / 2 - need / 2;
+  if (hasIcon){
+    var im = TDArt.el(iconKey);
+    ctx.imageSmoothingEnabled = false;
+    ctx.drawImage(im, startX, cy - iconSize / 2, iconSize, iconSize);
+    startX += iconSize + gap;
+  }
+  ctx.textAlign = 'left'; ctx.textBaseline = 'middle';
+  ctx.lineWidth = Math.max(2.5, fs * 0.09); ctx.strokeStyle = 'rgba(11,6,23,.88)';
+  ctx.strokeText(t, startX, cy);
+  glow(color, Math.max(8, fs * 0.22));
+  ctx.fillStyle = color;
+  ctx.fillText(t, startX, cy);
+  ctx.shadowBlur = 0;
+  ctx.restore();
+}
 /* 画面总绘制：每帧按「背景 → 路径 → 裂隙 → 炮塔 → 敌人 → 特效 → HUD」的顺序重画整个战场（frame() 每帧调用）*/
 /* draw：把一帧完整的战场画面画到主画布 ctx 上（不要与 DOM 的 HUD 更新混淆，HUD 由 updateHud 负责）。
  * 无参数、@returns {undefined}。副作用：执行 Canvas 绘制命令并修改 ctx 状态（全程 save/restore 包住：
@@ -665,18 +1037,42 @@ function draw(){
   for (var _sp = 0; _sp < (WAYPOINTS2 ? 2 : 1); _sp++){
     var s0 = waypointPx(0, _sp);
     if (!s0) continue;
-    ctx.fillStyle = 'rgba(120,200,255,.25)'; ctx.beginPath(); ctx.arc(s0.x, s0.y, CELL*0.35, 0, 6.3); ctx.fill();
+    if (typeof TDArt !== 'undefined' && TDArt.ready('world.entry')){
+      var _es = CELL * 0.86;
+      ctx.save();
+      ctx.globalAlpha = 0.95;
+      ctx.drawImage(TDArt.el('world.entry'), s0.x - _es/2, s0.y - _es/2, _es, _es);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(120,200,255,.25)'; ctx.beginPath(); ctx.arc(s0.x, s0.y, CELL*0.35, 0, 6.3); ctx.fill();
+    }
   }
   /* 基地：半径 0.5×CELL 的粉红描边环随 gameT 做 ±12% 呼吸（节奏 3 rad/s），先 glow 粉色再描 3px 环；
    * 内部铺 0.42×CELL、0.28 透明的红粉色圆，最后居中写「基地」。文字基线用 y+0.12×CELL 近似垂直居中。 */
   var bp = 1 + Math.sin(gameT * 3) * 0.12;
-  ctx.strokeStyle = 'rgba(255,110,140,.85)'; ctx.lineWidth = 3;
-  glow('#ff5a78', 18);
-  ctx.beginPath(); ctx.arc(s1.x, s1.y, CELL*0.5*bp, 0, 6.3); ctx.stroke();
-  ctx.shadowBlur = 0;
-  ctx.fillStyle = 'rgba(255,90,120,.28)'; ctx.beginPath(); ctx.arc(s1.x, s1.y, CELL*0.42, 0, 6.3); ctx.fill();
-  ctx.fillStyle = '#ff8fa8'; ctx.font = 'bold ' + (CELL*0.34) + 'px sans-serif'; ctx.textAlign = 'center';
-  ctx.fillText('基地', s1.x, s1.y + CELL*0.12);
+  if (typeof TDArt !== 'undefined' && TDArt.ready('world.base')){
+    var _bs = CELL * 1.02 * (1 + Math.sin(gameT * 3) * 0.03);
+    ctx.save();
+    ctx.globalAlpha = 0.98;
+    ctx.drawImage(TDArt.el('world.base'), s1.x - _bs/2, s1.y - _bs/2, _bs, _bs);
+    ctx.restore();
+    /* 新底座没有烘焙文字，按预览说明由界面层补「基地」；位置放在底座下方，加墨紫描边保证可读。 */
+    ctx.save();
+    ctx.font = 'bold ' + (CELL * 0.24) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.lineWidth = Math.max(2, CELL * 0.045); ctx.strokeStyle = 'rgba(11,6,23,.86)';
+    ctx.strokeText('基地', s1.x, s1.y + CELL * 0.60);
+    ctx.fillStyle = '#ffb7c8';
+    ctx.fillText('基地', s1.x, s1.y + CELL * 0.60);
+    ctx.restore();
+  } else {
+    ctx.strokeStyle = 'rgba(255,110,140,.85)'; ctx.lineWidth = 3;
+    glow('#ff5a78', 18);
+    ctx.beginPath(); ctx.arc(s1.x, s1.y, CELL*0.5*bp, 0, 6.3); ctx.stroke();
+    ctx.shadowBlur = 0;
+    ctx.fillStyle = 'rgba(255,90,120,.28)'; ctx.beginPath(); ctx.arc(s1.x, s1.y, CELL*0.42, 0, 6.3); ctx.fill();
+    ctx.fillStyle = '#ff8fa8'; ctx.font = 'bold ' + (CELL*0.34) + 'px sans-serif'; ctx.textAlign = 'center';
+    ctx.fillText('基地', s1.x, s1.y + CELL*0.12);
+  }
 
   // 射程圈预览（画在路径之上、塔与敌人之下：既看得清范围，又不遮挡塔和怪）
   /* 预览状态由 03-utils.js 与 14-input.js 提供，pvOn=false 整段不画。pvx/pvy 是候选格中心；
@@ -691,15 +1087,17 @@ function draw(){
      * 保证面板初始化/历史存档里的未知 key 不会让 ELEMS[pvMain].color 抛错。 */
     // 主射程圈：半透明填充 + 虚线描边
     var pvRad = pvRangePx(pvMain, pvTower) * pvPulse;
-    pvRing(pvx, pvy, pvRad, ELEMS[pvMain].color, 1, 2.2, true);
+    if (!_tdDrawRangeRing(pvx, pvy, pvRad, pvMain)) pvRing(pvx, pvy, pvRad, ELEMS[pvMain].color, 1, 2.2, true);
     // 候选格/该塔所在格高亮
-    ctx.save();
-    /* 候选格高亮框：格子左上 +2px、边长 CELL-4px（四边各缩 2px，不压住相邻格线），圆角 0.14×CELL；
-     * 用塔色 85% 透明描 2px。只在 save/restore 中临时改样式，不改已有路径。 */
-    ctx.strokeStyle = pvRGBA(ELEMS[pvMain].color, 0.85); ctx.lineWidth = 2;
-    roundRect(OX + pvC * CELL + 2, OY + pvR * CELL + 2, CELL - 4, CELL - 4, CELL * 0.14);
-    ctx.stroke();
-    ctx.restore();
+    if (!_tdDrawPvCell(pvC, pvR, pvMain)){
+      ctx.save();
+      /* 候选格高亮框：格子左上 +2px、边长 CELL-4px（四边各缩 2px，不压住相邻格线），圆角 0.14×CELL；
+       * 用塔色 85% 透明描 2px。只在 save/restore 中临时改样式，不改已有路径。 */
+      ctx.strokeStyle = pvRGBA(ELEMS[pvMain].color, 0.85); ctx.lineWidth = 2;
+      roundRect(OX + pvC * CELL + 2, OY + pvR * CELL + 2, CELL - 4, CELL - 4, CELL * 0.14);
+      ctx.stroke();
+      ctx.restore();
+    }
     // 射程数值（压不住屏幕时下压到格子附近）
     ctx.save();
     /* 射程文字：格数= pvRangePx / CELL 保留 1 位小数；覆盖格数 pvCoverCount 返回范围内路径格数量。
@@ -707,8 +1105,22 @@ function draw(){
     ctx.fillStyle = ELEMS[pvMain].color;
     ctx.font = 'bold ' + (CELL*0.26) + 'px sans-serif'; ctx.textAlign = 'center';
     var pvCover = pvCoverCount(pvC, pvR, pvRad);
-    ctx.fillText(ELEMS[pvMain].icon + ' 射程 ' + (pvRangePx(pvMain, pvTower) / CELL).toFixed(1) + ' 格 · 覆盖 ' + pvCover + ' 格路',
-                 pvx, Math.max(CELL * 0.30, pvy - pvRad - CELL * 0.14));
+    var _pvArt = (typeof TDArt !== 'undefined') ? TDArt.elemArtKey(pvMain) : '';
+    var _pvIcon = _pvArt ? ('icon.' + _pvArt) : '';
+    var _pvText = '射程 ' + (pvRangePx(pvMain, pvTower) / CELL).toFixed(1) + ' 格 · 覆盖 ' + pvCover + ' 格路';
+    var _pvY = Math.max(CELL * 0.30, pvy - pvRad - CELL * 0.14);
+    if (_pvIcon && typeof TDArt !== 'undefined' && TDArt.ready(_pvIcon)){
+      var _pvIcoSize = CELL * 0.28, _pvGap = CELL * 0.08;
+      var _pvTW = ctx.measureText(_pvText).width;
+      var _pvStart = pvx - (_pvIcoSize + _pvGap + _pvTW) / 2;
+      ctx.imageSmoothingEnabled = false;
+      ctx.drawImage(TDArt.el(_pvIcon), _pvStart, _pvY - _pvIcoSize * 0.82, _pvIcoSize, _pvIcoSize);
+      ctx.imageSmoothingEnabled = true;
+      ctx.textAlign = 'left';
+      ctx.fillText(_pvText, _pvStart + _pvIcoSize + _pvGap, _pvY);
+    } else {
+      ctx.fillText(ELEMS[pvMain].icon + ' ' + _pvText, pvx, _pvY);
+    }
     ctx.restore();
   }
 
@@ -727,16 +1139,29 @@ function draw(){
       /* 连线颜色：同元素「共振」用暖金色，异元素组合共鸣用青蓝色，玩家一眼能区分。脉动 pulse 随 gameT
        * 在 0.24~1.0 间起伏并按塔下标 ti 错开相位，使全场连线不是同拍闪。先以更宽、0.35 透明度的同色线
        * 画外层光晕，再以窄亮线画芯线；宽度乘 pulse，所以呼吸同时改变粗细。 */
-      ctx.beginPath();
-      ctx.moveTo(cx(t.c), cy(t.r)); ctx.lineTo(cx(o.c), cy(o.r));
       var pulse = 0.62 + 0.38 * Math.sin(gameT * 5 + ti);
-      ctx.lineWidth = (same ? 3.2 : 5.6) * pulse;
-      ctx.strokeStyle = same ? 'rgba(255,215,106,.35)' : 'rgba(120,240,255,.35)';   // v7.6：外层宽描边代替发光
-      ctx.lineWidth = (same ? 7.5 : 11) * pulse;
-      ctx.stroke();
-      ctx.strokeStyle = same ? 'rgba(255,225,140,1)' : 'rgba(180,245,255,1)';
-      ctx.lineWidth = (same ? 2.2 : 3.4) * pulse;
-      ctx.stroke();
+      var _lkKey = same ? 'link.same' : 'link.mix';
+      if (typeof TDArt !== 'undefined' && TDArt.ready(_lkKey)){
+        var _lx1 = cx(t.c), _ly1 = cy(t.r), _lx2 = cx(o.c), _ly2 = cy(o.r);
+        var _lDx = _lx2 - _lx1, _lDy = _ly2 - _ly1, _lL = Math.hypot(_lDx, _lDy) || 1;
+        var _lw = _lL * 1.05, _lh = _lL * 0.30;
+        ctx.save();
+        ctx.globalAlpha = 0.55 + 0.35 * pulse;
+        ctx.translate((_lx1 + _lx2) / 2, (_ly1 + _ly2) / 2);
+        ctx.rotate(Math.atan2(_lDy, _lDx));
+        ctx.drawImage(TDArt.el(_lkKey), -_lw / 2, -_lh / 2, _lw, _lh);
+        ctx.restore();
+      } else {
+        ctx.beginPath();
+        ctx.moveTo(cx(t.c), cy(t.r)); ctx.lineTo(cx(o.c), cy(o.r));
+        ctx.lineWidth = (same ? 3.2 : 5.6) * pulse;
+        ctx.strokeStyle = same ? 'rgba(255,215,106,.35)' : 'rgba(120,240,255,.35)';   // v7.6：外层宽描边代替发光
+        ctx.lineWidth = (same ? 7.5 : 11) * pulse;
+        ctx.stroke();
+        ctx.strokeStyle = same ? 'rgba(255,225,140,1)' : 'rgba(180,245,255,1)';
+        ctx.lineWidth = (same ? 2.2 : 3.4) * pulse;
+        ctx.stroke();
+      }
     }
   }
   // 塔
@@ -762,8 +1187,10 @@ function draw(){
       ctx.beginPath(); ctx.arc(x, y, rad * 0.92, 0, 6.3); ctx.fill();
       ctx.globalAlpha = 0.9; ctx.strokeStyle = '#efe9ff'; ctx.lineWidth = 2;
       ctx.beginPath(); ctx.arc(x, y, rad + 3, 0, 6.3); ctx.stroke();
-      ctx.fillStyle = '#efe9ff'; ctx.font = 'bold ' + (CELL*0.3) + 'px sans-serif'; ctx.textAlign = 'center';
-      ctx.fillText('⚡', x, y - rad - 3);
+      if (!(typeof TDArt !== 'undefined' && TDArt.ready('fxicon.status-silence'))){
+        ctx.fillStyle = '#efe9ff'; ctx.font = 'bold ' + (CELL*0.3) + 'px sans-serif'; ctx.textAlign = 'center';
+        ctx.fillText('⚡', x, y - rad - 3);
+      }
       ctx.restore();
     }
     // 辅助塔：显示光环范围
@@ -771,15 +1198,23 @@ function draw(){
      * gameT 流动。真正给哪些塔加成的判定在 06-upgrades.js 的 auraBonus()（只检查上下左右四座相邻塔，
      * 且有天气/加成条件），两者不是同一套范围口径：这个圈不是精确可攻击区域，改表现时不要把它当伤害判定依据。 */
     if (def.aura){
-      /* 半径 CELL×2.6、虚线 [0.14格, 0.16格]（周期 0.30格），偏移 -(gameT×CELL×0.6)%0.30格 让虚线缓缓流动；
-       * 线宽 1.6、紫色 55% 透明；save/restore 防止线宽和虚线样式泄给后面的炮口。 */
-      ctx.save();
-      ctx.setLineDash([CELL * 0.14, CELL * 0.16]);
-      ctx.lineDashOffset = -(gameT * CELL * 0.6) % (CELL * 0.3);
-      ctx.strokeStyle = 'rgba(185,140,255,.55)'; ctx.lineWidth = 1.6;
-      ctx.beginPath(); ctx.arc(x, y, CELL * 2.6, 0, 6.3); ctx.stroke();
-      ctx.restore();
+      /* 新辅助光环素材（外圈半径对齐 2.6 格，素材可见外圈 ≈169/384）；未加载时回退旧虚线圈。 */
+      if (typeof TDArt !== 'undefined' && TDArt.ready('aura.range')){
+        var _arD = CELL * 5.91;
+        ctx.save();
+        ctx.globalAlpha = 0.68 + 0.12 * Math.sin(gameT * 1.8);
+        ctx.drawImage(TDArt.el('aura.range'), x - _arD/2, y - _arD/2, _arD, _arD);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.setLineDash([CELL * 0.14, CELL * 0.16]);
+        ctx.lineDashOffset = -(gameT * CELL * 0.6) % (CELL * 0.3);
+        ctx.strokeStyle = 'rgba(185,140,255,.55)'; ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(x, y, CELL * 2.6, 0, 6.3); ctx.stroke();
+        ctx.restore();
+      }
     }
+    _tdDrawTowerBadges(tw, x, y, rad);
     // 炮口（攻击瞬间有闪光）
     /* 炮口：先 translate 到塔中心再 rotate(tw.ang)，后续用“本地坐标”画朝右的炮管；tw.ang 是 updateTowers
      * 用 atan2(目标y-中心y,目标x-中心x) 更新出的朝向弧度，因此炮管自然指向最近一次锁定的敌人。
@@ -787,35 +1222,57 @@ function draw(){
      * 榴弹用粗短炮膛+深色开口；其余（含机枪等）共用标准圆角炮管。save/restore 收回旋转和本地坐标。 */
     ctx.save();
     ctx.translate(x, y); ctx.rotate(tw.ang);
-    if (def.aura){
-      ctx.fillStyle = def.color;
-      ctx.beginPath(); ctx.arc(rad * 0.9, 0, rad * 0.22, 0, 6.3); ctx.fill();
-    } else if (tw.elem === 'sniper'){
-      /* TOWERS_V6_PATCH 狙击：细长枪管 + 制退器 */
-      ctx.fillStyle = def.color;
-      roundRect(rad * 0.10, -rad * 0.09, rad * 1.95, rad * 0.18, rad * 0.09); ctx.fill();
-      ctx.fillStyle = '#eafcff';
-      roundRect(rad * 1.72, -rad * 0.17, rad * 0.30, rad * 0.34, rad * 0.06); ctx.fill();
-    } else if (tw.elem === 'mortar'){
-      /* TOWERS_V6_PATCH 榴弹：粗短炮管 + 开口炮口 */
-      ctx.fillStyle = def.color;
-      roundRect(rad * 0.12, -rad * 0.38, rad * 0.95, rad * 0.76, rad * 0.24); ctx.fill();
-      ctx.fillStyle = '#2a1c08';
-      roundRect(rad * 0.92, -rad * 0.46, rad * 0.26, rad * 0.92, rad * 0.12); ctx.fill();
+    var _turArt = (typeof TDArt !== 'undefined' && TDArt.elemArtKey) ? TDArt.elemArtKey(tw.elem) : '';
+    var _turKey = _turArt ? ('tower.' + _turArt + '.turret') : '';
+    if (_turKey && TDArt.ready(_turKey)){
+      /* 新炮塔图朝上；旧 tw.ang=0 指向右，所以补转 +90°。构造弹出/朝向/锁定逻辑保持原样。 */
+      ctx.save();
+      ctx.rotate(Math.PI / 2);
+      var _turSize = rad * (128 / 60);
+      ctx.drawImage(TDArt.el(_turKey), -_turSize / 2, -_turSize / 2, _turSize, _turSize);
+      ctx.restore();
+      if (tw.flash > 0){
+        var _mKey = 'muzzle.' + _turArt;
+        if (TDArt.ready(_mKey)){
+          ctx.save();
+          ctx.globalAlpha = tw.flash / 0.1;
+          var _mDist = rad * (tw.elem === 'mortar' ? 0.92 : 0.98);
+          var _mSize = rad * 1.35;
+          ctx.drawImage(TDArt.el(_mKey), _mDist - _mSize / 2, -_mSize / 2, _mSize, _mSize);
+          ctx.restore();
+        }
+      }
     } else {
-      ctx.fillStyle = def.color;
-      roundRect(rad * 0.2, -rad * 0.16, rad * 1.05, rad * 0.32, rad * 0.14); ctx.fill();
-    }
-    if (tw.flash > 0){
-      /* 炮口闪光：tw.flash 在开火时被设为 0.1 秒、在 draw 里按 frameDt 递减；alpha=flash/0.1 即从 1 淡到 0。
-       * 闪光画在本地炮口位置 rad×fx2（狙击枪管长取 2.05、榴弹取 1.18、其余 1.25），半径按塔型取 0.44 或 0.3
-       * 倍；临时 glow 塔色、填近白亮斑，随后清 shadowBlur/alpha，外层 restore 再还原整套状态。 */
-      ctx.globalAlpha = tw.flash / 0.1;
-      ctx.fillStyle = '#FBF9FE';
-      glow(def.color, 18);
-      var fx2 = (tw.elem === 'sniper') ? 2.05 : ((tw.elem === 'mortar') ? 1.18 : 1.25);
-      ctx.beginPath(); ctx.arc(rad * fx2, 0, rad * (tw.elem === 'mortar' ? 0.44 : 0.3), 0, 6.3); ctx.fill();
-      ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      if (def.aura){
+        ctx.fillStyle = def.color;
+        ctx.beginPath(); ctx.arc(rad * 0.9, 0, rad * 0.22, 0, 6.3); ctx.fill();
+      } else if (tw.elem === 'sniper'){
+        /* TOWERS_V6_PATCH 狙击：细长枪管 + 制退器 */
+        ctx.fillStyle = def.color;
+        roundRect(rad * 0.10, -rad * 0.09, rad * 1.95, rad * 0.18, rad * 0.09); ctx.fill();
+        ctx.fillStyle = '#eafcff';
+        roundRect(rad * 1.72, -rad * 0.17, rad * 0.30, rad * 0.34, rad * 0.06); ctx.fill();
+      } else if (tw.elem === 'mortar'){
+        /* TOWERS_V6_PATCH 榴弹：粗短炮管 + 开口炮口 */
+        ctx.fillStyle = def.color;
+        roundRect(rad * 0.12, -rad * 0.38, rad * 0.95, rad * 0.76, rad * 0.24); ctx.fill();
+        ctx.fillStyle = '#2a1c08';
+        roundRect(rad * 0.92, -rad * 0.46, rad * 0.26, rad * 0.92, rad * 0.12); ctx.fill();
+      } else {
+        ctx.fillStyle = def.color;
+        roundRect(rad * 0.2, -rad * 0.16, rad * 1.05, rad * 0.32, rad * 0.14); ctx.fill();
+      }
+      if (tw.flash > 0){
+        /* 炮口闪光：tw.flash 在开火时被设为 0.1 秒、在 draw 里按 frameDt 递减；alpha=flash/0.1 即从 1 淡到 0。
+         * 闪光画在本地炮口位置 rad×fx2（狙击枪管长取 2.05、榴弹取 1.18、其余 1.25），半径按塔型取 0.44 或 0.3
+         * 倍；临时 glow 塔色、填近白亮斑，随后清 shadowBlur/alpha，外层 restore 再还原整套状态。 */
+        ctx.globalAlpha = tw.flash / 0.1;
+        ctx.fillStyle = '#FBF9FE';
+        glow(def.color, 18);
+        var fx2 = (tw.elem === 'sniper') ? 2.05 : ((tw.elem === 'mortar') ? 1.18 : 1.25);
+        ctx.beginPath(); ctx.arc(rad * fx2, 0, rad * (tw.elem === 'mortar' ? 0.44 : 0.3), 0, 6.3); ctx.fill();
+        ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      }
     }
     ctx.restore();
     // 等级
@@ -863,6 +1320,10 @@ function draw(){
     if (e.spawnT > 0) e.spawnT -= frameDt;
     var sp = e.spawnT > 0 ? (0.35 + 0.65 * (1 - e.spawnT / 0.36)) : 1;   // 出生弹出
     var wob = 1 + Math.sin(gameT * 8 + (e.walk || 0)) * 0.055;            // 走路摆动
+    /* 先取贴图：新美术时拖尾/叠层/受击闪白共用同一张，且不改变原有缩放口径。 */
+    var _tex = enemySprite(e.color, e.r, e.hitFlash > 0, ENEMY_ART, e.type);   /* v8.11：按当前美术风格取贴图 */
+    var _k = (e.r * sp * wob) / _tex.base;
+    var _ds = _tex.size * _k;
     ctx.save();
     // 拖尾
     /* v5.5：自爆兵冲刺 / 重装冲锋时拖尾加长 */
@@ -872,73 +1333,107 @@ function draw(){
     var _tk = 0.9;
     if (e.sprinting) _tk = 2.6;
     if (e.chargingT > 0) _tk = 2.4;
-    ctx.globalAlpha = 0.28;
-    ctx.fillStyle = e.color;
-    ctx.beginPath(); ctx.arc(e.x - Math.cos(e.dir)*e.r*_tk, e.y - Math.sin(e.dir)*e.r*_tk, e.r*0.7*sp, 0, 6.3); ctx.fill();
+    if (_tex.art){
+      /* 新美术：用本体贴图的淡影作拖尾，比纯色圆更贴近像素造型。 */
+      var _trD = _ds * 0.78;
+      ctx.globalAlpha = e.hidden ? 0.08 : 0.22;
+      ctx.drawImage(_tex.cv, e.x - Math.cos(e.dir)*e.r*_tk - _trD/2, e.y - Math.sin(e.dir)*e.r*_tk - _trD/2, _trD, _trD);
+    } else {
+      ctx.globalAlpha = 0.28;
+      ctx.fillStyle = e.color;
+      ctx.beginPath(); ctx.arc(e.x - Math.cos(e.dir)*e.r*_tk, e.y - Math.sin(e.dir)*e.r*_tk, e.r*0.7*sp, 0, 6.3); ctx.fill();
+    }
     ctx.globalAlpha = 1;
     if (e.boss){ glow(e.color, 22); }
     // 狂暴：红色光环脉冲（一圈，便宜）
     /* BOSS 狂暴（enraged=true，血量跌破 40% 时由 08-boss 写入）：额外画红色警示环，半径在 r+6 上下 ±3.5px、
      * 透明度在 0.30~0.80 间以 7 rad/s 跳动，线宽 3，并临时设置 18px 红色阴影；嵌入 save/restore 只影响这段。 */
     if (e.boss && e.enraged){
-      ctx.save();
-      ctx.globalAlpha = 0.55 + Math.sin(gameT * 7) * 0.25;
-      ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3;
-      ctx.shadowBlur = 18; ctx.shadowColor = '#ff3b3b';
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 6 + Math.sin(gameT * 7) * 3.5, 0, 6.3); ctx.stroke();
-      ctx.restore();
+      var _enrA = 0.55 + Math.sin(gameT * 7) * 0.25;
+      var _enrR = e.r + 6 + Math.sin(gameT * 7) * 3.5;
+      if (!_tdDrawStatusRing(e.x, e.y, _enrR, 'red', _enrA)){
+        ctx.save();
+        ctx.globalAlpha = _enrA;
+        ctx.strokeStyle = '#ff3b3b'; ctx.lineWidth = 3;
+        ctx.shadowBlur = 18; ctx.shadowColor = '#ff3b3b';
+        ctx.beginPath(); ctx.arc(e.x, e.y, _enrR, 0, 6.3); ctx.stroke();
+        ctx.restore();
+      }
     }
     // 渐变球体（v7.6：用预渲染贴图，不再每帧建渐变）
     /* v8.8 词缀视觉：外圈彩色光环 + 头顶图标；隐身时整体半透明 */
     if (e.aff){
       ctx.save();
       ctx.globalAlpha = e.hidden ? 0.3 : 0.85;
-      ctx.strokeStyle = e.aff.color; ctx.lineWidth = 2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5.5, 0, 6.3); ctx.stroke();
-      ctx.font = 'bold ' + Math.max(11, Math.round(e.r * 1.05)) + 'px sans-serif';
-      ctx.textAlign = 'center'; ctx.fillStyle = e.aff.color;
-      ctx.fillText(e.aff.icon, e.x, e.y - e.r - 7);
+      var _affRingMap = { rage:'red', tough:'gold', boom:'orange', stealth:'violet', thorn:'green', regen:'green' };
+      var _affRing = _affRingMap[e.aff.key] || 'slate';
+      if (!_tdDrawStatusRing(e.x, e.y, e.r + 5.5, _affRing, e.hidden ? 0.3 : 0.85)){
+        ctx.strokeStyle = e.aff.color; ctx.lineWidth = 2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 5.5, 0, 6.3); ctx.stroke();
+      }
+      if (!(typeof TDArt !== 'undefined' && TDArt.ready('fxicon.affix-' + e.aff.key))){
+        ctx.font = 'bold ' + Math.max(11, Math.round(e.r * 1.05)) + 'px sans-serif';
+        ctx.textAlign = 'center'; ctx.fillStyle = e.aff.color;
+        ctx.fillText(e.aff.icon, e.x, e.y - e.r - 7);
+      }
       ctx.restore();
     }
     if (e.hidden) ctx.globalAlpha = 0.35;
     /* 贴图按 (基础色, 逻辑半径, 是否受击闪白, 当前美术风格, 敌人type) 取；受击时 e.hitFlash>0（受击后 0.12 秒）用白亮变体。
      * _k = 当前应有半径(r×出生比例×摆动)/(贴图记录的原始 base) → 同一张贴图可按动画缩放；_ds=贴图边长×_k。
      * 图像是正方形、以敌人中心对齐：左上角=(e.x-_ds/2,e.y-_ds/2)，宽高=_ds×_ds（贴图自带描边余量）。 */
-    var _tex = enemySprite(e.color, e.r, e.hitFlash > 0, ENEMY_ART, e.type);   /* v8.11：按当前美术风格取贴图 */
-    var _k = (e.r * sp * wob) / _tex.base;
-    var _ds = _tex.size * _k;
     ctx.drawImage(_tex.cv, e.x - _ds / 2, e.y - _ds / 2, _ds, _ds);
     if (e.hidden) ctx.globalAlpha = 1;              /* v8.8：还原透明度（隐身只影响球体） */
+    _tdDrawEnemyBadges(e);                          /* 新词缀 / 状态图标：头顶一排（最多 4 个） */
     /* 免疫减速（如护盾怪/冲锋重装）：紫色提示环，半径 e.r+3.5、线宽 2.2，告诉玩家冰霜类效果对它无效；
      * 具体是否减速在 09-fire.js/08-boss.js 的实战逻辑处理，这里只是外观。 */
     if (e.immuneSlow){
-      ctx.strokeStyle = 'rgba(180,140,255,.9)'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3.5, 0, 6.3); ctx.stroke();
+      if (!_tdDrawStatusRing(e.x, e.y, e.r + 3.5, 'violet', 0.9)){
+        ctx.strokeStyle = 'rgba(180,140,255,.9)'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 3.5, 0, 6.3); ctx.stroke();
+      }
     }
-    if (e.shieldT > 0){                            // 出生护罩：青色脉冲环
-      /* 出生护罩持续期间（shieldT）的提示环：透明度 0.35+0.35|sin(7×gameT)|、半径 r+4±1.3px、线宽 2.2。
-       * 名字里的 shieldT 是出生保护计时，不等同于医疗兵给的 shieldBuffT。 */
-      ctx.strokeStyle = 'rgba(150,240,255,' + (0.35 + 0.35 * Math.abs(Math.sin(gameT * 7))) + ')';
-      ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4 + Math.sin(gameT * 9) * 1.3, 0, 6.3); ctx.stroke();
+    if (e.shieldT > 0){                            // 出生护罩：青色脉冲环（新环素材，保留旧描边回退）
+      var _shA = 0.35 + 0.35 * Math.abs(Math.sin(gameT * 7));
+      var _shR = e.r + 4 + Math.sin(gameT * 9) * 1.3;
+      if (!_tdDrawStatusRing(e.x, e.y, _shR, 'cyan', _shA)){
+        ctx.strokeStyle = 'rgba(150,240,255,' + _shA + ')';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, _shR, 0, 6.3); ctx.stroke();
+      }
+    }
+    if (e.shieldBuffT > 0){                         // 医疗兵护罩：新状态环（旧版没有独立视觉）
+      var _sbA = 0.55 + 0.25 * Math.abs(Math.sin(gameT * 6));
+      if (!_tdDrawStatusRing(e.x, e.y, e.r + 4, 'cyan', _sbA)){
+        ctx.strokeStyle = 'rgba(150,240,255,' + _sbA + ')'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4, 0, 6.3); ctx.stroke();
+      }
     }
     /* —— v5.5 新怪专属造型标记（沿用渐变球体+描边，不引入任何图片资源）—— */
-    if (e.heal){                                   // 医疗兵：治疗范围（淡绿虚线圈）
-      /* 医疗兵治疗范围示意：半径 2×CELL 的淡绿虚线圆（dash 0.12格/0.14格、线宽1.4、alpha .26）；
-       * 与 08-boss.updateMobSkills 中的治疗半径 2×CELL 对应。 */
-      ctx.save();
-      ctx.setLineDash([CELL * 0.12, CELL * 0.14]);
-      ctx.strokeStyle = 'rgba(120,255,170,.26)'; ctx.lineWidth = 1.4;
-      ctx.beginPath(); ctx.arc(e.x, e.y, CELL * 2, 0, 6.3); ctx.stroke();
-      ctx.restore();
+    if (e.heal){                                   // 医疗兵：治疗范围（新治疗光环素材；旧虚线圈回退）
+      if (typeof TDArt !== 'undefined' && TDArt.ready('aura.heal')){
+        var _healD = CELL * 4.99;               /* 素材可见外圈半径 ≈154/384，对齐 2 格治疗半径 */
+        ctx.save();
+        ctx.globalAlpha = 0.60 + 0.12 * Math.sin(gameT * 2.4);
+        ctx.drawImage(TDArt.el('aura.heal'), e.x - _healD/2, e.y - _healD/2, _healD, _healD);
+        ctx.restore();
+      } else {
+        ctx.save();
+        ctx.setLineDash([CELL * 0.12, CELL * 0.14]);
+        ctx.strokeStyle = 'rgba(120,255,170,.26)'; ctx.lineWidth = 1.4;
+        ctx.beginPath(); ctx.arc(e.x, e.y, CELL * 2, 0, 6.3); ctx.stroke();
+        ctx.restore();
+      }
     }
-    if (e.healGlow > 0){                           // 刚被治疗：淡绿描边
-      /* 被治疗后的短促反馈：e.healGlow 是递减秒数，乘以 1.6 转成透明度并封顶 0.9，在 r+2.5 处描 2.6px 淡绿环。 */
-      ctx.strokeStyle = 'rgba(140,255,180,' + Math.min(0.9, e.healGlow * 1.6) + ')';
-      ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 2.5, 0, 6.3); ctx.stroke();
+    if (e.healGlow > 0){                           // 刚被治疗：淡绿环（新环素材回退旧描边）
+      var _hgA = Math.min(0.9, e.healGlow * 1.6);
+      if (!_tdDrawStatusRing(e.x, e.y, e.r + 2.5, 'green', _hgA)){
+        ctx.strokeStyle = 'rgba(140,255,180,' + _hgA + ')';
+        ctx.lineWidth = 2.6;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 2.5, 0, 6.3); ctx.stroke();
+      }
     }
-    if (e.heal){                                   // 医疗兵：绿色十字
+    if (e.heal && !_tex.art){                      // 医疗兵：绿色十字（新图已内置帽徽，不再叠画）
       /* 医疗兵标志：在球体上画一横一竖两条 ±0.62×r 的亮绿线（线宽 3），组成医疗十字。 */
       ctx.strokeStyle = '#7cffb0'; ctx.lineWidth = 3;
       ctx.beginPath();
@@ -946,7 +1441,7 @@ function draw(){
       ctx.moveTo(e.x, e.y - e.r*0.62); ctx.lineTo(e.x, e.y + e.r*0.62);
       ctx.stroke();
     }
-    if (e.split){                                  // 分裂虫：紫色裂纹
+    if (e.split && !_tex.art){                     // 分裂虫：紫色裂纹（新图已内置裂纹）
       /* 分裂虫标志：两条共中心点的折线（都在中心右上方 (x+0.06r,y-0.05r) 汇合，一条向左上/左下，另一条向右下），
        * 线宽 1.6 的浅紫裂纹，提示死亡后会分裂；实际分裂逻辑在 08-boss.killEnemy。 */
       ctx.strokeStyle = 'rgba(232,214,255,.92)'; ctx.lineWidth = 1.6;
@@ -960,28 +1455,36 @@ function draw(){
       /* 自爆兵警示：_bl=0.4+|sin(gameT×频率)|×0.6 → 透明度 0.4~1.0，平时频率 6、冲刺(sprinting) 时 14 且改用
        * 更亮的米白 '#fff2c8'（平时橙 '#ff9a3a'）；半径 r+2.6、线宽 2.2，save/restore 只改这一段透明度。 */
       var _bl = 0.4 + Math.abs(Math.sin(gameT * (e.sprinting ? 14 : 6))) * 0.6;
-      ctx.save(); ctx.globalAlpha = _bl;
-      ctx.strokeStyle = e.sprinting ? '#fff2c8' : '#ff9a3a'; ctx.lineWidth = 2.2;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 2.6, 0, 6.3); ctx.stroke();
-      ctx.restore();
+      if (!_tdDrawStatusRing(e.x, e.y, e.r + 2.6, 'orange', _bl)){
+        ctx.save(); ctx.globalAlpha = _bl;
+        ctx.strokeStyle = e.sprinting ? '#fff2c8' : '#ff9a3a'; ctx.lineWidth = 2.2;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 2.6, 0, 6.3); ctx.stroke();
+        ctx.restore();
+      }
     }
     if (e.aura){                                   // 精英队长：金色外圈 + 头顶星标
       /* 精英队长：r+4.5 处金色外环（带 12px 光晕）用 save/restore 保持；星标则用 poly 在当前绘制中心上方
        * (e.y-r-9) 画半径 0.34×r 的五边形，再用普通 fill/stroke 上金底深金边（poly 只建路径）。 */
-      ctx.save();
-      ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.4;
-      glow('#ffd24a', 12);
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4.5, 0, 6.3); ctx.stroke();
-      ctx.restore();
-      poly(e.x, e.y - e.r - 9, e.r * 0.34, 5, -Math.PI/2);
-      ctx.fillStyle = '#ffd24a'; ctx.fill();
-      ctx.strokeStyle = 'rgba(90,60,0,.9)'; ctx.lineWidth = 1; ctx.stroke();
+      if (!_tdDrawStatusRing(e.x, e.y, e.r + 4.5, 'gold', 0.9)){
+        ctx.save();
+        ctx.strokeStyle = '#ffd24a'; ctx.lineWidth = 2.4;
+        glow('#ffd24a', 12);
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4.5, 0, 6.3); ctx.stroke();
+        ctx.restore();
+      }
+      if (!_tex.art){
+        poly(e.x, e.y - e.r - 9, e.r * 0.34, 5, -Math.PI/2);
+        ctx.fillStyle = '#ffd24a'; ctx.fill();
+        ctx.strokeStyle = 'rgba(90,60,0,.9)'; ctx.lineWidth = 1; ctx.stroke();
+      }
     }
     if (e.charge){                                 // 重装冲锋：深灰重甲环 + 冲锋时白色速度线
       /* 重装冲锋：常驻一条半径 0.56×r 的深紫灰重甲环（线宽 2.8）；当 chargingT>0 表示正在冲锋，额外在身后
        * 画 3 条白色速度线。 */
-      ctx.strokeStyle = 'rgba(58,44,84,.95)'; ctx.lineWidth = 2.8;
-      ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.56, 0, 6.3); ctx.stroke();
+      if (!_tdDrawStatusRing(e.x, e.y, e.r * 0.56, 'steel', 0.95)){
+        ctx.strokeStyle = 'rgba(58,44,84,.95)'; ctx.lineWidth = 2.8;
+        ctx.beginPath(); ctx.arc(e.x, e.y, e.r * 0.56, 0, 6.3); ctx.stroke();
+      }
       if (e.chargingT > 0){
         ctx.save();
         ctx.strokeStyle = 'rgba(251, 249, 254,.85)'; ctx.lineWidth = 1.8;
@@ -1005,16 +1508,25 @@ function draw(){
     /* 血条（在敌人 save/restore 之外画，不受旋转/阴影影响）：底槽宽 2.4×r、高 4px，位置在敌人顶部上方 9px；
      * 先填深色槽，再按 hp/maxhp 比例画彩色前景。颜色阈值：>50% 绿 '#7cf5a0'，>22% 黄 '#ffd76a'，更低红 '#ff5a6a'；
      * 前景宽度乘 Math.max(0,hp/maxhp)（只防负数，不封顶到 1，正常血量不会超过上限）。 */
-    var hw = e.r * 2.4;
+    var hw = e.r * 2.6;
     /* 出生弹出前段（sp<0.9）只要跳过血条即可。原先这里多写了一次 ctx.restore()：本循环的 save 已在上一行
      * 配平，这次多弹会提前弹掉 draw() 最外层的 save，末尾那次 restore 就落到空栈（浏览器对空栈 restore
      * 直接忽略）。实测在 DPR=2 的手机视口给主画布 save/restore 计数：进教学约 1 秒 save 272 次、restore 288 次，
      * 已有 16 次多余恢复；长时间运行会让外层样式快照/线宽/透明度失去隔离。根因是 save/restore 次数不等，
      * 所以删掉多余的 restore，只保留 continue；不改变任何战斗数值。 */
     if (sp < 0.9) continue;
-    ctx.fillStyle = 'rgba(30, 25, 41,.55)'; ctx.fillRect(e.x - hw/2, e.y - e.r - 9, hw, 4);
-    ctx.fillStyle = e.hp/e.maxhp > 0.5 ? '#7cf5a0' : (e.hp/e.maxhp > 0.22 ? '#ffd76a' : '#ff5a6a');
-    ctx.fillRect(e.x - hw/2, e.y - e.r - 9, hw * Math.max(0, e.hp/e.maxhp), 4);
+    /* 新血条：深色底框 + 阈值色填充 + 顶部高光；仍用 >50%/>22% 阈值，3~4 次 fillRect
+       保持每帧低成本（原圆角 stroke/arc 版本在 60 敌时每帧多 ~700 次调用，故改轻量直边样式）。 */
+    var _bh = Math.max(4, Math.round(e.r * 0.34));
+    var _bx = e.x - hw / 2, _by = e.y - e.r - 11 - _bh / 2;
+    var _hr = Math.max(0, Math.min(1, e.hp / e.maxhp));
+    ctx.fillStyle = 'rgba(10,7,23,.82)'; ctx.fillRect(_bx - 1, _by - 1, hw + 2, _bh + 2);
+    if (_hr > 0){
+      var _bw = hw * _hr;
+      ctx.fillStyle = _hr > 0.5 ? '#7cf5a0' : (_hr > 0.22 ? '#ffd76a' : '#ff5a6a');
+      ctx.fillRect(_bx, _by, _bw, _bh);
+      if (_bw > 3) { ctx.fillStyle = 'rgba(255,255,255,.22)'; ctx.fillRect(_bx + 1, _by + 1, _bw - 2, Math.max(1, Math.floor(_bh * 0.28))); }
+    }
   }
   // 光束
   /* 光束池（11-fx.js）：addBeam 创建持续 0.13 秒的炮击光束，addHealBeam 创建 0.45 秒的绿色治疗光束；
@@ -1024,6 +1536,8 @@ function draw(){
   ctx.lineCap = 'round';
   for (var bi = 0; bi < beams.length; bi++){
     var b = beams[bi], a = b.life / b.max;
+    if (b.chain){ _tdDrawChainArc(b, a); continue; }
+    if (_tdDrawBeamImage(b, a)) continue;
     ctx.globalAlpha = a * 0.35;
     ctx.strokeStyle = b.color; ctx.lineWidth = 8 * a + 1.4;
     ctx.beginPath(); ctx.moveTo(b.x1, b.y1); ctx.lineTo(b.x2, b.y2); ctx.stroke();
@@ -1038,29 +1552,54 @@ function draw(){
    * 从 35% 扩散到 100%（0.35+0.65×rgk），形成向外扩散后淡出的命中反馈。半径上限 rad 由来源给（通常 CELL×范围）。 */
   for (var rgi = 0; rgi < rings.length; rgi++){
     var rgr = rings[rgi], rgk = 1 - Math.max(0, rgr.life) / rgr.max;
-    ctx.globalAlpha = Math.max(0, rgr.life / rgr.max) * 0.85;
-    ctx.strokeStyle = rgr.color; ctx.lineWidth = 2.6 * (1 - rgk) + 0.8;
-    ctx.beginPath(); ctx.arc(rgr.x, rgr.y, rgr.rad * (0.35 + 0.65 * rgk), 0, 6.3); ctx.stroke();
-    ctx.globalAlpha = 1;
+    var _rgFrame = rgk < 0.34 ? 1 : (rgk < 0.67 ? 2 : 3);
+    var _rgKey = 'hitring.' + ((typeof TDArt !== 'undefined') ? TDArt.ringVariant(rgr.color) : 'amber') + '.' + _rgFrame;
+    if (typeof TDArt !== 'undefined' && TDArt.ready(_rgKey)){
+      var _rgD = rgr.rad * (128 / 51);          /* 第三帧可见圈半径≈51/128，对齐旧扩散圈最大半径 */
+      ctx.save();
+      ctx.globalAlpha = Math.max(0, rgr.life / rgr.max) * 0.92;
+      ctx.drawImage(TDArt.el(_rgKey), rgr.x - _rgD/2, rgr.y - _rgD/2, _rgD, _rgD);
+      ctx.restore();
+    } else {
+      ctx.globalAlpha = Math.max(0, rgr.life / rgr.max) * 0.85;
+      ctx.strokeStyle = rgr.color; ctx.lineWidth = 2.6 * (1 - rgk) + 0.8;
+      ctx.beginPath(); ctx.arc(rgr.x, rgr.y, rgr.rad * (0.35 + 0.65 * rgk), 0, 6.3); ctx.stroke();
+      ctx.globalAlpha = 1;
+    }
   }
   // 粒子
   /* 粒子池（11-fx.burst）：每个 {x,y,r,color,life,max}；位置/速度由 frame() 先更新，这里只按剩余寿命比例画圆点，
    * globalAlpha=life/max 则越接近消失越透明；每个粒子绘制后恢复 alpha=1，避免影响下一个。粒子的 r 是像素半径。 */
   for (var pi = 0; pi < parts.length; pi++){
     var p2 = parts[pi];
-    ctx.globalAlpha = Math.max(0, p2.life / p2.max);
-    ctx.fillStyle = p2.color;
-    ctx.beginPath(); ctx.arc(p2.x, p2.y, p2.r, 0, 6.3); ctx.fill();
-    ctx.globalAlpha = 1;
+    if (typeof TDArt !== 'undefined' && TDArt.ready('particles.atlas')){
+      var _prow = TDArt.particleRow(p2.color), _pshape = ((p2.shape | 0) % 6 + 6) % 6;
+      var _pd = Math.max(7, p2.r * 4.2);
+      ctx.globalAlpha = Math.max(0, p2.life / p2.max);
+      ctx.drawImage(TDArt.el('particles.atlas'), _pshape * 32, _prow * 32, 32, 32, p2.x - _pd/2, p2.y - _pd/2, _pd, _pd);
+      ctx.globalAlpha = 1;
+    } else {
+      ctx.globalAlpha = Math.max(0, p2.life / p2.max);
+      ctx.fillStyle = p2.color;
+      ctx.beginPath(); ctx.arc(p2.x, p2.y, p2.r, 0, 6.3); ctx.fill();
+      ctx.globalAlpha = 1;
+    }
   }
   // 飘字
   /* 飘字池（11-fx.addFloat）：{x,y,txt,color,life,max}，fa=剩余寿命比例。字号固定为加粗 0.34×CELL 居中；
    * 纵坐标在基准 y 上再减去 (1-fa)×0.7×CELL：fa 从 1 降到 0 时文字向上漂移 0.7 格，同时 alpha 随 fa 淡出。 */
   for (var fi = 0; fi < floats.length; fi++){
     var f = floats[fi], fa = f.life / f.max;
+    var _fy = f.y - (1 - fa) * CELL * 0.7;
     ctx.globalAlpha = fa;
-    ctx.fillStyle = f.color; ctx.font = 'bold ' + (CELL*0.34) + 'px sans-serif'; ctx.textAlign = 'center';
-    ctx.fillText(f.txt, f.x, f.y - (1 - fa) * CELL * 0.7);
+    ctx.font = 'bold ' + (CELL*0.34) + 'px sans-serif'; ctx.textAlign = 'center';
+    /* 新飘字：先画墨紫描边，再上原色；不改变字号/位置/色彩语义。 */
+    ctx.lineJoin = 'round';
+    ctx.lineWidth = Math.max(2, CELL * 0.055);
+    ctx.strokeStyle = 'rgba(11,6,23,.82)';
+    ctx.strokeText(f.txt, f.x, _fy);
+    ctx.fillStyle = f.color;
+    ctx.fillText(f.txt, f.x, _fy);
     ctx.globalAlpha = 1;
   }
   // 金币飞行（向金币栏飞）
@@ -1075,9 +1614,16 @@ function draw(){
     var pxx = cfx.x + (tx - cfx.x) * k * k;
     var pyy = cfx.y + (ty - cfx.y) * k * k - Math.sin(k * Math.PI) * 44;
     ctx.globalAlpha = 1 - k * 0.5;
-    ctx.fillStyle = '#ffd76a'; glow('#ffcf4a', 10);
-    ctx.beginPath(); ctx.arc(pxx, pyy, 4.5, 0, 6.3); ctx.fill();
-    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    if (typeof TDArt !== 'undefined' && TDArt.ready('coin.1')){
+      var _coinIdx = Math.max(1, Math.min(4, 1 + Math.floor(k * 4)));
+      var _coinD = Math.max(12, CELL * 0.20);
+      ctx.drawImage(TDArt.el('coin.' + _coinIdx), pxx - _coinD/2, pyy - _coinD/2, _coinD, _coinD);
+    } else {
+      ctx.fillStyle = '#ffd76a'; glow('#ffcf4a', 10);
+      ctx.beginPath(); ctx.arc(pxx, pyy, 4.5, 0, 6.3); ctx.fill();
+      ctx.shadowBlur = 0;
+    }
+    ctx.globalAlpha = 1;
   }
   // 连杀提示：右侧右对齐 + 五档配色 + 分级动画（实现见 drawComboBadge，不再居中压在 W/2 挡战场）
   drawComboBadge();
@@ -1085,29 +1631,38 @@ function draw(){
   /* 波次横幅：文字/剩余秒数来自 11-fx.showBanner（bannerT=1.7 秒）。alpha=min(1,bannerT/0.5)：前 1.2 秒全显，
    * 最后 0.5 秒线性淡出。字号 9%×W 居中放在画布高度 32% 处，浅青字 + 紫色 24px 光晕；之后清 shadow/alpha。 */
   if (bannerT > 0){
-    ctx.globalAlpha = Math.min(1, bannerT / 0.5);
-    ctx.fillStyle = '#8fe4ff'; ctx.font = 'bold ' + (W*0.09) + 'px sans-serif'; ctx.textAlign = 'center';
-    glow('rgba(187,156,255,.9)', 24);
-    ctx.fillText(banner, W/2, H*0.32);
-    ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    _tdDrawBanner(banner, Math.min(1, bannerT / 0.5));
   }
   // 受击红闪
   /* 漏怪扣血时 flashHurt 把 hurtT 置 0.32，16-loop 递减；这里用 rgba(255,60,80,hurtT×.5) 整屏覆盖，
    * 剩余时间越少红色越淡，是“基地被攻击”的即时反馈。会遮在文字之上但时间很短。 */
   if (hurtT > 0){
-    ctx.fillStyle = 'rgba(255,60,80,' + (hurtT * 0.5) + ')';
-    ctx.fillRect(0, 0, W, H);
+    /* 新受击反馈：红紫暗角（素材未加载时回退旧整屏红） */
+    if (typeof TDArt !== 'undefined' && TDArt.ready('overlay.hurt')){
+      ctx.save();
+      ctx.globalAlpha = Math.min(1, hurtT / 0.32) * 0.95;
+      ctx.drawImage(TDArt.el('overlay.hurt'), 0, 0, W, H);
+      ctx.restore();
+    } else {
+      ctx.fillStyle = 'rgba(255,60,80,' + (hurtT * 0.5) + ')';
+      ctx.fillRect(0, 0, W, H);
+    }
   }
   // FPS（右下角自检用，不占 UI 位置）
   /* FPS 自检字：16-loop 每 0.5 秒把结果写到全局 fpsTxt（如 '60 FPS'），空字符串时不画。70% 不透明度、
    * 绿色等宽字体、字号 max(10px, 0.24×CELL)，右下角内缩 8/6px；改完 alpha 还原。只作调试小字，不是游戏 HUD。 */
   if (fpsTxt){
-    ctx.globalAlpha = 0.7;
-    ctx.fillStyle = '#7cf5c0';
+    ctx.save();
+    ctx.globalAlpha = 0.78;
     ctx.font = 'bold ' + Math.max(10, CELL * 0.24) + 'px monospace';
     ctx.textAlign = 'right'; ctx.textBaseline = 'alphabetic';
+    var _fw = ctx.measureText(fpsTxt).width, _fh = Math.max(14, CELL * 0.34);
+    roundRect(W - 16 - _fw, H - 10 - _fh, _fw + 16, _fh, _fh * 0.35);
+    ctx.fillStyle = 'rgba(14,9,32,.72)'; ctx.fill();
+    ctx.strokeStyle = 'rgba(124,245,192,.35)'; ctx.lineWidth = 1; ctx.stroke();
+    ctx.fillStyle = '#7cf5c0';
     ctx.fillText(fpsTxt, W - 8, H - 6);
-    ctx.globalAlpha = 1;
+    ctx.restore();
   }
   /* 与 draw() 开头的 ctx.save() 配平。敌人循环内已不再多调 restore，这一层样式快照不会提前弹出。 */
   ctx.restore();

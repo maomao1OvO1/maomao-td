@@ -533,6 +533,14 @@ function drawRifts(){
     var q = rifts[i].split(',');
     var c = parseInt(q[0], 10), r = parseInt(q[1], 10);
     var x = cx(c), y = cy(r), h = CELL * 0.5;
+    if (typeof TDArt !== 'undefined' && TDArt.ready('world.rift')){
+      var rs = CELL * 0.98;
+      ctx.save();
+      ctx.globalAlpha = 0.80 + 0.14 * Math.sin(gameT * 3 + i * 1.7);
+      ctx.drawImage(TDArt.el('world.rift'), x - rs/2, y - rs/2, rs, rs);
+      ctx.restore();
+      continue;
+    }
     ctx.save();
     ctx.globalAlpha = 0.55 + 0.25 * Math.sin(gameT * 3 + i * 1.7);
     ctx.strokeStyle = 'rgba(200,150,255,.55)'; ctx.lineWidth = 1.6;

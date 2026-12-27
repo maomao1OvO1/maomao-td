@@ -100,6 +100,7 @@ function updateTowers(dt){
         if (e2 === best || e2.hp <= 0) continue;
         if (Math.hypot(e2.x - best.x, e2.y - best.y) < CELL * 1.9){
           hitEnemy(t, e2, { dmg: st.dmg * jumpK }, def, true);
+          if (typeof addChainBolt === 'function') addChainBolt(best.x, best.y, e2.x, e2.y, def.color);   /* 纯视觉跳弧，不参与伤害 */
           extra++; jumpK *= (def.chainK || 0.85);
         }
       }

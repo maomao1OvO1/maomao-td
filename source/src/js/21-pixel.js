@@ -8,9 +8,9 @@
  *   文本节点里的 emoji 即可，一次覆盖全游戏：塔、卡牌、图鉴、天气、菜单、结算…
  *
  * 【怎么画的】
- *   每个图标都是代码绘制的【20×20 像素网格】图形（不是 emoji、不是图片素材）：
- *   先在小画布上按 20 格描边，再整数倍放大（关掉平滑），所以边缘是真方块 —— 像素感。
- *   颜色由调用处决定，用 'source-in' 合成给整块图形染色。
+ *   2026-12-28 起：render 优先返回 03-art-data.js 内嵌的 38 个新多色像素 PNG
+ *   （32/64/128 三档，按目标尺寸取最近一档）；上方旧 SHAPES 仍保留，作为缺素材时
+ *   的单色线框回退。color 参数仍接收但多色图不再整块染色。
  *
  * 【想关掉】删掉本文件 + index.html 里的引用即可，其余代码零改动。
  * ══════════════════════════════════════════════════════════════════════════ */
@@ -231,15 +231,30 @@ var CACHE = {}, CACHE_ORDER = [];
  * @param {number} [size] 输出正方形边长（像素），假值/省略按 40；如 44 是 pxify 的默认显示边长
  * @param {string} [color] 填充色（CSS 颜色字符串），假值/省略用 '#bb9cff'
  * @returns {string|null} 'data:image/png;base64,…' 可直接作为 img.src；未知 name 返回 null。
- * @description 副作用：创建两张离屏 canvas（不挂进 DOM）、写入内存缓存，超过 200 项 FIFO
- *   淘汰。先在一个 20×20 小画布上把 SHAPES 的 24×24 路径缩放后描白线（lineWidth=2.8 是
- *   缩放前单位）；再用关闭平滑的 drawImage 放大到 size×size，得到方块边缘；最后用
- *   'source-in' 只把已有不透明像素整体染成目标色（透明区保持透明）。toDataURL 默认 PNG。
- *   canvas/编码异常未被捕获，由调用方兜底。尺寸不做上限校验，调用方应传合理值。 */
+ * @description 新路径直接返回 03-art-data.js 里的多色 PNG dataURL（按 32/64/128 取档），
+ *   只占内存缓存、不反复创建 canvas；color 对多色图不生效，只作旧调用兼容。若某个 key 没有
+ *   新图，才走下方旧实现：20×20 小画布描白线 → 关闭平滑放大 → 'source-in' 整块染色。
+ *   未知 name 返回 null。尺寸不做上限校验，调用方应传合理值。 */
 function render(name, size, color){
   if (!SHAPES[name]) return null;
   color = color || '#bb9cff';
   size = size || 40;
+  /* 2026-12-28 新美术：38 个多色 PNG 已内嵌在 03-art-data.js（32/64/128）。
+     render 按目标尺寸取最近档并直接返回现成 PNG dataURL；color 仅保留接口兼容，多色图不再整块染色。
+     旧 SHAPES 路径保留：缺新图或旧调用时仍可回退到单色线框。 */
+  var artIcons = (typeof TD_ART !== 'undefined' && TD_ART.icons) ? TD_ART.icons : null;
+  var art = artIcons && artIcons[name];
+  if (art){
+    var bucket = size <= 32 ? 32 : (size <= 64 ? 64 : 128);
+    var aurl = art[bucket] || art[64] || art[128] || art[32];
+    if (aurl){
+      var akey = 'art|' + name + '|' + bucket;
+      if (CACHE[akey]) return CACHE[akey];
+      CACHE[akey] = aurl; CACHE_ORDER.push(akey);
+      if (CACHE_ORDER.length > 400){ delete CACHE[CACHE_ORDER.shift()]; }
+      return aurl;
+    }
+  }
   var key = name + '|' + size + '|' + color;
   if (CACHE[key]) return CACHE[key];
 
@@ -272,8 +287,8 @@ function render(name, size, color){
  * SHAPES，仅保留旧数据，不会导致渲染失败。 */
 var COLOR = {
   /* 九座塔：元素语义色，必须一眼区分 */
-  fire:'#ff7a45', ice:'#5ad2f0', bolt:'#ffd23f', poison:'#7ed957', phys:'#c8b8a0',
-  aura:'#b48cff', snipe:'#ff6b9d', bomb:'#ff9f45', mg:'#8fb8d8',
+  fire:'#ff5a2a', ice:'#7fe4ff', bolt:'#ffd21a', poison:'#4fe060', phys:'#cfd8e8',
+  aura:'#b98cff', snipe:'#9fe8ff', bomb:'#ffb04a', mg:'#d8cff0',
   /* 货币与荣誉：金橙系 */
   coin:'#ffd23f', star:'#ffc93c', trophy:'#ffb347', grad:'#e8c44a', cart:'#ffc04d',
   /* 正向反馈：绿系 */

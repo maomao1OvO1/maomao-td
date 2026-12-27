@@ -37,7 +37,7 @@ const CSS = ['01-base.css', '02-responsive.css', '03-home.css', '04-pixel.css'];
  * 这些文件没有 import/export，产物会按数组顺序原样拼进同一个函数作用域：
  * 后一个文件能直接使用前面定义的全局变量和函数，因此重排数组极易造成“未定义”错误。
  * 注意 21-pixel.js 必须在 22-boot.js（启动）之前，启动时才会应用像素美术。 */
-const JS = ['01-core.js', '02-map-grid.js', '03-utils.js', '04-towers.js', '05-cards.js',
+const JS = ['01-core.js', '02-map-grid.js', '03-utils.js', '03-art-data.js', '03-art.js', '04-towers.js', '05-cards.js',
   '06-upgrades.js', '07-enemies.js', '08-boss.js', '09-fire.js', '10-waves.js', '11-fx.js',
   '12-draw.js', '13-hud.js', '14-input.js', '15-settings.js', '16-loop.js', '17-flow.js',
   '18-stars.js', '19-endless.js', '20-book.js', '21-pixel.js', '22-boot.js'];
