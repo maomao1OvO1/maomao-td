@@ -22,9 +22,8 @@
 
 | 路径 / 内容 | 作者 / 来源 | 许可 / 授权状态 | 适用本仓库 MIT？ |
 |---|---|---|---|
-| `donate/reward_qrcode.png`（《共鸣之塔》赞赏码） | 站长提供、用于支持页 | 站长自有素材；按约定不纳入 MIT，如平台/权利人要求会更换或移除 | 否 |
 | 主站公共外壳资源：`site-config.js`、`responsive.css`、`site-system.css`、`site-icons.css/js`、`share.js/css`、`share-lazy.js`、`/assets/icons/` 等 | 主站 `maomao1OvO1/maomao1OvO1.github.io` 原创共享设施（MIT 覆盖原创部分） | 由本仓库页面通过绝对 URL 从 `https://maomaowang.top/` 加载，**不随本仓库分发**；修改/替换以其主站仓库为准 | 否（按主站许可） |
-| 外部服务：支持页的 abacus 计数接口、可选更新检查/主站分享入口、GitHub Pages | 各自服务提供方 | 仅运行时请求，不随本仓库分发；受各自服务条款/隐私政策约束 | 否 |
+| 外部服务：可选更新检查/主站分享入口、GitHub Pages | 各自服务提供方 | 仅运行时请求，不随本仓库分发；受各自服务条款/隐私政策约束 | 否 |
 | 主站 20 张分享卡、图标生成脚本等主站素材 | 主站原创 | 仅 `og-td.png` 随本仓库保存；其余不随本仓库分发 | 否（按主站许可） |
 
 ## 四、第三方与外部素材

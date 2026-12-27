@@ -330,7 +330,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 
 
 /* ── ⑮ v9.16 支持作者入口（主界面页脚 / 通关 / 失败，三处低调小字）──
-   点开是线上「谢谢你玩到这里」页（赞赏码带访问量闸门）。
+   点开是线上「谢谢你玩到这里」页（GitHub 主页支持入口）。
    APK 内走原生桥交给系统浏览器，网页版走新标签页。 */
 /* 支持作者入口：.home-support 用于首页页脚的 #supportBtn；.support-line 与 01 的 .sub 组合用于通关 #clearSupport、
    失败 #overSupport（对应 index.html 里的类名）。12px 暗紫灰 #8f7fb8、带下划线（下划线离文字 3px，不紧贴）、

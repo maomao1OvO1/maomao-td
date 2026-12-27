@@ -2,15 +2,17 @@
  * v9.16「支持作者」入口回归专项：防 v9.0 像素风重构把入口整段删掉。检查主界面页脚、通关结算、失败结算三处按钮/文案存在，地址为线上 HTTPS 支持页，并验证点击打开行为：APK 有原生桥时交桥处理，网页无桥时退化 window.open。
  * 运行：node test/deep44_support.js game.html（process.argv[2] 为构建后的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 和脚本内假 DOM/Canvas/假 Android 桥；通过内存注入 window.__T 导出 openSupport、SUPPORT_URL 与 setAndroid，不写文件。
- * 判定：ok 统计失败项，三入口存在且文案命中、URL 以 https:// 开头并包含 /maomao-td/support.html；桥接点击 3 次各得正确 URL，无桥点击走 window.open；全程无异常，否则退出 1。
+ * 判定：ok 统计失败项，三入口存在且文案命中、URL 以 https:// 开头并包含 /maomao-td/support.html；桥接点击 3 次各得正确 URL，无桥点击走 window.open；另外检查 support.html 已改为 GitHub 主页入口、旧收款码/计数逻辑已移除；全程无异常，否则退出 1。
  * 改版注意：页面文案、按钮 id、域名路径或打开策略变化时要先确认产品行为再同步测试；不要删除入口检查或放宽 URL 校验来掩盖丢失。
  */
 
-// v9.16 专项：支持作者入口（毛毛：「喜欢这个游戏的按钮去哪里？没法打赏了」）
+// v9.16 专项：支持作者入口（2026-12-28：支持页改为 GitHub 主页链接；本测试同步看住新文案与支持页）
 // 背景：这个入口 v8.29 做过，v9.0 像素风重构时整段丢了 → 本测试看住它，别再丢。
 // 期望：① 三处入口都在（主界面页脚 / 通关结算 / 失败结算）；
-//       ② 都在、都指向线上支持页 support.html；③ 点击能打开（APK 走原生桥，网页版走新标签页）。
+//       ② 都在、都指向线上支持页 support.html；③ 点击能打开（APK 走原生桥，网页版走新标签页）；
+//       ④ support.html 只保留 GitHub 主页入口，不再有旧收款码或访问计数。
 var fs = require('fs');
+var path = require('path');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
 // 在启动 IIFE 尾部标记前注入 window.__T：导出 frame、openSupport、SUPPORT_URL，以及取假元素和替换 window.Android 的辅助方法；仅修改内存 code，从而能观测点击后真正调到哪个平台接口。
@@ -54,14 +56,14 @@ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.lo
 // 辅助函数 txt(id)：返回该 id 假节点的纯文本内容（没有就空串）；这里定义但本文件后续没有用到，保留不动。
 function txt(id){ return String(T.el(id).textContent || ''); }
 
-// ① 三处入口存在性：对原始 html 做字符串包含检查——页脚 #supportBtn、通关结算 #clearSupport、失败结算 #overSupport 及其各自文案（喜欢这个小游戏 / 请作者喝杯奶茶 / 熬了不少夜）。只查源码文本，不验证实际可见样式。
+// ① 三处入口存在性：对原始 html 做字符串包含检查——页脚 #supportBtn、通关结算 #clearSupport、失败结算 #overSupport 及其各自的新文案（支持作者 / GitHub 主页）。只查源码文本，不验证实际可见样式。
 console.log('=== ① 三处入口都在（别再丢）===');
 ok(html.indexOf('id="supportBtn"') >= 0, '主界面页脚入口存在（id=supportBtn）');
-ok(html.indexOf('喜欢这个小游戏') >= 0, '页脚文案在：「💛 喜欢这个小游戏？」');
+ok(html.indexOf('喜欢这个小游戏？支持作者') >= 0, '页脚文案在：「💛 喜欢这个小游戏？支持作者」');
 ok(html.indexOf('id="clearSupport"') >= 0, '通关结算入口存在（id=clearSupport）');
-ok(html.indexOf('请作者喝杯奶茶') >= 0, '通关文案在：「💛 玩得开心？请作者喝杯奶茶」');
+ok(html.indexOf('玩得开心？支持作者') >= 0, '通关文案在：「💛 玩得开心？支持作者」');
 ok(html.indexOf('id="overSupport"') >= 0, '失败结算入口存在（id=overSupport）');
-ok(html.indexOf('熬了不少夜') >= 0, '失败文案在：「💛 打得不顺？作者写这个游戏熬了不少夜」');
+ok(html.indexOf('打得不顺？去作者的 GitHub 主页看看') >= 0, '失败文案在：「💛 打得不顺？去作者的 GitHub 主页看看」');
 
 // ② 地址：T.SUPPORT_URL 必须含 /maomao-td/support.html 且以 https:// 开头，保证 WebView/APK 里使用绝对线上地址，不依赖相对路径或本地服务器。
 console.log('=== ② 都指向线上支持页 ===');
@@ -85,6 +87,20 @@ T.setAndroid(null);
 opened.length = 0;
 T.el('supportBtn').fire('click');
 ok(opened.length === 1 && opened[0] === T.SUPPORT_URL, '网页版点击 → window.open 打开支持页');
+// ⑤ support.html 静态检查：新支持页用 GitHub 主页按钮替代旧收款码/计数脚本。
+console.log('=== ⑤ 支持页改为 GitHub 主页入口，旧收款码与计数逻辑移除 ===');
+var supportPath = path.join(path.dirname(process.argv[2]), '..', 'support.html');
+var supportHtml = fs.readFileSync(supportPath, 'utf8');
+ok(supportHtml.indexOf('https://github.com/maomao1OvO1') >= 0, '支持页包含 GitHub 主页地址');
+ok(/<a[^>]*id="githubHome"[^>]*href="https:\/\/github\.com\/maomao1OvO1"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/.test(supportHtml),
+   '支持页 #githubHome 指向 GitHub 主页并在新窗口打开（rel=noopener noreferrer）');
+ok(/<a[^>]*id="githubHome"[^>]*aria-label="[^"]+"/.test(supportHtml), 'GitHub 主页入口有可访问名称');
+ok(/\.gh-btn\{[^}]*min-height:48px/.test(supportHtml), 'GitHub 主页按钮触控高度 ≥48px');
+ok(supportHtml.indexOf('reward_qrcode') < 0 && supportHtml.indexOf('donate/') < 0, '支持页不再引用 reward_qrcode 图片');
+ok(supportHtml.indexOf('微信扫一扫') < 0 && supportHtml.indexOf('class="qr"') < 0 && supportHtml.indexOf('id="stat"') < 0, '支持页不再包含收款码/访问计数节点');
+ok(supportHtml.indexOf('abacus') < 0 && supportHtml.indexOf('CLOSE_AT') < 0 && supportHtml.indexOf('localStorage') < 0, '支持页不再有访问计数与显隐逻辑');
+ok(!fs.existsSync(path.join(path.dirname(supportPath), 'donate', 'reward_qrcode.png')), '仓库内 donate/reward_qrcode.png 已删除');
+ok(supportHtml.indexOf('喜欢这个游戏？支持一下') >= 0 && supportHtml.indexOf('点击进入我的 GitHub 主页') >= 0, '支持页保留支持引导语与 GitHub 主页按钮文案');
 // 最后要求全程无异步异常，再按 fail 是否为零 exit(0/1)；原始文件末尾保留退出后重复判断，本案不删。
 ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 

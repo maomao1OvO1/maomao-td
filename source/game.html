@@ -1494,7 +1494,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 
 
 /* ── ⑮ v9.16 支持作者入口（主界面页脚 / 通关 / 失败，三处低调小字）──
-   点开是线上「谢谢你玩到这里」页（赞赏码带访问量闸门）。
+   点开是线上「谢谢你玩到这里」页（GitHub 主页支持入口）。
    APK 内走原生桥交给系统浏览器，网页版走新标签页。 */
 /* 支持作者入口：.home-support 用于首页页脚的 #supportBtn；.support-line 与 01 的 .sub 组合用于通关 #clearSupport、
    失败 #overSupport（对应 index.html 里的类名）。12px 暗紫灰 #8f7fb8、带下划线（下划线离文字 3px，不紧贴）、
@@ -1623,7 +1623,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
     </div>
     <div class="home-foot">守住基地 · 元素相邻触发共鸣</div>
     <!-- v9.16 支持作者入口（主界面页脚 · 低调小字）——v9.0 像素风重构时丢过一次，已补回 -->
-    <div class="home-support" id="supportBtn">💛 喜欢这个小游戏？</div>
+    <div class="home-support" id="supportBtn">💛 喜欢这个小游戏？支持作者</div>
   </div>
 </div>
 <!-- v8.23 版本信息面板：点主界面右上角的版本号打开，再点一下关上（方便别人反馈 bug 时报版本与环境）-->
@@ -1743,7 +1743,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
   <button class="btn" id="nextBtn">下一关</button>
   <button class="btn" id="toLevelsBtn2" style="margin-top:6px;padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回选关</button>
   <!-- v9.16 支持作者入口（通关结算 · 低调小字）-->
-  <div class="sub support-line" id="clearSupport">💛 玩得开心？请作者喝杯奶茶</div>
+  <div class="sub support-line" id="clearSupport">💛 玩得开心？支持作者</div>
 </div>
 <!-- TUTORIAL_PATCH_V1：教学完成弹窗（独立于 #clearOv → 不触发选关/下一关流程，不写 prog.unlocked / best）-->
 <!-- ===== 弹层：教学完成 tutDoneOv ===== 独立于通关结算，不触发选关流程、不写正式进度 -->
@@ -1808,7 +1808,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
   <button class="btn" id="retryBtn" style="margin-top:6px;font-size:14px;border-color:rgba(140,240,180,.55);background:linear-gradient(180deg,rgba(20,90,66,.95),rgba(12,54,40,.95));color:#c8ffe4;">🔁 立刻重开本关</button>
   <button class="btn" id="againBtn">再来一局</button>
   <!-- v9.16 支持作者入口（失败结算 · 低调小字）-->
-  <div class="sub support-line" id="overSupport">💛 打得不顺？作者写这个游戏熬了不少夜</div>
+  <div class="sub support-line" id="overSupport">💛 打得不顺？去作者的 GitHub 主页看看</div>
 </div>
 <!-- ===== 弹层：设置 setOv ===== 音效/音乐/画质/敌人美术/文字详略、清档、存档码导入导出 -->
 <!-- 区块：设置弹层 #setOv（设置读写与按钮同步在 15-settings.js：loadSettings()/saveSettings()/syncSetBtns()/showSet()/hideSet() 等；#setSfxBtn 音效、#setMusBtn 音乐、#setFxBtn 画质、#setArtBtn 敌人美术、#setBriefBtn 文字模式、#setClearBtn 清除进度、#setBackBtn 返回）。
@@ -9343,7 +9343,7 @@ function checkUpdate(){
 /* ===== v9.16 支持作者入口 =====
    三处低调小字：主界面页脚 / 通关结算 / 失败结算 → 打开线上「谢谢你玩到这里」页。
    ⚠️ 历史教训：这个入口在 v8.29 做过，**v9.0 像素风重构时整段丢了**（毛毛 2026-09-13 发现
-   "喜欢这个游戏的按钮去哪里？没法打赏了"）→ 现在补回，并且加了专项测试 deep44_support.js 看住它。
+   "喜欢这个游戏的按钮去哪里了？"）→ 现在补回，并且加了专项测试 deep44_support.js 看住它。
    APK 内：走原生桥 Android.openUrl（http/https 交系统浏览器，游戏本体留在后台）；
    网页版：window.open 新标签页；都没有时退化成提示手动打开。 */
 /* 2026-12-28 同上：支持页地址随塔防迁到新仓库 GitHub Pages（/maomao-td/support.html）。 */
