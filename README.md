@@ -8,9 +8,10 @@
 
 ## 在线玩
 
-- **网页版（GitHub Pages）**：<https://maomao1OvO1.github.io/maomao-td/source/game.html>
+- **仓库首页**：<https://maomaowang.top/maomao-td/>（`https://maomao1OvO1.github.io/maomao-td/` 会自动 301 跳到这里；由 GitHub Pages 现有设置决定，本轮未改 DNS/Cloudflare）
+- **网页版（GitHub Pages）**：<https://maomaowang.top/maomao-td/source/game.html>
 - 主站入口/介绍：<https://maomaowang.top/games.html>（旧地址 `https://maomaowang.top/games/td/source/game.html` 自动跳转到上面的在线玩地址）
-- 支持页：<https://maomao1OvO1.github.io/maomao-td/support.html>
+- 支持页：<https://maomaowang.top/maomao-td/support.html>
 
 ## 游戏内容（当前 v9.19 / versionCode 109）
 
@@ -91,7 +92,7 @@ APK 是 WebView 壳 + 本仓库游戏源码打包；支持页/更新检查在游
 ## 版本与更新
 
 - `version.json` 保存 `version` / `versionCode` / `date` / `size` / `note` / `url`（APK 下载地址）；当前 **v9.19 / versionCode 109**。
-- 游戏内「检查更新」读取 <https://maomao1OvO1.github.io/maomao-td/version.json>（`UPDATE_JSON_URL`，在 `source/src/js/20-book.js`）；发新版时同步更新 `version.json`、`BUILD_CODE`、APK 资产和本仓库 Release。
+- 游戏内「检查更新」读取 <https://maomaowang.top/maomao-td/version.json>（`UPDATE_JSON_URL`，在 `source/src/js/20-book.js`）；发新版时同步更新 `version.json`、`BUILD_CODE`、APK 资产和本仓库 Release。
 - `source/src/build.js` 会把 `version.json` 的版本注入产物；构建产物与源码有差异时以 `source/src/` 为准并重新构建。
 
 ## 与主站的关系
@@ -99,7 +100,7 @@ APK 是 WebView 壳 + 本仓库游戏源码打包；支持页/更新检查在游
 - **主站**（网站源码仓库 `maomao1OvO1/maomao1OvO1.github.io`，线上 <https://maomaowang.top/>）只保留塔防入口卡片、分享入口与旧地址跳转页；塔防的源码、测试、文档、APK/源码包 Release 已迁到本仓库。
 - 旧地址保持可用：`https://maomaowang.top/games/td/source/game.html` 与 `https://maomaowang.top/games/td/support.html` 会跳到本仓库 Pages；旧 `version.json` 也保留跳转/清单兼容。
 - 本仓库页面仍从主站加载全站公共外壳资源（`site-config.js`、`responsive.css`、`site-system.css`、`site-icons.*`、`share-lazy.js` 等及图标资源）；它们属于主站原创共享设施，不随本次迁移复制。若主站以后调整这些资源的路径/版本，需要同步更新本仓库 `source/src/index.html` 与 `support.html`。
-- 主站旧 Release `td-v9.19` 暂时保留；本仓库 Release 是新的官方下载地址。本轮不改 DNS/Cloudflare/自定义域名，新仓库只用 GitHub Pages 默认地址 `https://maomao1OvO1.github.io/maomao-td/`。
+- 主站旧 Release `td-v9.19` 暂时保留；本仓库 Release 是新的官方下载地址。本轮不改 DNS/Cloudflare/自定义域名，新仓库只用 GitHub Pages 默认地址 `https://maomaowang.top/maomao-td/`。
 
 ## 许可
 

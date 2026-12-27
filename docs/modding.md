@@ -159,7 +159,7 @@ slime: { name:'史莱姆', hp:300, speed:0.9, gold:20, color:'#8f8', r:13, fx:'�
 3. **别改 `data-mk` / `id=` 这些属性名**：界面的事件绑定靠它们，改了按钮就点不动了。
 4. **存的是 localStorage**：改测试用浏览器开控制台执行 `localStorage.clear()` 就能重置进度。
 5. **体积会变大**：`index.html` 是明文单文件，你自己加的东西直接加上去；但注意别把大图片塞进去（原版全靠纯 CSS 和 Canvas 画，没有图片资源）。
-6. **想自己发版本**：记得改 `var BUILD_CODE`（当前值 109，发新版本时 +1，位置在 `src/js/20-book.js`；同时更新 `version.json` 的 `versionCode` 与 APK Release 资产）（游戏内「检查更新」靠它和线上 `https://maomao1OvO1.github.io/maomao-td/version.json` 比大小）——当然，你要是不用那个功能就无所谓。
+6. **想自己发版本**：记得改 `var BUILD_CODE`（当前值 109，发新版本时 +1，位置在 `src/js/20-book.js`；同时更新 `version.json` 的 `versionCode` 与 APK Release 资产）（游戏内「检查更新」靠它和线上 `https://maomaowang.top/maomao-td/version.json` 比大小）——当然，你要是不用那个功能就无所谓。
 
 ---
 

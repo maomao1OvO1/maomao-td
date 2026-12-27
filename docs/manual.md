@@ -4,7 +4,7 @@
 > 当前游戏版本以 [version.json](../version.json) 为准（当前 **v9.19 / versionCode 109**）；若本文档数值与线上有出入，以 `source/src/` 源码为准。旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
 > **本版本已移除全部加固**：包内就是明文 HTML，任何人解包都能直接修改（v8.20 起开放修改）
 > 核心原创机制：**元素共鸣** —— 相邻摆放不同元素的塔会触发特殊组合技
-> **下载 / 来源**：APK 与源码包已外置到 GitHub Releases，仓库不再保存二进制 —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照，当前仓库 `source/src/` 为准）；网页版直接玩：`https://maomao1OvO1.github.io/maomao-td/source/game.html`
+> **下载 / 来源**：APK 与源码包已外置到 GitHub Releases，仓库不再保存二进制 —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照，当前仓库 `source/src/` 为准）；网页版直接玩：`https://maomaowang.top/maomao-td/source/game.html`
 
 ---
 

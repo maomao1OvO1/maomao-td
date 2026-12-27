@@ -275,7 +275,7 @@ function gameVerStr(){
   } catch (e) { return String(BUILD_CODE); }
 }                     /* 本包版本号：每次发版与 version.json 同步更新 */
 /* 2026-12-28 塔防迁到独立仓库 maomao-td：更新清单地址指向新仓库 GitHub Pages（原 maomaowang.top/games/td/version.json 不再使用）。 */
-var UPDATE_JSON_URL = 'https://maomao1OvO1.github.io/maomao-td/version.json';
+var UPDATE_JSON_URL = 'https://maomaowang.top/maomao-td/version.json';
 /* 检查更新拿到的新版本信息（下载按钮据此跳转），未检查到新版时为 null */
 var pendingUpdate = null;
 /* 联网检查更新：拉取远端版本 JSON（带时间戳打穿缓存），有新版就弹更新提示层 */
@@ -323,7 +323,7 @@ function checkUpdate(){
    APK 内：走原生桥 Android.openUrl（http/https 交系统浏览器，游戏本体留在后台）；
    网页版：window.open 新标签页；都没有时退化成提示手动打开。 */
 /* 2026-12-28 同上：支持页地址随塔防迁到新仓库 GitHub Pages（/maomao-td/support.html）。 */
-var SUPPORT_URL = 'https://maomao1OvO1.github.io/maomao-td/support.html';
+var SUPPORT_URL = 'https://maomaowang.top/maomao-td/support.html';
 /* 打开支持作者页面，优先安卓 WebView 的原生桥 Android.openUrl，其次新标签 window.open。
  * @returns {void} 不返回是否成功；成功会 showTip，原生桥抛错则继续尝试网页方式，网页
  *   window.open 抛错才提示手动复制地址。注意弹窗被拦截不一定抛错。不修改游戏状态/存储。 */

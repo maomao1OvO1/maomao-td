@@ -17,7 +17,7 @@
 - 附带构建脚本 `src/build.js`，能把 `src/` 拼回**单文件** `game.html`
 - 安卓壳只是 WebView 容器，真正的游戏就是这套源码
 - 无联网、无内购、无广告、无统计埋点
-- **当前版本 v9.19 / versionCode 109**（以 [`../version.json`](../version.json) 为准）；游戏内 `UPDATE_JSON_URL`、支持页地址已迁到新仓库 GitHub Pages：`https://maomao1OvO1.github.io/maomao-td/version.json`、`https://maomao1OvO1.github.io/maomao-td/support.html`
+- **当前版本 v9.19 / versionCode 109**（以 [`../version.json`](../version.json) 为准）；游戏内 `UPDATE_JSON_URL`、支持页地址已迁到新仓库 GitHub Pages：`https://maomaowang.top/maomao-td/version.json`、`https://maomaowang.top/maomao-td/support.html`
 - **APK / 源码包不在本仓库**：2026-12-27 起外置到 GitHub Releases —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照；当前仓库 `src/` 为准）
 
 ## 拿到源码怎么玩
