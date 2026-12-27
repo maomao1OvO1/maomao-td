@@ -13,7 +13,7 @@
  * 主要流程：基地满血 20（开局 MAXHP 的初值；无尽会另外抬高上限）→ starsForHp 分档 →
  * starStr 转成固定三个符号的展示字符串。历史最高星数由 levelClear 存进 prog.stars。
  * 修改注意点：阈值 18 / 12 和 MAXHP=20 是一套刻度，改基地血量或评价规则要同时改这里、
- * 同步 games/td/docs/manual.md，并检查结算/选关的星数展示；在 games/td/source 下重跑
+ * 同步 docs/manual.md，并检查结算/选关的星数展示；在 source 下重跑
  * `node src/build.js`，测试读生成的 game.html，不要直接编辑 game.html。注意旧存档可能
  * 缺少 stars 字段（由 17-flow.js 兜底）；本文件不处理存档。无需也不应加入外部音频。
  */

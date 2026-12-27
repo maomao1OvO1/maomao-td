@@ -27,7 +27,7 @@
  * COLOR 是语义色；游戏逻辑不依赖它们，它们也没有外部图片/网络/音频请求。
  * 修改注意点：新增图标要同时补 SHAPES、MAP、COLOR（未配色会回退紫），SHAPES 只画路径，
  * 不要自行 beginPath/stroke；改 DOM 替换时勿破坏输入框/文本节点结构，注意全局正则的
- * lastIndex。改机制/数值同步 games/td/docs/manual.md；在 games/td/source 下重跑
+ * lastIndex。改机制/数值同步 docs/manual.md；在 source 下重跑
  * `node src/build.js`，测试读 game.html，不要直接编辑生成物。音效/音乐不在此层，禁止引入
  * 外部音频文件。文件头必须保持块注释，build.js 会截掉第一个块注释结束符之前的内容。
  */

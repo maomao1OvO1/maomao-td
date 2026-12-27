@@ -24,7 +24,7 @@
  * 主要流程：frame 算 raw/dt → 倍速拆子步跑 stepSim（出怪/塔/BOSS 更新、波次结算与选卡）→
  * 更新 HUD 与各种计时/特效 → draw；暂停或菜单冻结时只保留非战场计时与画面。
  * 修改注意点：改收益、波次奖励、维护费、回血或速度档位会改平衡，务必同步
- * games/td/docs/manual.md 并核查存档中的波次/金币是否能续接；在 games/td/source 下重跑
+ * docs/manual.md 并核查存档中的波次/金币是否能续接；在 source 下重跑
  * `node src/build.js`，测试读 game.html，不直接改生成物。stepSim 的「安全点」调用顺序、
  * 倍速子步与暂停条件是防漏怪/防瞬移的既有机制，不要随手挪动；本地存档兼容不能破坏。
  * 音效上限由 sfxBudget 控制，音频全部走内置 Web Audio，不要加入外部音频。

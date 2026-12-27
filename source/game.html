@@ -57,11 +57,11 @@
   ═══════════════════════════════════════════════════════════════════════════
 -->
 <!--
-  区块：多文件版源码骨架总说明（本文件 games/td/source/src/index.html）
+  区块：多文件版源码骨架总说明（本文件 source/src/index.html）
   · 这份文件现在是多文件版的源骨架：head 引入 4 个本地样式表，文档末尾按顺序引入 22 个本地 JS，
     用浏览器直接打开本文件时逐个加载，改哪个源文件刷新就生效，不用构建。上方那一大段旧说明里的“单文件 /
     约 7000 行 / 没有构建步骤”是拆分前的历史文字，按要求保留不改；请以本区块和 build.js 为准。
-  · 单文件产物是构建出的 games/td/source/game.html：src/build.js 会读本文件，把四个样式表内联进一个
+  · 单文件产物是构建出的 source/game.html：src/build.js 会读本文件，把四个样式表内联进一个
     style，把 22 条本地 JS 外链所在的区间替换成一个内联 script（外层再包一层函数），并注入版本号。
     测试脚本、APK 和下载包吃的是那个产物。要改游戏就改 src/ 下源文件后重建，不要直接编辑 game.html。
   · 本文件没有内联的实现用 style/script（只有 head 的站点配置外链与末尾的游戏模块外链）。
@@ -73,7 +73,7 @@
 <html lang="zh-CN">
 <head>
 <!-- 区块：文档头部（绑定站点配置脚本 /site-config.js?v=8：这是全站公共配置，不是游戏逻辑，先于样式加载；?v=3 是缓存版本号不动） -->
-<script src="/site-config.js?v=8"></script>
+<script src="https://maomaowang.top/site-config.js?v=8"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#15121C">
@@ -89,8 +89,8 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://firestore.googleapis.com">
 <link rel="dns-prefetch" href="https://ipwho.is">
-<!-- 区块：分享 meta（2026-12-27）—— canonical/og/twitter 指向 /games/td/source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
-<link rel="canonical" href="https://maomaowang.top/games/td/source/game.html"><meta property="og:type" content="website"><meta property="og:site_name" content="毛毛的网站"><meta property="og:title" content="共鸣之塔"><meta property="og:description" content="共鸣之塔 —— 毛毛的网站"><meta property="og:url" content="https://maomaowang.top/games/td/source/game.html"><meta property="og:image" content="https://maomaowang.top/assets/share/og-td.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="共鸣之塔"><meta name="twitter:description" content="共鸣之塔 —— 毛毛的网站"><meta name="twitter:image" content="https://maomaowang.top/assets/share/og-td.png?v=2">
+<!-- 区块：分享 meta（2026-12-27）—— canonical/og/twitter 指向 /source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
+<link rel="canonical" href="https://maomao1OvO1.github.io/maomao-td/source/game.html"><meta property="og:type" content="website"><meta property="og:site_name" content="毛毛的网站"><meta property="og:title" content="共鸣之塔"><meta property="og:description" content="共鸣之塔 —— 毛毛的网站"><meta property="og:url" content="https://maomao1OvO1.github.io/maomao-td/source/game.html"><meta property="og:image" content="https://maomao1OvO1.github.io/maomao-td/assets/share/og-td.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="共鸣之塔"><meta name="twitter:description" content="共鸣之塔 —— 毛毛的网站"><meta name="twitter:image" content="https://maomao1OvO1.github.io/maomao-td/assets/share/og-td.png?v=2">
 <style>/* 区块：全局重置（作用于整页，包括 JS 动态创建的节点） */
 /* 清掉浏览器默认外边距/内边距；border-box 让 width/height 包含边框与内边距，面板宽 100% 时不易撑破。
    -webkit-tap-highlight-color:transparent 去掉移动端点击时的蓝色高亮闪块；
@@ -1514,8 +1514,8 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 }
 .support-line:active{ color:#ffd76a !important; }
 </style>
-<link rel="stylesheet" href="/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
-<link rel="stylesheet" href="/site-system.css?v=26">
+<link rel="stylesheet" href="https://maomaowang.top/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
+<link rel="stylesheet" href="https://maomaowang.top/site-system.css?v=27">
 <meta name="description" content="共鸣之塔 —— 毛毛的网站">
 </head>
 <!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip/#rotHint 设为 visibility:hidden，
@@ -1524,7 +1524,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 <!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
 <script data-mm-theme-sync>if(document.documentElement.getAttribute("data-theme")!=="light")document.body.classList.add("dark-mode");</script>
 <!-- 区块：全站返回首页入口（静态链接 /；.mm-back-home 与 .mm-back-long/.mm-back-short 的长/短文案由全站样式表控制，不在本案四个游戏 CSS 内，也不绑定游戏脚本） -->
-<a class="mm-back-home" href="/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
+<a class="mm-back-home" href="https://maomaowang.top/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
 <!-- ================= 游戏主体（#wrap 是全屏 flex 竖排容器）================= -->
 <!-- 区块：游戏主体 #wrap（01-base.css 定义它的全屏竖排布局；02-responsive.css 调顶部 HUD；04-pixel.css 做像素主题覆盖；由 13-hud.js 的 updateHud() 每帧更新顶部数值） -->
 <div id="wrap">
@@ -1592,7 +1592,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
      数据与交互：#homeVer 里的 v9.19 占位符由 src/build.js 注入 version.json 的版本号，点击由 22-boot.js 绑定 toggleVerInfo() 打开版本弹层；
      #homeStats 战绩与 #homeHint 提示由 19-endless.js 的 renderHome() 写入；
      #startBtn 开始防御、#levelsBtn 选关、#homeEndlessBtn 无尽、#homeDailyBtn 每日挑战、#tutBtn 教学、#bookBtn 图鉴、#setBtn1 设置、#helpBtn 玩法、#updCheckBtn 检查更新，点击都绑定在 22-boot.js；
-     #supportBtn 的点击经 openSupport() 打开线上支持页（对应仓库 games/td/support.html，独立页面、不在本文件里写脚本）。 -->
+     #supportBtn 的点击经 openSupport() 打开线上支持页（对应仓库 support.html，独立页面、不在本文件里写脚本）。 -->
 <div class="ov" id="startOv">
   <div class="home-bg"></div>
   <div class="home-aura"></div>
@@ -1995,7 +1995,7 @@ function pvRing(x, y, rad, color, alpha, lw, fill){
  * · path / path2：折线拐点的 [列,行] 数组，坐标是 0 起整数；每点必须与下一点同一行或同一列，
  *   最后一点落在基地 (15,9)。path2 存在即双入口：每只怪出生时按 50% 概率随机选一路，
  *   两路都通向基地，必须分兵防守。
- * 改关卡数据会影响初始经济、出怪强度、路径可建塔格与成就/图鉴提示；须同步 games/td/docs/manual.md
+ * 改关卡数据会影响初始经济、出怪强度、路径可建塔格与成就/图鉴提示；须同步 docs/manual.md
  * 并重跑构建与 test/。不要把拐点写成斜线——buildPath 用 Math.sign 同时累加行列，会把斜段标记成对角格。
  */
 var LEVELS = [
@@ -2110,7 +2110,7 @@ function isPath(c, r){ return !!pathSet[c + ',' + r]; }
  *    auraDmg 与 auraRate；upName 是升级面板展示文案，必须与数值联动同步。upHV 目前只在表中声明，
  *    是否被读取以下游代码为准。fx 是图鉴展示说明，不进战斗公式。
  * 改动的联动：ELEMS 同时驱动塔面板、图鉴、强化卡专属池、共鸣配对与 statAt/elemAt；字段遗漏或
- * 单位写错会直接改战斗或造成面板不一致，须同步 games/td/docs/manual.md、重建 game.html 并跑 test/。
+ * 单位写错会直接改战斗或造成面板不一致，须同步 docs/manual.md、重建 game.html 并跑 test/。
  */
 var ELEMS = {
   /* ===== TOWERS_V6_PATCH：炮塔定位重构（对单 / 对群分工明确）+ 新增狙击 / 榴弹 =====
@@ -6993,7 +6993,7 @@ function verInfoRows(){
     ['星数',      stars + ' / ' + (LEVELS.length * 3)],
     ['成就',      nAch + ' / ' + ACHIEVEMENTS.length],
     ['', ''],
-    ['源码与文档', 'github.com/maomao1OvO1/maomao1OvO1.github.io → games/td/']
+    ['源码与文档', 'github.com/maomao1OvO1/maomao-td']
   ];
 }
 /* 版本信息面板的纯文本版（分享/复制用，供剪贴板按钮调用）*/
@@ -8230,8 +8230,8 @@ sel.addEventListener('pointermove', pvFocusFrom);
  * 主要流程：启动 loadSettings → applyLowFX/syncSetBtns；open(showSet) 记住来源并显示设置 →
  * 各 toggle 改全局开关并立即 saveSettings → hideSet 按来源回到首页或暂停面板。
  * 修改注意点：新增设置项要同时改读取、写入、按钮同步与 22-boot.js 的绑定；LOW_FX 是设置
- * 选择，真正低画质行为由 applyLowFX 转交，不可混淆。改数值/机制同步 games/td/docs/manual.md；
- * 在 games/td/source 下重跑 `node src/build.js`，测试读 game.html，不直接编辑生成物。不要
+ * 选择，真正低画质行为由 applyLowFX 转交，不可混淆。改数值/机制同步 docs/manual.md；
+ * 在 source 下重跑 `node src/build.js`，测试读 game.html，不直接编辑生成物。不要
  * 随意改清档键名或扩大清档范围，注意旧存档兼容；音效/音乐均是内置 Web Audio，不加外部音频。
  */
 /* ================= 设置面板（音效 / 画质 / 清档） ================= */
@@ -8425,7 +8425,7 @@ function clearProgress(){
  * 主要流程：frame 算 raw/dt → 倍速拆子步跑 stepSim（出怪/塔/BOSS 更新、波次结算与选卡）→
  * 更新 HUD 与各种计时/特效 → draw；暂停或菜单冻结时只保留非战场计时与画面。
  * 修改注意点：改收益、波次奖励、维护费、回血或速度档位会改平衡，务必同步
- * games/td/docs/manual.md 并核查存档中的波次/金币是否能续接；在 games/td/source 下重跑
+ * docs/manual.md 并核查存档中的波次/金币是否能续接；在 source 下重跑
  * `node src/build.js`，测试读 game.html，不直接改生成物。stepSim 的「安全点」调用顺序、
  * 倍速子步与暂停条件是防漏怪/防瞬移的既有机制，不要随手挪动；本地存档兼容不能破坏。
  * 音效上限由 sfxBudget 控制，音频全部走内置 Web Audio，不要加入外部音频。
@@ -8694,8 +8694,8 @@ function frame(now){
  * ③ 给旧存档补 stars、best;④ 给教学版本之前的档案补 tutorialDone、tutReward、tutBonus。
  * 修改注意点：td_prog 是线上玩家已有数据，新增字段必须像下面那样做缺省兜底，不能假设新字段
  * 一定存在；读取与写入都可能在隐私模式/配额满时抛错，当前故意吞异常保持游戏能离线玩。
- * 这属于兼容逻辑，不要随便改键名或结构。改数值/机制同步 games/td/docs/manual.md；在
- * games/td/source 下重跑 `node src/build.js`；测试读 game.html，不要直接编辑生成物。存档
+ * 这属于兼容逻辑，不要随便改键名或结构。改数值/机制同步 docs/manual.md；在
+ * source 下重跑 `node src/build.js`；测试读 game.html，不要直接编辑生成物。存档
  * 分享/清档还涉及 19-endless.js 和 15-settings.js，改格式要考虑旧版兼容；不加外部音频。
  */
 /* ================= 开局 / 结束 ================= */
@@ -8728,7 +8728,7 @@ function saveProg(){ try { localStorage.setItem('td_prog', JSON.stringify(prog))
  * 主要流程：基地满血 20（开局 MAXHP 的初值；无尽会另外抬高上限）→ starsForHp 分档 →
  * starStr 转成固定三个符号的展示字符串。历史最高星数由 levelClear 存进 prog.stars。
  * 修改注意点：阈值 18 / 12 和 MAXHP=20 是一套刻度，改基地血量或评价规则要同时改这里、
- * 同步 games/td/docs/manual.md，并检查结算/选关的星数展示；在 games/td/source 下重跑
+ * 同步 docs/manual.md，并检查结算/选关的星数展示；在 source 下重跑
  * `node src/build.js`，测试读生成的 game.html，不要直接编辑 game.html。注意旧存档可能
  * 缺少 stars 字段（由 17-flow.js 兜底）；本文件不处理存档。无需也不应加入外部音频。
  */
@@ -8768,7 +8768,7 @@ function starStr(n){
  * 不减合并；所有 localStorage/剪贴板访问均有兼容兜底（或明确返回失败）。
  * 修改注意点：存档码和导入合并涉及玩家进度，改字段/正则/校验须兼容已发出的 MTD1 码；
  * 分享内容不要加入账号/网络请求或外部资源。所有音效/BGM 使用已有 Web Audio 合成，不加
- * 外部音频。改规则/数值同步 games/td/docs/manual.md；在 games/td/source 下重跑
+ * 外部音频。改规则/数值同步 docs/manual.md；在 source 下重跑
  * `node src/build.js`，测试读 game.html，不要编辑生成物。注意本地存储可能被禁用或写满。
  */
 /* ================= 无尽模式（localStorage: td_endless_best） ================= */
@@ -9061,7 +9061,7 @@ function hideAll(){
  * 修改注意点：① 所有 localStorage 读写都要容忍损坏 JSON/配额或隐私模式异常；新增字段要给
  * 旧档缺省值，无尽存档结构改动要兼容旧 v1（缺 cards/rifts/paid 等按空/默认）；② 星数阈值、
  * 教学奖励、维护费、每日系数、无尽星核分段（<50 每 20 波 1 颗，>=50 每 10 波 1 颗）等改
- * 动必须同步 games/td/docs/manual.md 并核查主循环/存档恢复；③ 改完在 games/td/source 下
+ * 动必须同步 docs/manual.md 并核查主循环/存档恢复；③ 改完在 source 下
  * 重跑 `node src/build.js`，测试读 game.html，不要直接编辑生成物；④ 文案/数据表与其它
  * 模块有复制关系（如 RESO_LIST/RESO_NAMED/BOOK_RESO 与实际 resonanceOf 实现），改共鸣
  * 数值要核对实现与图鉴多处；⑤ 音效/BGM 全是已有 Web Audio 合成，不要加外部音频；存档
@@ -9237,7 +9237,7 @@ function bookTowerCard(k){
  * resoAllCombos 枚举并查 RESO_NAMED，本表只被 special 分组筛出「共振」「增幅场」两行；
  * 其余历史行仍保留供查阅，不代表图鉴再逐行使用它们。表中说明与战斗实现、BOOK_RESO
  * 可能措辞不完全一致；它纯展示、不参与伤害结算。改实际共鸣机制以战斗函数和
- * games/td/docs/manual.md 为准，并同步本表及 buildResoNamed。 */
+ * docs/manual.md 为准，并同步本表及 buildResoNamed。 */
 var RESO_LIST = [
   ['🔥 + ❄️', '热震', '命中点爆炸溅射，范围内敌人也吃伤害'],
   ['🔥 + ⚡', '等离子', '伤害 +80%、攻速 +25%'],
@@ -9298,8 +9298,8 @@ function gameVerStr(){
     return m ? m[0].slice(1) : String(BUILD_CODE);
   } catch (e) { return String(BUILD_CODE); }
 }                     /* 本包版本号：每次发版与 version.json 同步更新 */
-/* 2026-12-27 站点域名统一为 maomaowang.top：更新清单地址同步迁移（旧 GitHub Pages 域名不再使用）。 */
-var UPDATE_JSON_URL = 'https://maomaowang.top/games/td/version.json';
+/* 2026-12-28 塔防迁到独立仓库 maomao-td：更新清单地址指向新仓库 GitHub Pages（原 maomaowang.top/games/td/version.json 不再使用）。 */
+var UPDATE_JSON_URL = 'https://maomao1OvO1.github.io/maomao-td/version.json';
 /* 检查更新拿到的新版本信息（下载按钮据此跳转），未检查到新版时为 null */
 var pendingUpdate = null;
 /* 联网检查更新：拉取远端版本 JSON（带时间戳打穿缓存），有新版就弹更新提示层 */
@@ -9346,8 +9346,8 @@ function checkUpdate(){
    "喜欢这个游戏的按钮去哪里？没法打赏了"）→ 现在补回，并且加了专项测试 deep44_support.js 看住它。
    APK 内：走原生桥 Android.openUrl（http/https 交系统浏览器，游戏本体留在后台）；
    网页版：window.open 新标签页；都没有时退化成提示手动打开。 */
-/* 2026-12-27 同上：支持页地址随站点域名迁到 maomaowang.top（路径仍为 /games/td/support.html）。 */
-var SUPPORT_URL = 'https://maomaowang.top/games/td/support.html';
+/* 2026-12-28 同上：支持页地址随塔防迁到新仓库 GitHub Pages（/maomao-td/support.html）。 */
+var SUPPORT_URL = 'https://maomao1OvO1.github.io/maomao-td/support.html';
 /* 打开支持作者页面，优先安卓 WebView 的原生桥 Android.openUrl，其次新标签 window.open。
  * @returns {void} 不返回是否成功；成功会 showTip，原生桥抛错则继续尝试网页方式，网页
  *   window.open 抛错才提示手动复制地址。注意弹窗被拦截不一定抛错。不修改游戏状态/存储。 */
@@ -9423,7 +9423,7 @@ function resoNameOf(list){
  * @description 副作用：替换全局 RESO_NAMED，生成两两 21 种、三元素 12 种具名、四元素 8 种
  *   具名的展示记录，其余枚举组合由 resoNameOf 走通用保底。图鉴文本与战斗实际倍率可能
  *   各自维护，改共鸣数值必须对照 09-fire.js 等战斗实现、BOOK_RESO、RESO_LIST 与
- *   games/td/docs/manual.md。末尾 RESO_NAMED['fire+ice'] 自赋值是占位无效操作，不改值。
+ *   docs/manual.md。末尾 RESO_NAMED['fire+ice'] 自赋值是占位无效操作，不改值。
  * resoAllCombos() 的固定名单只有 fire/ice/thunder/poison/phys/sniper/mortar 这 7 个元素，
  *   不含机枪 gatling，所以图鉴枚举的 21 种两两 / 35 种三元素 / 35 种四元素组合（共 91 种）里没有含 gatling 的组合；
  *   战斗里 gatling 的两两组合会落入 resonanceOf() 的兜底 +25%「共鸣」，三/四元素命中具名组合则照常生效、
@@ -10620,7 +10620,7 @@ resize();
  * COLOR 是语义色；游戏逻辑不依赖它们，它们也没有外部图片/网络/音频请求。
  * 修改注意点：新增图标要同时补 SHAPES、MAP、COLOR（未配色会回退紫），SHAPES 只画路径，
  * 不要自行 beginPath/stroke；改 DOM 替换时勿破坏输入框/文本节点结构，注意全局正则的
- * lastIndex。改机制/数值同步 games/td/docs/manual.md；在 games/td/source 下重跑
+ * lastIndex。改机制/数值同步 docs/manual.md；在 source 下重跑
  * `node src/build.js`，测试读 game.html，不要直接编辑生成物。音效/音乐不在此层，禁止引入
  * 外部音频文件。文件头必须保持块注释，build.js 会截掉第一个块注释结束符之前的内容。
  */
@@ -11034,7 +11034,7 @@ window.PXI = { render: render, pxify: pxify, colorOf: colorOf, SHAPES: SHAPES, M
  * 主要流程：注册事件 → 恢复侧栏与设置 → 刷新技能栏和首页 → requestAnimationFrame(frame)。
  * 修改注意点：新增按钮/图鉴页签必须同时在 HTML 设 id、这里 on 绑定并在渲染处处理分支
  *（旧版漏绑天气/成就页签的 bug 见下方）；on 的回调必须无参、不能依赖事件对象，因为 on
- * 已拦截冒泡并仅调用 fn()。改数值/机制同步 games/td/docs/manual.md；在 games/td/source
+ * 已拦截冒泡并仅调用 fn()。改数值/机制同步 docs/manual.md；在 source
  * 下重跑 `node src/build.js`，测试读 game.html，不要直接编辑生成物。注意旧存档兼容、
  * 勿把 hideAll 等公共函数改成破坏暂停/返回路径的逻辑；音频全是内置 Web Audio，不能加外部音频。
  */
@@ -11279,6 +11279,6 @@ window.PXI = { render: render, pxify: pxify, colorOf: colorOf, SHAPES: SHAPES, M
 requestAnimationFrame(frame);
 })();
 </script>
-<script src="/share-lazy.js?v=1" defer></script>
+<script src="https://maomaowang.top/share-lazy.js?v=1" defer></script>
 </body>
 </html>

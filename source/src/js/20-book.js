@@ -37,7 +37,7 @@
  * 修改注意点：① 所有 localStorage 读写都要容忍损坏 JSON/配额或隐私模式异常；新增字段要给
  * 旧档缺省值，无尽存档结构改动要兼容旧 v1（缺 cards/rifts/paid 等按空/默认）；② 星数阈值、
  * 教学奖励、维护费、每日系数、无尽星核分段（<50 每 20 波 1 颗，>=50 每 10 波 1 颗）等改
- * 动必须同步 games/td/docs/manual.md 并核查主循环/存档恢复；③ 改完在 games/td/source 下
+ * 动必须同步 docs/manual.md 并核查主循环/存档恢复；③ 改完在 source 下
  * 重跑 `node src/build.js`，测试读 game.html，不要直接编辑生成物；④ 文案/数据表与其它
  * 模块有复制关系（如 RESO_LIST/RESO_NAMED/BOOK_RESO 与实际 resonanceOf 实现），改共鸣
  * 数值要核对实现与图鉴多处；⑤ 音效/BGM 全是已有 Web Audio 合成，不要加外部音频；存档
@@ -213,7 +213,7 @@ function bookTowerCard(k){
  * resoAllCombos 枚举并查 RESO_NAMED，本表只被 special 分组筛出「共振」「增幅场」两行；
  * 其余历史行仍保留供查阅，不代表图鉴再逐行使用它们。表中说明与战斗实现、BOOK_RESO
  * 可能措辞不完全一致；它纯展示、不参与伤害结算。改实际共鸣机制以战斗函数和
- * games/td/docs/manual.md 为准，并同步本表及 buildResoNamed。 */
+ * docs/manual.md 为准，并同步本表及 buildResoNamed。 */
 var RESO_LIST = [
   ['🔥 + ❄️', '热震', '命中点爆炸溅射，范围内敌人也吃伤害'],
   ['🔥 + ⚡', '等离子', '伤害 +80%、攻速 +25%'],
@@ -274,8 +274,8 @@ function gameVerStr(){
     return m ? m[0].slice(1) : String(BUILD_CODE);
   } catch (e) { return String(BUILD_CODE); }
 }                     /* 本包版本号：每次发版与 version.json 同步更新 */
-/* 2026-12-27 站点域名统一为 maomaowang.top：更新清单地址同步迁移（旧 GitHub Pages 域名不再使用）。 */
-var UPDATE_JSON_URL = 'https://maomaowang.top/games/td/version.json';
+/* 2026-12-28 塔防迁到独立仓库 maomao-td：更新清单地址指向新仓库 GitHub Pages（原 maomaowang.top/games/td/version.json 不再使用）。 */
+var UPDATE_JSON_URL = 'https://maomao1OvO1.github.io/maomao-td/version.json';
 /* 检查更新拿到的新版本信息（下载按钮据此跳转），未检查到新版时为 null */
 var pendingUpdate = null;
 /* 联网检查更新：拉取远端版本 JSON（带时间戳打穿缓存），有新版就弹更新提示层 */
@@ -322,8 +322,8 @@ function checkUpdate(){
    "喜欢这个游戏的按钮去哪里？没法打赏了"）→ 现在补回，并且加了专项测试 deep44_support.js 看住它。
    APK 内：走原生桥 Android.openUrl（http/https 交系统浏览器，游戏本体留在后台）；
    网页版：window.open 新标签页；都没有时退化成提示手动打开。 */
-/* 2026-12-27 同上：支持页地址随站点域名迁到 maomaowang.top（路径仍为 /games/td/support.html）。 */
-var SUPPORT_URL = 'https://maomaowang.top/games/td/support.html';
+/* 2026-12-28 同上：支持页地址随塔防迁到新仓库 GitHub Pages（/maomao-td/support.html）。 */
+var SUPPORT_URL = 'https://maomao1OvO1.github.io/maomao-td/support.html';
 /* 打开支持作者页面，优先安卓 WebView 的原生桥 Android.openUrl，其次新标签 window.open。
  * @returns {void} 不返回是否成功；成功会 showTip，原生桥抛错则继续尝试网页方式，网页
  *   window.open 抛错才提示手动复制地址。注意弹窗被拦截不一定抛错。不修改游戏状态/存储。 */
@@ -399,7 +399,7 @@ function resoNameOf(list){
  * @description 副作用：替换全局 RESO_NAMED，生成两两 21 种、三元素 12 种具名、四元素 8 种
  *   具名的展示记录，其余枚举组合由 resoNameOf 走通用保底。图鉴文本与战斗实际倍率可能
  *   各自维护，改共鸣数值必须对照 09-fire.js 等战斗实现、BOOK_RESO、RESO_LIST 与
- *   games/td/docs/manual.md。末尾 RESO_NAMED['fire+ice'] 自赋值是占位无效操作，不改值。
+ *   docs/manual.md。末尾 RESO_NAMED['fire+ice'] 自赋值是占位无效操作，不改值。
  * resoAllCombos() 的固定名单只有 fire/ice/thunder/poison/phys/sniper/mortar 这 7 个元素，
  *   不含机枪 gatling，所以图鉴枚举的 21 种两两 / 35 种三元素 / 35 种四元素组合（共 91 种）里没有含 gatling 的组合；
  *   战斗里 gatling 的两两组合会落入 resonanceOf() 的兜底 +25%「共鸣」，三/四元素命中具名组合则照常生效、

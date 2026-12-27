@@ -33,7 +33,7 @@
  * 主要流程：注册事件 → 恢复侧栏与设置 → 刷新技能栏和首页 → requestAnimationFrame(frame)。
  * 修改注意点：新增按钮/图鉴页签必须同时在 HTML 设 id、这里 on 绑定并在渲染处处理分支
  *（旧版漏绑天气/成就页签的 bug 见下方）；on 的回调必须无参、不能依赖事件对象，因为 on
- * 已拦截冒泡并仅调用 fn()。改数值/机制同步 games/td/docs/manual.md；在 games/td/source
+ * 已拦截冒泡并仅调用 fn()。改数值/机制同步 docs/manual.md；在 source
  * 下重跑 `node src/build.js`，测试读 game.html，不要直接编辑生成物。注意旧存档兼容、
  * 勿把 hideAll 等公共函数改成破坏暂停/返回路径的逻辑；音频全是内置 Web Audio，不能加外部音频。
  */

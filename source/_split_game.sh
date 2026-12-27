@@ -6,7 +6,7 @@
 # 所有路径均为安卓旧环境字面量，不是脚本所在目录；本任务仅加中文说明，不改命令也不运行。
 set -e
 # set -e：任一条普通命令失败就停止后续步骤（但函数内被调用命令的失败未必立刻退出，末尾逐段校验仍要读结论）。
-cd /storage/emulated/0/dsh/maomao1OvO1.github.io/games/td/source
+cd /storage/emulated/0/dsh/maomao-td/source
 G=game.html
 
 # ---- 备份 ----

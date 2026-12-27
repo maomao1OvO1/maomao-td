@@ -17,7 +17,7 @@
  * 【主要流程】elemCache → elemAt() 单塔成长 → SYS_TIER/sysLevel/refreshSysCache → 各体系倍率 →
  *         auraBonus() → statAt() 整合等级、共鸣、专项、词条、精通、技能、天气、套装、光环、裂隙 →
  *         towerStat() 封装 → upgradeCost()/sellValue()/towerDist()。
- * 【修改注意点】成长率/档位/加成会影响全部塔的 DPS（每秒伤害）、射程与升级经济，须同步 games/td/docs/manual.md
+ * 【修改注意点】成长率/档位/加成会影响全部塔的 DPS（每秒伤害）、射程与升级经济，须同步 docs/manual.md
  *         并重跑 `test/`。改缓存相关输入必须同步 elemCache 键/twStamp/清缓存逻辑（如新增全局因素）；
  *         改完重新构建 `node src/build.js`（测试读 `game.html`）。只改源码，不要直接编辑 game.html，
  *         也不要碰外部音频。表里部分字段（如 antiArmor 成长）是否被下游读取请看 09-fire.js 注释。

@@ -2,7 +2,7 @@
 
 > **许可证：MIT** —— 你可以自由使用、修改、分发、商用，甚至改成你自己的游戏，**不需要征求任何人同意**，只需保留版权声明。
 > 这个项目的目的就是**开源、互利、帮助、学习**。欢迎拿去改成你自己的东西。
-> 旧版本注（v9.16 / versionCode 106）等历史说明见 [`docs/归档-文档长文.md`](../../../docs/归档-文档长文.md) 第八节。
+> 旧版本注（v9.16 / versionCode 106）等历史说明见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
 
 ---
 
@@ -17,8 +17,8 @@
 - 附带构建脚本 `src/build.js`，能把 `src/` 拼回**单文件** `game.html`
 - 安卓壳只是 WebView 容器，真正的游戏就是这套源码
 - 无联网、无内购、无广告、无统计埋点
-- **当前版本 v9.19 / versionCode 109**（以 [`../version.json`](../version.json) 为准）；游戏内 `UPDATE_JSON_URL`、支持页地址已迁到 `https://maomaowang.top/...`（`/games/td/version.json`、`/games/td/support.html`）
-- **APK / 源码包不在本仓库**：2026-12-27 起外置到 GitHub Releases —— APK `https://github.com/maomao1OvO1/maomao1OvO1.github.io/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao1OvO1.github.io/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照；当前仓库 `src/` 为准）
+- **当前版本 v9.19 / versionCode 109**（以 [`../version.json`](../version.json) 为准）；游戏内 `UPDATE_JSON_URL`、支持页地址已迁到新仓库 GitHub Pages：`https://maomao1OvO1.github.io/maomao-td/version.json`、`https://maomao1OvO1.github.io/maomao-td/support.html`
+- **APK / 源码包不在本仓库**：2026-12-27 起外置到 GitHub Releases —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照；当前仓库 `src/` 为准）
 
 ## 拿到源码怎么玩
 
@@ -50,7 +50,7 @@ node src/build.js          # 把 src/ 拼回 ../game.html
 打包出来的包用**你自己的签名**即可，不需要和任何人一致。
 
 ### 方式四：直接改网上那个 APK
-**APK 现在在 GitHub Releases，不在仓库**（`https://github.com/maomao1OvO1/maomao1OvO1.github.io/releases/download/td-v9.19/maomao-td-latest.apk`）。把 APK 后缀改成 `.zip` 解开，`assets/` 里就是源码 —— **已按模块拆开**：`index.html` + `css/` + `js/`，结构与仓库里的 `src/` 一致（旧包是 3 个 CSS + 21 个 JS；仓库当前 `src/` 为 4 个 CSS + 22 个 JS，数量以实际解包内容与仓库为准。v8.20 起已移除全部加固，包内就是明文，可直接改）。
+**APK 现在在 GitHub Releases，不在仓库**（`https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk`）。把 APK 后缀改成 `.zip` 解开，`assets/` 里就是源码 —— **已按模块拆开**：`index.html` + `css/` + `js/`，结构与仓库里的 `src/` 一致（旧包是 3 个 CSS + 21 个 JS；仓库当前 `src/` 为 4 个 CSS + 22 个 JS，数量以实际解包内容与仓库为准。v8.20 起已移除全部加固，包内就是明文，可直接改）。
 
 ## 数据都在哪（改游戏从这里下手）
 

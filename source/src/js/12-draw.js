@@ -31,7 +31,7 @@
  *   若 pvOn 画当前预览的射程圈、候选格和可覆盖路径格数 → 共鸣连线 → 塔 → 敌人 → 光束 → 命中圈
  *   → 粒子 → 飘字 → 飞行金币 → 连杀徽章 → 波次横幅 → 受击红闪 → FPS → ctx.restore()。绘制顺序
  *   决定前后遮挡（例如射程圈在塔和敌人之下），调整前要一起看。
- * 【修改注意点】只改源码；改数值/机制须同步 games/td/docs/manual.md，改完重跑 `node src/build.js`
+ * 【修改注意点】只改源码；改数值/机制须同步 docs/manual.md，改完重跑 `node src/build.js`
  *   并读生成的 game.html 跑 test/ 验证；不要直接编辑 game.html，也不要加入外部图片或音频资源。
  *   性能约定：静态背景只在缓存键变化时重画；敌人球体走 enemySprite 的贴图缓存（切换美术会清空
  *   enemyTex）；塔数超过 40 时省掉塔身发光，共鸣连线用宽描边代替 shadowBlur；draw() 还会每帧

@@ -57,11 +57,11 @@
   ═══════════════════════════════════════════════════════════════════════════
 -->
 <!--
-  区块：多文件版源码骨架总说明（本文件 games/td/source/src/index.html）
+  区块：多文件版源码骨架总说明（本文件 source/src/index.html）
   · 这份文件现在是多文件版的源骨架：head 引入 4 个本地样式表，文档末尾按顺序引入 22 个本地 JS，
     用浏览器直接打开本文件时逐个加载，改哪个源文件刷新就生效，不用构建。上方那一大段旧说明里的“单文件 /
     约 7000 行 / 没有构建步骤”是拆分前的历史文字，按要求保留不改；请以本区块和 build.js 为准。
-  · 单文件产物是构建出的 games/td/source/game.html：src/build.js 会读本文件，把四个样式表内联进一个
+  · 单文件产物是构建出的 source/game.html：src/build.js 会读本文件，把四个样式表内联进一个
     style，把 22 条本地 JS 外链所在的区间替换成一个内联 script（外层再包一层函数），并注入版本号。
     测试脚本、APK 和下载包吃的是那个产物。要改游戏就改 src/ 下源文件后重建，不要直接编辑 game.html。
   · 本文件没有内联的实现用 style/script（只有 head 的站点配置外链与末尾的游戏模块外链）。
@@ -73,7 +73,7 @@
 <html lang="zh-CN">
 <head>
 <!-- 区块：文档头部（绑定站点配置脚本 /site-config.js?v=8：这是全站公共配置，不是游戏逻辑，先于样式加载；?v=3 是缓存版本号不动） -->
-<script src="/site-config.js?v=8"></script>
+<script src="https://maomaowang.top/site-config.js?v=8"></script>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <meta name="theme-color" content="#15121C">
@@ -93,11 +93,11 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://firestore.googleapis.com">
 <link rel="dns-prefetch" href="https://ipwho.is">
-<link rel="stylesheet" href="/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
-<link rel="stylesheet" href="/site-system.css?v=26">
+<link rel="stylesheet" href="https://maomaowang.top/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
+<link rel="stylesheet" href="https://maomaowang.top/site-system.css?v=27">
 <meta name="description" content="共鸣之塔 —— 毛毛的网站">
-<!-- 区块：分享 meta（2026-12-27）—— canonical/og/twitter 指向 /games/td/source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
-<link rel="canonical" href="https://maomaowang.top/games/td/source/game.html"><meta property="og:type" content="website"><meta property="og:site_name" content="毛毛的网站"><meta property="og:title" content="共鸣之塔"><meta property="og:description" content="共鸣之塔 —— 毛毛的网站"><meta property="og:url" content="https://maomaowang.top/games/td/source/game.html"><meta property="og:image" content="https://maomaowang.top/assets/share/og-td.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="共鸣之塔"><meta name="twitter:description" content="共鸣之塔 —— 毛毛的网站"><meta name="twitter:image" content="https://maomaowang.top/assets/share/og-td.png?v=2">
+<!-- 区块：分享 meta（2026-12-27）—— canonical/og/twitter 指向 /source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
+<link rel="canonical" href="https://maomao1OvO1.github.io/maomao-td/source/game.html"><meta property="og:type" content="website"><meta property="og:site_name" content="毛毛的网站"><meta property="og:title" content="共鸣之塔"><meta property="og:description" content="共鸣之塔 —— 毛毛的网站"><meta property="og:url" content="https://maomao1OvO1.github.io/maomao-td/source/game.html"><meta property="og:image" content="https://maomao1OvO1.github.io/maomao-td/assets/share/og-td.png?v=2"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="共鸣之塔"><meta name="twitter:description" content="共鸣之塔 —— 毛毛的网站"><meta name="twitter:image" content="https://maomao1OvO1.github.io/maomao-td/assets/share/og-td.png?v=2">
 </head>
 <!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip/#rotHint 设为 visibility:hidden，
      主界面 #startOv 照常显示作遮罩；19-endless.js 的 renderHome() 渲染完首页战绩后移除 boot 类，底层才现身，避免冷启动闪出战斗界面或空战绩跳变） -->
@@ -105,7 +105,7 @@
 <!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
 <script data-mm-theme-sync>if(document.documentElement.getAttribute("data-theme")!=="light")document.body.classList.add("dark-mode");</script>
 <!-- 区块：全站返回首页入口（静态链接 /；.mm-back-home 与 .mm-back-long/.mm-back-short 的长/短文案由全站样式表控制，不在本案四个游戏 CSS 内，也不绑定游戏脚本） -->
-<a class="mm-back-home" href="/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
+<a class="mm-back-home" href="https://maomaowang.top/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
 <!-- ================= 游戏主体（#wrap 是全屏 flex 竖排容器）================= -->
 <!-- 区块：游戏主体 #wrap（01-base.css 定义它的全屏竖排布局；02-responsive.css 调顶部 HUD；04-pixel.css 做像素主题覆盖；由 13-hud.js 的 updateHud() 每帧更新顶部数值） -->
 <div id="wrap">
@@ -173,7 +173,7 @@
      数据与交互：#homeVer 里的 v__VERSION__ 占位符由 src/build.js 注入 version.json 的版本号，点击由 22-boot.js 绑定 toggleVerInfo() 打开版本弹层；
      #homeStats 战绩与 #homeHint 提示由 19-endless.js 的 renderHome() 写入；
      #startBtn 开始防御、#levelsBtn 选关、#homeEndlessBtn 无尽、#homeDailyBtn 每日挑战、#tutBtn 教学、#bookBtn 图鉴、#setBtn1 设置、#helpBtn 玩法、#updCheckBtn 检查更新，点击都绑定在 22-boot.js；
-     #supportBtn 的点击经 openSupport() 打开线上支持页（对应仓库 games/td/support.html，独立页面、不在本文件里写脚本）。 -->
+     #supportBtn 的点击经 openSupport() 打开线上支持页（对应仓库 support.html，独立页面、不在本文件里写脚本）。 -->
 <div class="ov" id="startOv">
   <div class="home-bg"></div>
   <div class="home-aura"></div>
@@ -451,6 +451,6 @@
 <script src="js/21-pixel.js"></script>
 <script src="js/22-boot.js"></script>
 <!-- 多文件开发版页面：分享面板懒加载器（build.js 会把脚本区替换为内联游戏脚本，并在产物里单独加入这一行） -->
-<script src="/share-lazy.js?v=1" defer></script>
+<script src="https://maomaowang.top/share-lazy.js?v=1" defer></script>
 </body>
 </html>

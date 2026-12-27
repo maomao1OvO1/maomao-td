@@ -18,8 +18,8 @@
  * 主要流程：启动 loadSettings → applyLowFX/syncSetBtns；open(showSet) 记住来源并显示设置 →
  * 各 toggle 改全局开关并立即 saveSettings → hideSet 按来源回到首页或暂停面板。
  * 修改注意点：新增设置项要同时改读取、写入、按钮同步与 22-boot.js 的绑定；LOW_FX 是设置
- * 选择，真正低画质行为由 applyLowFX 转交，不可混淆。改数值/机制同步 games/td/docs/manual.md；
- * 在 games/td/source 下重跑 `node src/build.js`，测试读 game.html，不直接编辑生成物。不要
+ * 选择，真正低画质行为由 applyLowFX 转交，不可混淆。改数值/机制同步 docs/manual.md；
+ * 在 source 下重跑 `node src/build.js`，测试读 game.html，不直接编辑生成物。不要
  * 随意改清档键名或扩大清档范围，注意旧存档兼容；音效/音乐均是内置 Web Audio，不加外部音频。
  */
 /* ================= 设置面板（音效 / 画质 / 清档） ================= */

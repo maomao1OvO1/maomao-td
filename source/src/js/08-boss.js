@@ -22,8 +22,8 @@
  *         各怪技能计时与光环/治疗 → 每只怪老化/移动/到终点扣血 → 击杀结算与安全入队。
  * 【修改注意点】① 所有计时都按传入 dt 的秒数增量推进，倍速时一帧会多次调用，不能写“每次调用只触发一次”的假设；
  *         ② 禁止在遍历 enemies 时直接 push，新怪一律 pendingSpawn.push 后由安全点 flush，避免漏帧/吞怪；
- *         ③ 金币收支走 goldAdd/goldSub 维持 BigInt 双账本，改公式同步 games/td/docs/manual.md；④ 改阶段阈值/技能间隔要同步
- *         04-towers.js 的提示与 games/td/docs/manual.md，并重跑 `test/`；⑤ 改完重新构建 `node src/build.js`（测试读 game.html），
+ *         ③ 金币收支走 goldAdd/goldSub 维持 BigInt 双账本，改公式同步 docs/manual.md；④ 改阶段阈值/技能间隔要同步
+ *         04-towers.js 的提示与 docs/manual.md，并重跑 `test/`；⑤ 改完重新构建 `node src/build.js`（测试读 game.html），
  *         只改源码，不要直接编辑 game.html 或碰外部音频。
  * ══════════════════════════════════════════════════════════════════════════ */
 

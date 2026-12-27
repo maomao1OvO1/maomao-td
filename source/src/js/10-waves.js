@@ -18,7 +18,7 @@
  * 【主要流程】waveComp(w) 按阈值和公式列怪 → packFactor(list) 封顶数量并返回血量补偿 → startWave() 切天气、
  *         设队列/补偿/状态并播提示与回复 → updateWaveInfo() 以 wave+1 生成预告展示。
  * 【修改注意点】数量/间隔公式、登场波次、120 上限、每 3 波天气/前 3 波平稳都是平衡参数，改动须同步
- *         04-towers.js 的 ENEMY_INTRO_WAVE/MECH_INTRO、文案与 games/td/docs/manual.md，并重跑 `test/`。
+ *         04-towers.js 的 ENEMY_INTRO_WAVE/MECH_INTRO、文案与 docs/manual.md，并重跑 `test/`。
  *         改完重新构建 `node src/build.js`（测试读 `game.html`）；只改源码，不要直接编辑 game.html，也不碰外部音频。
  * ══════════════════════════════════════════════════════════════════════════ */
 

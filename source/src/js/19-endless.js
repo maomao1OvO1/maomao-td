@@ -24,7 +24,7 @@
  * 不减合并；所有 localStorage/剪贴板访问均有兼容兜底（或明确返回失败）。
  * 修改注意点：存档码和导入合并涉及玩家进度，改字段/正则/校验须兼容已发出的 MTD1 码；
  * 分享内容不要加入账号/网络请求或外部资源。所有音效/BGM 使用已有 Web Audio 合成，不加
- * 外部音频。改规则/数值同步 games/td/docs/manual.md；在 games/td/source 下重跑
+ * 外部音频。改规则/数值同步 docs/manual.md；在 source 下重跑
  * `node src/build.js`，测试读 game.html，不要编辑生成物。注意本地存储可能被禁用或写满。
  */
 /* ================= 无尽模式（localStorage: td_endless_best） ================= */

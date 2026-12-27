@@ -21,7 +21,7 @@
  * 【主要流程】稀有度定义 → BUFF_POOL → pickedIds/builtElemSet/pickBuffs → 面板渲染/点击回调 →
  *         rifts 生成与绘制 → recalcResonance() 逐塔设置裂隙孤立或 resonanceOf 结果 → 缓存体系。
  * 【修改注意点】卡牌 id 必须唯一（禁卡/已抽记录/换牌排除都按 id），专属卡 elKey 必须对应 ELEMS 键与
- *         套装表；卡牌效果应同步 games/td/docs/manual.md 与 test/。改数值/机制/卡池后重新构建 `node src/build.js`
+ *         套装表；卡牌效果应同步 docs/manual.md 与 test/。改数值/机制/卡池后重新构建 `node src/build.js`
  *         并跑 `test/` 测试（测试读 `game.html`）；只改源码，不要直接编辑 game.html，也不要碰外部音频。
  *         面板复用 buffOv：只有真正三选一才由 setSkipBtnVisible(true) 打开跳过换金币。
  * ══════════════════════════════════════════════════════════════════════════ */

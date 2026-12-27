@@ -2,7 +2,7 @@
  * v9.16「支持作者」入口回归专项：防 v9.0 像素风重构把入口整段删掉。检查主界面页脚、通关结算、失败结算三处按钮/文案存在，地址为线上 HTTPS 支持页，并验证点击打开行为：APK 有原生桥时交桥处理，网页无桥时退化 window.open。
  * 运行：node test/deep44_support.js game.html（process.argv[2] 为构建后的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 和脚本内假 DOM/Canvas/假 Android 桥；通过内存注入 window.__T 导出 openSupport、SUPPORT_URL 与 setAndroid，不写文件。
- * 判定：ok 统计失败项，三入口存在且文案命中、URL 以 https:// 开头并包含 /games/td/support.html；桥接点击 3 次各得正确 URL，无桥点击走 window.open；全程无异常，否则退出 1。
+ * 判定：ok 统计失败项，三入口存在且文案命中、URL 以 https:// 开头并包含 /maomao-td/support.html；桥接点击 3 次各得正确 URL，无桥点击走 window.open；全程无异常，否则退出 1。
  * 改版注意：页面文案、按钮 id、域名路径或打开策略变化时要先确认产品行为再同步测试；不要删除入口检查或放宽 URL 校验来掩盖丢失。
  */
 
@@ -63,9 +63,9 @@ ok(html.indexOf('请作者喝杯奶茶') >= 0, '通关文案在：「💛 玩得
 ok(html.indexOf('id="overSupport"') >= 0, '失败结算入口存在（id=overSupport）');
 ok(html.indexOf('熬了不少夜') >= 0, '失败文案在：「💛 打得不顺？作者写这个游戏熬了不少夜」');
 
-// ② 地址：T.SUPPORT_URL 必须含 /games/td/support.html 且以 https:// 开头，保证 WebView/APK 里使用绝对线上地址，不依赖相对路径或本地服务器。
+// ② 地址：T.SUPPORT_URL 必须含 /maomao-td/support.html 且以 https:// 开头，保证 WebView/APK 里使用绝对线上地址，不依赖相对路径或本地服务器。
 console.log('=== ② 都指向线上支持页 ===');
-ok(T.SUPPORT_URL.indexOf('/games/td/support.html') > 0, 'SUPPORT_URL = ' + T.SUPPORT_URL);
+ok(T.SUPPORT_URL.indexOf('/maomao-td/support.html') > 0, 'SUPPORT_URL = ' + T.SUPPORT_URL);
 ok(T.SUPPORT_URL.indexOf('https://') === 0, '支持页用的是 https 绝对地址（APK 内也能打开）');
 
 // ③ 安卓原生桥：用 setAndroid 装上假 window.Android，其中 openUrl(u) 记录 URL 到 bridged。依次 fire('click') 三个按钮，桥应收到三次支持页地址（先主界面一次，再通关/失败两次）。这验证监听器接线和桥接优先路径。

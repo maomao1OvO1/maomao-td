@@ -19,7 +19,7 @@
  * 【主要流程】updateTowers：沉默/辅助跳过 → 取最终属性 → 射程内选优先目标 → 转向/冷却门控 → 主目标 hitEnemy →
  *         链弹依次 hitEnemy；hitEnemy：护甲/增伤/暴击等算一次 dmg → 扣主目标血并出字/线 → 计算减速/上毒 →
  *         范围上毒/减速 → 溅射 → 音效与主目标死亡结算。
- * 【修改注意点】伤害公式、概率、半径与状态时长全部直接影响平衡，改动须同步 games/td/docs/manual.md 并重跑
+ * 【修改注意点】伤害公式、概率、半径与状态时长全部直接影响平衡，改动须同步 docs/manual.md 并重跑
  *         `test/`；改完重新构建 `node src/build.js`（测试读 `game.html`）。只改源码，不要直接编辑 game.html，
  *         也不要碰外部音频。hitEnemy() 的 `var def2 = elemAt(t.elem, t.lv) || def;` 在函数开头执行，
  *         减速时长、减速范围、中毒范围都读取含等级成长与专属强化的 def2（历史上该声明在函数后部，

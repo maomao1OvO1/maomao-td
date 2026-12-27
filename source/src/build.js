@@ -14,7 +14,7 @@
  *   · 这是 Node.js（本机命令行）脚本，浏览器和产物 game.html 都不会加载它。
  *   · 文件从上到下依次完成：读骨架并定位切分点 → 分别拼 CSS 与 JS → 组装单文件
  *     → 注入版本号 → 覆盖写出。这里没有异步流程，也没有额外依赖。
- *   · 版本号只改 games/td/version.json（由 VERSION_INJECT 注入），不要手改产物。
+ *   · 版本号只改 version.json（由 VERSION_INJECT 注入），不要手改产物。
  *   · 改本脚本会改变产物字节；除注释外不要顺手改数组顺序、过滤条件或换行拼接。
  * ==========================================================================*/
 /* fs：Node.js 内置文件系统模块（同步读写源码与产物，构建体量小，用同步最直接） */
@@ -25,7 +25,7 @@ const path = require('path');
 /* SRC：本脚本所在目录（Node 自动提供 __dirname），也就是 src/ 源码根目录 */
 const SRC = __dirname;
 /* OUT：产物输出路径。命令行第 3 个参数（argv[2]）可覆盖；默认取 src/ 的上一级，
- * 即 games/td/source/game.html —— 注意不是 src/ 里面，也不是本站的 games/td/game.html。 */
+ * 即 source/game.html —— 注意不是 src/ 里面，也不是本站的 game.html。 */
 const OUT = process.argv[2] || path.join(SRC, '..', 'game.html');
 
 /* 文件顺序 = 加载顺序（JS 各文件共享同一作用域，顺序不能乱） */
@@ -64,7 +64,7 @@ function strip(txt) {
 
 /* VERSION_INJECT：版本号单一来源 = ../version.json，注入到 index.html 的 v__VERSION__ 占位符 */
 /* 这里用的是立即执行函数表达式（IIFE）：定义完立刻调用，把返回值（版本字符串）赋给 VER。
- * 读取路径是 SRC/../../version.json：SRC 是 src/，向上两级就到 games/td/version.json。
+ * 读取路径是 SRC/../../version.json：SRC 是 src/，向上两级就到 version.json。
  * 读取与解析都包在 try 里，缺文件或 JSON 不合法时静默回退为 'dev'，让本地也能照常构建。 */
 const VER = (function(){
   // 同步读取 UTF-8 的 JSON 文本并解析，取其中 version 字段作为唯一版本来源
@@ -115,8 +115,8 @@ const headAll = lines.slice(0, iHeadEnd);
  * 因为这些条件是宽松的 includes，别在 head 里写包含同样片段的说明行，否则也会被搬走。
  * 匿名回调：filter 把 l（head 的当前行）传入，只要包含下面三条片段之一就返回 true、保留该行。 */
 const siteExtras = headAll.filter(l =>
-  l.indexOf('href="/responsive.css') >= 0 ||
-  l.indexOf('href="/site-system.css') >= 0 ||
+  l.indexOf('href="https://maomaowang.top/responsive.css') >= 0 ||
+  l.indexOf('href="https://maomaowang.top/site-system.css') >= 0 ||
   l.indexOf('<meta name="description"') >= 0
 );
 /* headTop：真正保留在产物 head 最前面的行 = headAll 去掉两类内容：
@@ -165,7 +165,7 @@ let out = [
   '})();',
   '</script>',
   /* 2026-12-27：首页「分享本页」按钮用 /share-lazy.js 懒加载全站分享面板；脚本区外链会被整体替换，所以产物里单独保留这一条。 */
-  '<script src="/share-lazy.js?v=1" defer></script>',
+  '<script src="https://maomaowang.top/share-lazy.js?v=1" defer></script>',
   ...tail,
 ].join('\n');
 

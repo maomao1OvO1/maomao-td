@@ -1,10 +1,10 @@
 <!DOCTYPE html>
 <!--
-  文件：games/td/support.html —— 《共鸣之塔》独立的「谢谢你玩到这里」支持页。
+  文件：support.html —— 《共鸣之塔》独立的「谢谢你玩到这里」支持页。
   用途：展示作者的致谢文案与微信赞赏码，并按“今日来访数”决定是否暂时收起赞赏码。
-        它不是游戏本体，不参与 games/td/source/src/build.js 的拼接，也不会被加载进游戏画布。
+        它不是游戏本体，不参与 source/src/build.js 的拼接，也不会被加载进游戏画布。
   入口：游戏主页的 #supportBtn、通关结算的 #clearSupport、失败结算的 #overSupport 都绑定到
-        games/td/source/src/js/20-book.js 的 openSupport()，由它打开本页的线上地址
+        source/src/js/20-book.js 的 openSupport()，由它打开本页的线上地址
         （网页版用新标签页，APK 内交给系统浏览器）。
   依赖：head 先加载 /site-config.js（站点配置）；/responsive.css 与 /site-system.css 提供全站
         公共外观（包括返回主站按钮）。本页的内联样式、HTML 结构和内联脚本自成一体。
@@ -21,7 +21,7 @@
 <html lang="zh-CN">
 <head>
 <!-- 区块：文档头部（绑定站点配置脚本 /site-config.js；提供字符集、主题色、标题、图标与视口设置；手机端禁止缩放是为了保持游戏页一致的触控尺寸） -->
-<script src="/site-config.js?v=8"></script>
+<script src="https://maomaowang.top/site-config.js?v=8"></script>
 <meta charset="utf-8">
 <meta name="theme-color" content="#15121C">
 <link rel="icon" type="image/png" href="../../icon.png">
@@ -86,20 +86,20 @@
 <link rel="preconnect" href="https://www.gstatic.com" crossorigin>
 <link rel="dns-prefetch" href="https://firestore.googleapis.com">
 <link rel="dns-prefetch" href="https://ipwho.is">
-<link rel="stylesheet" href="/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
-<link rel="stylesheet" href="/site-system.css?v=26">
+<link rel="stylesheet" href="https://maomaowang.top/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
+<link rel="stylesheet" href="https://maomaowang.top/site-system.css?v=27">
 <meta name="description" content="谢谢你玩到这里 · 共鸣之塔 —— 毛毛的网站">
 
 <!-- 区块：全站原创图标显示层（星屑软陶徽章）——原 emoji 容器适配、亮暗提示框样式；资源全部本地，无外链字体 -->
-<link rel="stylesheet" href="/site-icons.css?v=1">
-<script src="/site-icons.js?v=1" data-auto-icons></script>
+<link rel="stylesheet" href="https://maomaowang.top/site-icons.css?v=1">
+<script src="https://maomaowang.top/site-icons.js?v=1" data-auto-icons></script>
 </head>
 <!-- 区块：站点公共样式区（/responsive.css 做手机/平板/桌面三档适配，/site-system.css 提供返回主站按钮 .mm-back-home 等全站组件；两个 ?v= 是缓存版本号，不能在这里改） -->
 <body>
 <!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
 <script data-mm-theme-sync>if(document.documentElement.getAttribute("data-theme")!=="light")document.body.classList.add("dark-mode");</script>
 <!-- 区块：返回主站入口（静态链接到全站首页 /；.mm-back-home 与 .mm-back-long/.mm-back-short 的两种文案由全站样式控制，长屏显示完整版、窄屏显示短版；不绑定本页脚本） -->
-<a class="mm-back-home" href="/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
+<a class="mm-back-home" href="https://maomaowang.top/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
 <div class="card">
   <!-- 区块：致谢正文（纯静态文案；h1 标题、.sub 副标题、p 段落、.hl 段落内的金色强调；不绑定脚本、不依赖外部数据） -->
   <h1>谢谢你玩到这里</h1>
@@ -107,7 +107,7 @@
 
   <p>做这个游戏的时候我常常改到凌晨 —— 一个塔的数值、一句提示文案，反复调了不知道多少遍。</p>
   <p>它没有广告、没有内购、不锁任何内容，因为我想让它是一份<span class="hl">能被人拿去学习的礼物</span>。</p>
-  <p>如果它给你带来了一点点快乐，可以请作者喝杯奶茶 <img class="mm-emoji-icon" src="/assets/icons/icon-drink-coffee.png" alt="" aria-hidden="true" draggable="false" decoding="async"><br>一切随意，你开心最重要。</p>
+  <p>如果它给你带来了一点点快乐，可以请作者喝杯奶茶 <img class="mm-emoji-icon" src="https://maomaowang.top/assets/icons/icon-drink-coffee.png" alt="" aria-hidden="true" draggable="false" decoding="async"><br>一切随意，你开心最重要。</p>
 
   <div class="rule"></div>
 
@@ -115,7 +115,7 @@
   <div class="box"><div id="slot">正在推开小门…</div></div>
 
   <!-- 区块：页脚链接与计数（.back 是指向 /games.html 的静态链接；#stat 由内联脚本的 render() 写入“今日来访 N · 上限 30”，计数失败时为空） -->
-  <a class="back" href="/games.html">← 回到游戏页</a>
+  <a class="back" href="https://maomaowang.top/games.html">← 回到游戏页</a>
   <div class="stat" id="stat"></div>
 </div>
 

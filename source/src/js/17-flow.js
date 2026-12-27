@@ -18,8 +18,8 @@
  * ③ 给旧存档补 stars、best;④ 给教学版本之前的档案补 tutorialDone、tutReward、tutBonus。
  * 修改注意点：td_prog 是线上玩家已有数据，新增字段必须像下面那样做缺省兜底，不能假设新字段
  * 一定存在；读取与写入都可能在隐私模式/配额满时抛错，当前故意吞异常保持游戏能离线玩。
- * 这属于兼容逻辑，不要随便改键名或结构。改数值/机制同步 games/td/docs/manual.md；在
- * games/td/source 下重跑 `node src/build.js`；测试读 game.html，不要直接编辑生成物。存档
+ * 这属于兼容逻辑，不要随便改键名或结构。改数值/机制同步 docs/manual.md；在
+ * source 下重跑 `node src/build.js`；测试读 game.html，不要直接编辑生成物。存档
  * 分享/清档还涉及 19-endless.js 和 15-settings.js，改格式要考虑旧版兼容；不加外部音频。
  */
 /* ================= 开局 / 结束 ================= */

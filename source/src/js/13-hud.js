@@ -41,7 +41,7 @@
  *   `<audio>` 的交叉淡化/起落音量（当前没有元素时这些调用会全部跳过），然后在没有旧音频真在响时
  *   （bgmOK=false）用 AC 合成 4 小节循环；MUSIC.t 用真实秒数累积，不随游戏倍速加速，最多一次补 8 拍
  *   防卡顿后爆音。旧 bgm* 函数只保留兼容，不会加载或产生任何外部音频。
- * 【修改注意点】① 改数值或机制相关展示要同步 games/td/docs/manual.md；改完重新运行
+ * 【修改注意点】① 改数值或机制相关展示要同步 docs/manual.md；改完重新运行
  *   `node src/build.js` 并用生成的 game.html 跑 test/，不要直接编辑 game.html，不要加外部音频。
  *   ② 新增会在侧栏显示的 BUFFS 字段要同步加入 SIDE_MAIN/SIDE_EXTRA，并加进 updateSideBar() 的
  *   sideSig 签名，否则面板不会及时刷新；新增天气效果键要补 WX_EFF_NAME 的中文名；改套装/卡池字段
@@ -378,7 +378,7 @@ function verInfoRows(){
     ['星数',      stars + ' / ' + (LEVELS.length * 3)],
     ['成就',      nAch + ' / ' + ACHIEVEMENTS.length],
     ['', ''],
-    ['源码与文档', 'github.com/maomao1OvO1/maomao1OvO1.github.io → games/td/']
+    ['源码与文档', 'github.com/maomao1OvO1/maomao-td']
   ];
 }
 /* 版本信息面板的纯文本版（分享/复制用，供剪贴板按钮调用）*/

@@ -18,7 +18,7 @@
  *         计时变量）→ frame() 每帧按 dt 扣 life 并移除到期项 → draw() 按剩余寿命绘制。
  * 【修改注意点】生命周期/字段名与 draw()/frame() 的读取端必须同步；数组随事件增长，
  *         09-fire.js 的 addRing() 另有硬上限防怪海膨胀。改数值/机制须同步
- *         games/td/docs/manual.md，改完重新构建 `node src/build.js` 并跑 `test/` 测试
+ *         docs/manual.md，改完重新构建 `node src/build.js` 并跑 `test/` 测试
  *         （测试读 `game.html`）。只改源码，不要直接编辑 game.html，也不要碰外部音频。
  * ══════════════════════════════════════════════════════════════════════════ */
 

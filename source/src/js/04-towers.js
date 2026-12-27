@@ -22,7 +22,7 @@
  *         全局 localStorage（td_talents/td_starcore）、prog/endless/tutorial/running/paused 等。
  * 【主要流程】塔表/状态 → 加成与技能/抽卡工具 → 套装/成就 → 技能栏与说明/天气/详略面板 →
  *         金币、天气与每日 → 词缀/天赋 → 开局提示/商店/契约池 → 共鸣与动态造价 → addTower()。
- * 【修改注意点】塔数值、成就/套装/天气/敌人词缀等改动须同步 games/td/docs/manual.md，并检查
+ * 【修改注意点】塔数值、成就/套装/天气/敌人词缀等改动须同步 docs/manual.md，并检查
  *         ELEMS、waveComp、ENEMIES 的登场波次、图鉴与 test/ 的一致性；改完重新构建
  *         `node src/build.js` 并跑 `test/` 测试（测试读 `game.html`）。src/ 是唯一源码，不要直接
  *         编辑 game.html，也不要碰外部音频。twAdd() 必须走缓存失效；金币变动必须走 goldAdd/
@@ -53,7 +53,7 @@
  *    auraDmg 与 auraRate；upName 是升级面板展示文案，必须与数值联动同步。upHV 目前只在表中声明，
  *    是否被读取以下游代码为准。fx 是图鉴展示说明，不进战斗公式。
  * 改动的联动：ELEMS 同时驱动塔面板、图鉴、强化卡专属池、共鸣配对与 statAt/elemAt；字段遗漏或
- * 单位写错会直接改战斗或造成面板不一致，须同步 games/td/docs/manual.md、重建 game.html 并跑 test/。
+ * 单位写错会直接改战斗或造成面板不一致，须同步 docs/manual.md、重建 game.html 并跑 test/。
  */
 var ELEMS = {
   /* ===== TOWERS_V6_PATCH：炮塔定位重构（对单 / 对群分工明确）+ 新增狙击 / 榴弹 =====

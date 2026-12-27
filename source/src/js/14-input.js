@@ -33,7 +33,7 @@
  *   面板；已有塔 → openTower，否则 → openBuild。② 包装函数写候选格/塔、冻结战场、设预览。
  *   ③ 面板按钮点击由 sel 的 click 委托识别 btn.dataset，分支执行后统一 hideSel() 收起并解冻。
  *   ④ 悬停/滑动建塔卡时切换预览元素，玩家可直观比较射程圈与路径覆盖。
- * 【修改注意点】改数值/机制须同步 games/td/docs/manual.md，改完重跑 `node src/build.js` 并
+ * 【修改注意点】改数值/机制须同步 docs/manual.md，改完重跑 `node src/build.js` 并
  *   用生成的 game.html 跑 test/；不要直接编辑 game.html，也不要加入外部音频资源。改源码
  *   时要保持 OX/OY/CELL 坐标换算与画布逻辑像素一致，指针坐标来自 #cv.getBoundingClientRect()
  *   的 clientX/Y 相减，不乘 DPR（DPR 只影响后备像素，ctx 已缩放回逻辑坐标）。建塔面板用

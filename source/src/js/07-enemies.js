@@ -19,7 +19,7 @@
  *         spawnEnemy()：算难度血量倍率 → 分配主/副入口与出生像素 → push 完整敌人对象 → 空降兵把落点
  *         推到路径 45% 处。真正的每帧移动/技能/死亡在 08/09/16-loop。
  * 【修改注意点】敌人 hp/speed/gold/护甲与特性阈值会联动图鉴与提示文案、10-waves.js waveComp 的登场波次、
- *         04-towers.js ENEMY_INTRO_WAVE、图鉴 fx/tip、games/td/docs/manual.md 与 test/；改完重新构建 `node src/build.js`
+ *         04-towers.js ENEMY_INTRO_WAVE、图鉴 fx/tip、docs/manual.md 与 test/；改完重新构建 `node src/build.js`
  *         并跑 `test/` 测试（测试读 `game.html`）。只改源码，不要直接编辑 game.html，也不要碰外部音频。
  *         spawnEnemy() 无返回值，依赖“最后一个元素是刚生成的敌人”的调用约定（08-boss spawnEnemyAt）。
  * ══════════════════════════════════════════════════════════════════════════ */
