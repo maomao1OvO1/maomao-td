@@ -1,8 +1,8 @@
 # 《共鸣之塔》改造指南 —— 怎么改、怎么加东西
 
 > **这个游戏是完全开放的。** v8.20 起已移除所有加固：APK 里就是明文 HTML，没有任何加密、没有签名校验。你可以随便改数值、改界面、加塔、加关卡、加敌人、加卡、加机制 —— 改完重新打包就是你的版本，不需要征求任何人同意。
-> 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.20 / versionCode 110（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
-> **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-source.zip`（源码包是 v9.20 快照，当前仓库 `source/src/` 为准）。**APK v9.20 已去掉「返回主站」按钮，网页版保留**；APK 使用新签名（与旧 v9.19 不同，旧版需先卸载）。
+> 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.21 / versionCode 111（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
+> **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-source.zip`（源码包是 v9.21 快照，当前仓库 `source/src/` 为准）。**APK v9.21 已去掉「返回主站」按钮，网页版保留**；APK 使用新签名（与旧 v9.19 不同，旧版需先卸载；v9.21 与 v9.20 同签名可覆盖）；v9.21 起 targetSdk 36（Android 16），修复 Android 15/16 安装拦截。
 
 ---
 
@@ -228,4 +228,4 @@ apksigner sign --ks my.jks --out 我的共鸣之塔.apk unsigned.apk
 完全欢迎。这份文档和游戏源码都以「可自由修改」的方式给出。
 如果做了有意思的版本，欢迎告诉作者 —— 但**没有这个义务**，你想怎么改就怎么改。
 
-*当前版本以 [version.json](../version.json) 为准（当前 v9.20 / versionCode 110）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*
+*当前版本以 [version.json](../version.json) 为准（当前 v9.21 / versionCode 111）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*

@@ -1,10 +1,10 @@
 # 《共鸣之塔》完整游戏设计文档
 
 > 安卓单机塔防（APK / 网页版）· 原生 HTML5 + Canvas 单文件实现 · 核心玩法离线可玩、无内购、无广告（联网仅用于可选的更新检查/支持页）· 中文 · 分辨率自适应（横屏 16:10 战场为主，390 竖屏有可用面板）
-> 当前游戏版本以 [version.json](../version.json) 为准（当前 **v9.20 / versionCode 110**）；若本文档数值与线上有出入，以 `source/src/` 源码为准。旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
+> 当前游戏版本以 [version.json](../version.json) 为准（当前 **v9.21 / versionCode 111**）；若本文档数值与线上有出入，以 `source/src/` 源码为准。旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
 > **本版本已移除全部加固**：包内就是明文 HTML，任何人解包都能直接修改（v8.20 起开放修改）
 > 核心原创机制：**元素共鸣** —— 相邻摆放不同元素的塔会触发特殊组合技
-> **下载 / 来源**：APK 与源码包已外置到 GitHub Releases，仓库不再保存二进制 —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-source.zip`（源码包是 v9.20 快照，当前仓库 `source/src/` 为准）；网页版直接玩：`https://maomaowang.top/maomao-td/source/game.html`。**APK v9.20 已去掉返回主站按钮；网页版保留**。
+> **下载 / 来源**：APK 与源码包已外置到 GitHub Releases，仓库不再保存二进制 —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-source.zip`（源码包是 v9.21 快照，当前仓库 `source/src/` 为准）；网页版直接玩：`https://maomaowang.top/maomao-td/source/game.html`。**APK v9.21 已去掉返回主站按钮；网页版保留**；v9.21 起 APK targetSdk 36（Android 16），修复 Android 15/16 被 Play Protect 拦截无法安装的问题。
 
 ---
 
@@ -539,6 +539,6 @@ BOSS 不再全程一个强度，**血量每跌过一道阈值就换一个阶段*
 
 ---
 
-*当前游戏版本以 [version.json](../version.json) 为准（当前 **v9.20 / versionCode 110**），数值如有出入以 `source/src/` 为准。*
-> **APK / 源码包**（2026-12-27 起外置到 GitHub Releases，仓库不再保存二进制；每次发新版更新 Release 资产）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-source.zip`（源码包是 v9.20 快照，当前仓库 `source/src/` 为准）；游戏内 `UPDATE_JSON_URL` 与支持页地址已迁到 `https://maomaowang.top/...`。APK 无「返回主站」按钮，网页版保留。
+*当前游戏版本以 [version.json](../version.json) 为准（当前 **v9.21 / versionCode 111**），数值如有出入以 `source/src/` 为准。*
+> **APK / 源码包**（2026-12-27 起外置到 GitHub Releases，仓库不再保存二进制；每次发新版更新 Release 资产）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-source.zip`（源码包是 v9.21 快照，当前仓库 `source/src/` 为准）；游戏内 `UPDATE_JSON_URL` 与支持页地址已迁到 `https://maomaowang.top/...`。APK 无「返回主站」按钮，网页版保留。
 > **v8.20 起已移除全部加固** —— 包内就是明文 HTML，解包即可修改，改完重新签名也能正常启动。欢迎拿来学习、做 MOD、二次创作。

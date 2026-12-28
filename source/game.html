@@ -68,7 +68,7 @@
     三个 ?v= 查询参数（site-config.js、responsive.css、site-system.css）都属站点缓存版本号，
     不要顺手改数字。四个本地 CSS 与 22 个 JS 的先后顺序就是加载顺序，不能重排。
   · build.js 依赖本文件的几处约定：整行出现的文档头/体结束标签、四条本地 CSS 外链的 href 子串、
-    文档头之后第一条 JS 外链、body 初始的 boot 类，以及 v9.20 版本占位符；改动前先读 build.js。
+    文档头之后第一条 JS 外链、body 初始的 boot 类，以及 v9.21 版本占位符；改动前先读 build.js。
 -->
 <html lang="zh-CN">
 <head>
@@ -894,7 +894,7 @@ h1 {
   background:rgba(24,40,68,.85);
   color:#9fd0ff;
 }
-/* 区块：版本号按钮交互（#homeVer；build.js 会把 v9.20 注入成真实版本号）。
+/* 区块：版本号按钮交互（#homeVer；build.js 会把 v9.21 注入成真实版本号）。
    按下缩到 .96、悬停变亮，提示它可点；点击由 22-boot.js 绑定 toggleVerInfo()（13-hud.js）打开/关闭 #verOv。 */
 /* 按下的触控反馈。 */
 #homeVer:active {
@@ -1633,7 +1633,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 </div>
 <!-- ===== 弹层：首页 startOv ===== 主标题、战绩统计、开始防御、选关/无尽/每日挑战/教学/图鉴/设置入口 -->
 <!-- 区块：首页弹层 #startOv（绑定 03-home.css 的 #startOv/.home-bg/.home-aura/.home-wrap/.home-logo/.logo/.home-stats/.home-hint/.btn-hero/.home-menu/.home-menu2/.home-foot/.home-support，以及 01-base.css 的 .ov 通用弹层与 04-pixel.css 的像素主题覆盖；04-pixel.css 规定 .home-bg 不能隐藏，它负责盖住底层 HUD）。
-     数据与交互：#homeVer 里的 v9.20 占位符由 src/build.js 注入 version.json 的版本号，点击由 22-boot.js 绑定 toggleVerInfo() 打开版本弹层；
+     数据与交互：#homeVer 里的 v9.21 占位符由 src/build.js 注入 version.json 的版本号，点击由 22-boot.js 绑定 toggleVerInfo() 打开版本弹层；
      #homeStats 战绩与 #homeHint 提示由 19-endless.js 的 renderHome() 写入；
      #startBtn 开始防御、#levelsBtn 选关、#homeEndlessBtn 无尽、#homeDailyBtn 每日挑战、#tutBtn 教学、#bookBtn 图鉴、#setBtn1 设置、#helpBtn 玩法、#updCheckBtn 检查更新，点击都绑定在 22-boot.js；
      #supportBtn 的点击经 openSupport() 打开线上支持页（对应仓库 support.html，独立页面、不在本文件里写脚本）。 -->
@@ -1641,7 +1641,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
   <div class="home-bg"></div>
   <div class="home-aura"></div>
   <div class="home-wrap">
-    <div class="home-top"><span>MAOMAO · TOWER DEFENSE</span><button id="homeVer" title="点这里看版本与运行环境（反馈问题时用得上）">v9.20 ▾</button></div>
+    <div class="home-top"><span>MAOMAO · TOWER DEFENSE</span><button id="homeVer" title="点这里看版本与运行环境（反馈问题时用得上）">v9.21 ▾</button></div>
     <div class="home-logo">
       <h1 class="logo">共鸣之塔</h1>
       <div class="logo-tag">元 素 共 鸣 · 塔 防</div>
@@ -10226,9 +10226,9 @@ var RESO_LIST = [
 /* ===== v8.17 一键检查更新 =====
    开始界面点「🔄 检查更新」→ 拉取网站上的 version.json → 与本地版本号比大小；
    有新版就弹窗问「要下载吗」，点确定用系统浏览器打开 APK 下载链接，点取消什么都不做。 */
-var BUILD_CODE = 110;                    /* v9.20：新美术整合 + 首局引导/390 竖屏面板/传承天赋/可读性触控/
-                                           卡池流派/开局经济与共鸣软上限等 P1 修复后发版；APK 去“返回主站”
-                                           （仅 APK 专用资产，网页版保留），网页版功能/数值零改动；与 version.json 同步 */
+var BUILD_CODE = 111;                    /* v9.21：修 Android 15/16 无法安装——APK 的 targetSdk 33→36
+                                           （Play Protect 不再按“旧版 Android 应用”拦截；仅打包配置，
+                                           游戏内容/网页版功能与数值零改动）；与 version.json 同步 */
 /* v8.23：版本号只有「主界面那个占位符」一个来源（打包时 sed 注入），这里解析出来复用，
    避免以后发版忘了同步第二处（v8.18 就踩过 BUILD_CODE 漏改的坑）。 */
 /* 取界面展示的版本版本号字符串（不含前缀 v）。
