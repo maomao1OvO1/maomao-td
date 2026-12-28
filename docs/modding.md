@@ -1,8 +1,8 @@
 # 《共鸣之塔》改造指南 —— 怎么改、怎么加东西
 
 > **这个游戏是完全开放的。** v8.20 起已移除所有加固：APK 里就是明文 HTML，没有任何加密、没有签名校验。你可以随便改数值、改界面、加塔、加关卡、加敌人、加卡、加机制 —— 改完重新打包就是你的版本，不需要征求任何人同意。
-> 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.19 / versionCode 109（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
-> **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照，当前仓库 `src/` 为准）。
+> 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.20 / versionCode 110（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
+> **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-source.zip`（源码包是 v9.20 快照，当前仓库 `source/src/` 为准）。**APK v9.20 已去掉「返回主站」按钮，网页版保留**；APK 使用新签名（与旧 v9.19 不同，旧版需先卸载）。
 
 ---
 
@@ -159,7 +159,7 @@ slime: { name:'史莱姆', hp:300, speed:0.9, gold:20, color:'#8f8', r:13, fx:'�
 3. **别改 `data-mk` / `id=` 这些属性名**：界面的事件绑定靠它们，改了按钮就点不动了。
 4. **存的是 localStorage**：改测试用浏览器开控制台执行 `localStorage.clear()` 就能重置进度。
 5. **体积会变大**：`index.html` 是明文单文件，你自己加的东西直接加上去；但注意别把大图片塞进去（原版全靠纯 CSS 和 Canvas 画，没有图片资源）。
-6. **想自己发版本**：记得改 `var BUILD_CODE`（当前值 109，发新版本时 +1，位置在 `src/js/20-book.js`；同时更新 `version.json` 的 `versionCode` 与 APK Release 资产）（游戏内「检查更新」靠它和线上 `https://maomaowang.top/maomao-td/version.json` 比大小）——当然，你要是不用那个功能就无所谓。
+6. **想自己发版本**：记得改 `var BUILD_CODE`（当前值 110，发新版本时 +1，位置在 `source/src/js/20-book.js`；同时更新 `version.json` 的 `versionCode` 与 APK Release 资产）（游戏内「检查更新」靠它和线上 `https://maomaowang.top/maomao-td/version.json` 比大小）——当然，你要是不用那个功能就无所谓。
 
 ---
 
@@ -189,11 +189,11 @@ slime: { name:'史莱姆', hp:300, speed:0.9, gold:20, color:'#8f8', r:13, fx:'�
 
 ## 六、测试（推荐但非必须）
 
-原版带了 **59 个**自动化测试脚本，跑一遍能挡住大部分改坏的情况（在 `source/` 下运行）：
+原版带了 **60 个**自动化测试脚本，跑一遍能挡住大部分改坏的情况（在 `source/` 下运行）：
 
 ```bash
 node test/deep4.js game.html        # 单跑一套
-for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套（59 个）
+for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套（60 个）
 ```
 
 其中 `audit_fuzz.js` 会做**静态体检 + 4000 次随机操作 fuzz**，很适合改完之后自检。
@@ -207,7 +207,7 @@ for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套（59 �
 需要 Android SDK 工具：`aapt2`、`javac`、`d8`、`apksigner` + `android.jar`。
 
 ```bash
-mkdir -p apk/assets && cp index.html apk/assets/ && cp -r music apk/assets/
+mkdir -p apk/assets && cp source/game.html apk/assets/index.html  # 当前单文件构建；网页版完整（含返回主站）
 aapt2 compile --dir res -o res.zip
 aapt2 link -o base.apk -I android.jar --manifest AndroidManifest.xml --java gen res.zip \
   -A assets --min-sdk-version 21 --target-sdk-version 33 --version-code 1 --version-name 1.0
@@ -219,7 +219,7 @@ apksigner sign --ks my.jks --out 我的共鸣之塔.apk unsigned.apk
 ```
 
 > ⚠️ **签名不同的包不能覆盖安装**：如果你手机上装的是官方版，要先卸载才能装你改的版本。
-> （v8.20 已移除签名校验，所以**改完重签一定能启动** —— 不需要和任何内置指纹一致。）
+> （v8.20 已移除签名校验，所以**改完重签一定能启动** —— 不需要和任何内置指纹一致。官方 v9.20 起也换用了新签名，与旧 v9.19 不同；装 v9.20 前若已装旧官方版需先卸载。）
 
 ---
 
@@ -228,4 +228,4 @@ apksigner sign --ks my.jks --out 我的共鸣之塔.apk unsigned.apk
 完全欢迎。这份文档和游戏源码都以「可自由修改」的方式给出。
 如果做了有意思的版本，欢迎告诉作者 —— 但**没有这个义务**，你想怎么改就怎么改。
 
-*当前版本以 [version.json](../version.json) 为准（当前 v9.19 / versionCode 109）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*
+*当前版本以 [version.json](../version.json) 为准（当前 v9.20 / versionCode 110）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*

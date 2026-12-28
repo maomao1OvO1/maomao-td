@@ -31,7 +31,7 @@
 - 本仓库**不包含**第三方库、模型、字体、图片或音频；游戏为纯 HTML5 + Canvas + Web Audio 自实现。
 - 页面会通过主站加载其公共外壳（样式/图标/分享面板），这些文件由主站仓库维护；若其中含第三方内容，按主站 [NOTICE.md](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/NOTICE.md) 处理。
 - 历史版本曾使用的外部 BGM/音频未随本仓库迁移，也没有在本仓库或线上页面引用。
-- 本仓库 APK/源码包 Release 资产（`maomao-td-latest.apk`、`maomao-td-source.zip`）为 v9.19 迁移快照；APK 内含 WebView 壳与本仓库游戏源码，壳的打包工具链属各自上游（未随仓库再分发）。
+- 本仓库 APK/源码包 Release 资产（`maomao-td-latest.apk`、`maomao-td-source.zip`）当前为 v9.20 快照（旧 `td-v9.19` 保留）；APK 内含 WebView 壳与本仓库游戏源码，壳的打包工具链（Android SDK Build-Tools / R8 / OpenJDK）属各自上游（未随仓库再分发）。
 
 ## 五、联系方式
 

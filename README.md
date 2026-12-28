@@ -4,7 +4,10 @@
 
 ![共鸣之塔分享卡](assets/share/og-td.png)
 
-> 上图是本仓库内的分享卡 `assets/share/og-td.png`（1200×630，游戏美术预览）；仓库没有单独保存游戏内截图，避免放入与当前画面不一致的旧图。
+> 上图是本仓库内的分享卡 `assets/share/og-td.png`（1200×630，游戏美术预览）。下面是 **v9.20 当前版本**的网页版实机截图（1440 首页/第 1 关、390 竖屏建塔面板；网页版保留「← 返回主站」，APK 版没有该按钮）：
+
+<p><img src="assets/screenshots/home-1440.png" alt="v9.20 网页版首页（含返回主站）" width="49%"> <img src="assets/screenshots/battle-1440.png" alt="v9.20 第 1 关战斗" width="49%"></p>
+<p><img src="assets/screenshots/build-panel-390.png" alt="v9.20 390 竖屏建塔面板" width="260"></p>
 
 ## 在线玩
 
@@ -13,14 +16,16 @@
 - 主站入口/介绍：<https://maomaowang.top/games.html>（旧地址 `https://maomaowang.top/games/td/source/game.html` 自动跳转到上面的在线玩地址）
 - 支持页：<https://maomaowang.top/maomao-td/support.html>
 
-## 游戏内容（当前 v9.19 / versionCode 109）
+## 游戏内容（当前 v9.20 / versionCode 110）
 
 - **9 座塔**（不同元素/定位），**91 种元素共鸣**（两两 21 + 三元素 35 + 四元素 35），同元素相邻触发共振
 - **15 个关卡**、**76 张强化卡**、**6 种天气**、**4 个主动技能**、**9 个元素套装**、**14 个成就**
+- **v9.20 新美术**：38 个图标、9 座塔、敌人与场景特效全部换成新的像素美术（内嵌在 `source/game.html` 的 `TD_ART` 中，离线可用）
+- **v9.20 体验修复（P1-01～06）**：首局提示/教学与失败归因、390 竖屏建塔面板可上下滑动、传承天赋入口、卡牌对比度/触控/返回主站避让、卡池减法与流派/禁卡、开局 154 金 + 首波经济/金币回收 + 共鸣软上限；网页版功能与数值未在本轮改动
 - **无尽模式**（中途存档/续玩/最佳波次）、**每日挑战**、**图鉴**、**教学**、**离线存档码**导入/导出
 - 纯 Canvas 像素美术 + Web Audio 合成音效/BGM；无广告、无内购、不锁内容
 - 核心玩法离线可玩；联网只用于可选的版本更新检查（支持页的 GitHub 主页链接仅点击时跳转）
-- 移动端横屏为主，兼容桌面浏览器；支持键盘/触控（网页版为自适应画布）
+- 移动端横屏为主，兼容桌面浏览器；竖屏也有可用面板（390 宽可玩，会有横屏提示）；支持键盘/触控（网页版为自适应画布）
 
 ## 源码结构
 
@@ -40,7 +45,10 @@
 ├── docs/
 │   ├── manual.md          # 完整游戏设计文档（数值/机制权威说明）
 │   └── modding.md         # 改造指南（加塔/关卡/打包 APK）
-├── assets/share/og-td.png # 分享卡（本仓库自用）
+├── assets/
+│   ├── share/og-td.png    # 分享卡（本仓库自用）
+│   └── screenshots/       # v9.20 当前网页版实机截图（首页/战斗/390 竖屏面板）
+
 ├── support.html           # 支持页
 ├── version.json           # 版本/更新检查清单（更新检查地址）
 ├── axml_probe.py          # 安卓包探测小工具（历史工具）
@@ -79,17 +87,28 @@ for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套 60 个
 
 ## 下载（APK / 源码包）
 
-GitHub Releases（标签 `td-v9.19`，与迁移前主站 Release 资产同名同文件）：
+GitHub Releases（**当前标签 `td-v9.20`**；旧 `td-v9.19` 保留不删）：
 
-- APK：<https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk>
-- 源码包：<https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip>（v9.19 快照；最新源码以本仓库 `source/` 为准）
-- Releases 页面：<https://github.com/maomao1OvO1/maomao-td/releases/tag/td-v9.19>
+- **APK（Android）**：<https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk>
+  - 大小：**1,536,896 字节（约 1.5 MB）**
+  - SHA-256：`8bdd5ff197a394061d5be94cee83218fb33a92f96437b48033486b02ccf98d7a`
+  - 签名证书 SHA-256：`F4:7A:BD:0A:6F:4A:49:F2:68:4B:7E:67:79:EC:F0:7D:24:D3:6F:3C:AE:4A:C9:F1:1B:D9:9B:B5:B4:8D:55:85`（RSA 2048，CN=maomao/OU=dsh/O=maomao/L=Chengdu/ST=Sichuan/C=CN）
+- **源码包**：<https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-source.zip>（v9.20 快照，含 `source/src/`、`source/game.html`、`source/test/`、`docs/`、`README.md`、`version.json`、`LICENSE`、`NOTICE.md` 等；最新源码以本仓库 `source/` 为准）
+- Releases 页面：<https://github.com/maomao1OvO1/maomao-td/releases/tag/td-v9.20>
 
-APK 是 WebView 壳 + 本仓库游戏源码打包；支持页/更新检查在游戏内指向本仓库 GitHub Pages 地址。旧主站 Release `maomao1OvO1/maomao1OvO1.github.io` 的 `td-v9.19` 暂时保留，供旧外部链接使用。
+**APK 与网页版的区别（重要）**
+
+- **APK 没有「返回主站」按钮**（`assets/index.html` 是 APK 专用构建：移除了 `.mm-back-home` 锚点与相关站外阻塞资源，只保留游戏本体与 `share-lazy.js`）；**网页版仍保留「← 返回主站」**（`source/game.html` 未删，网页版测试 deep55 也看住它）。
+- APK 内只有 `assets/index.html`（最新单文件构建）+ WebView 壳；只申请 `INTERNET` 权限；支持页/检查更新通过原生桥 `Android.openUrl` 交给系统浏览器；无外部 BGM 文件（Web Audio 合成）。
+- APK 支持横竖屏（`configChanges` 不重建 Activity），离线可玩；网页版是自适应画布。
+- **签名与旧版不同**：旧 v9.19 的官方签名 keystore 未找回（本机、备份与 T420 均未找到）；v9.20 使用新生成的 RSA 2048 keystore（保存在仓库外 `td-apk-build-20261228/signing/`，不进仓库）。**如果手机已装旧 v9.19（或更早官方版），必须先卸载旧版再安装 v9.20**；覆盖安装会因签名不一致失败。新 keystore 请妥善备份，后续版本继续沿用。
+- 安装：允许“安装未知应用/未知来源”→ 安装 `maomao-td-latest.apk`；首次打开如提示网络权限说明，仅用于可选的更新检查/支持页/GitHub 链接。
+
+旧主站 Release `maomao1OvO1/maomao1OvO1.github.io` 的 `td-v9.19` 暂时保留，供旧外部链接使用；新仓库 `td-v9.20` 是当前官方下载。
 
 ## 版本与更新
 
-- `version.json` 保存 `version` / `versionCode` / `date` / `size` / `note` / `url`（APK 下载地址）；当前 **v9.19 / versionCode 109**。
+- `version.json` 保存 `version` / `versionCode` / `date` / `size` / `note` / `url`（APK 下载地址）；当前 **v9.20 / versionCode 110**，`url` 指向 `td-v9.20` Release。
 - 游戏内「检查更新」读取 <https://maomaowang.top/maomao-td/version.json>（`UPDATE_JSON_URL`，在 `source/src/js/20-book.js`）；发新版时同步更新 `version.json`、`BUILD_CODE`、APK 资产和本仓库 Release。
 - `source/src/build.js` 会把 `version.json` 的版本注入产物；构建产物与源码有差异时以 `source/src/` 为准并重新构建。
 
@@ -98,7 +117,7 @@ APK 是 WebView 壳 + 本仓库游戏源码打包；支持页/更新检查在游
 - **主站**（网站源码仓库 `maomao1OvO1/maomao1OvO1.github.io`，线上 <https://maomaowang.top/>）只保留塔防入口卡片、分享入口与旧地址跳转页；塔防的源码、测试、文档、APK/源码包 Release 已迁到本仓库。
 - 旧地址保持可用：`https://maomaowang.top/games/td/source/game.html` 与 `https://maomaowang.top/games/td/support.html` 会跳到本仓库 Pages；旧 `version.json` 也保留跳转/清单兼容。
 - 本仓库页面仍从主站加载全站公共外壳资源（`site-config.js`、`responsive.css`、`site-system.css`、`site-icons.*`、`share-lazy.js` 等及图标资源）；它们属于主站原创共享设施，不随本次迁移复制。若主站以后调整这些资源的路径/版本，需要同步更新本仓库 `source/src/index.html` 与 `support.html`。
-- 主站旧 Release `td-v9.19` 暂时保留；本仓库 Release 是新的官方下载地址。本轮不改 DNS/Cloudflare/自定义域名，新仓库只用 GitHub Pages 默认地址 `https://maomaowang.top/maomao-td/`。
+- 主站旧 Release `td-v9.19` 暂时保留；本仓库 Release（当前 `td-v9.20`）是新的官方下载地址。本轮不改 DNS/Cloudflare/自定义域名，新仓库只用 GitHub Pages 默认地址 `https://maomaowang.top/maomao-td/`。
 
 ## 许可
 

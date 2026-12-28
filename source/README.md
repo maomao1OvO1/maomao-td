@@ -12,13 +12,13 @@
 一个安卓单机塔防游戏《共鸣之塔》的**完整源码**。玩法核心是原创的「元素共鸣」：
 相邻摆放不同元素的塔会触发组合技（合计 91 种），同元素相邻则是「共振」。
 
-- **纯 HTML5 + Canvas** 实现，无框架、无第三方库、无联网
+- **纯 HTML5 + Canvas** 实现，无框架、无第三方库（核心玩法离线可玩；联网仅用于可选的更新检查/支持页）
 - 源码**按模块拆分**在 `src/`：HTML 骨架 + 4 个 CSS + 22 个 JS（每个文件开头都写清了它负责什么）
 - 附带构建脚本 `src/build.js`，能把 `src/` 拼回**单文件** `game.html`
 - 安卓壳只是 WebView 容器，真正的游戏就是这套源码
 - 无联网、无内购、无广告、无统计埋点
-- **当前版本 v9.19 / versionCode 109**（以 [`../version.json`](../version.json) 为准）；游戏内 `UPDATE_JSON_URL`、支持页地址已迁到新仓库 GitHub Pages：`https://maomaowang.top/maomao-td/version.json`、`https://maomaowang.top/maomao-td/support.html`
-- **APK / 源码包不在本仓库**：2026-12-27 起外置到 GitHub Releases —— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-source.zip`（源码包是旧 v9.19 快照；当前仓库 `src/` 为准）
+- **当前版本 v9.20 / versionCode 110**（以 [`../version.json`](../version.json) 为准）；游戏内 `UPDATE_JSON_URL`、支持页地址已迁到新仓库 GitHub Pages：`https://maomaowang.top/maomao-td/version.json`、`https://maomaowang.top/maomao-td/support.html`
+- **APK / 源码包不在本仓库**：2026-12-27 起外置到 GitHub Releases（当前 `td-v9.20`）—— APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-source.zip`（源码包是 v9.20 快照；当前仓库 `src/` 为准）。**APK 与网页版差异**：APK 专用 `assets/index.html` 已去掉「返回主站」按钮，网页版保留；v9.20 起 APK 签名换新（与旧 v9.19 不同，已装旧版需先卸载）
 
 ## 拿到源码怎么玩
 
@@ -50,7 +50,7 @@ node src/build.js          # 把 src/ 拼回 ../game.html
 打包出来的包用**你自己的签名**即可，不需要和任何人一致。
 
 ### 方式四：直接改网上那个 APK
-**APK 现在在 GitHub Releases，不在仓库**（`https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.19/maomao-td-latest.apk`）。把 APK 后缀改成 `.zip` 解开，`assets/` 里就是源码 —— **已按模块拆开**：`index.html` + `css/` + `js/`，结构与仓库里的 `src/` 一致（旧包是 3 个 CSS + 21 个 JS；仓库当前 `src/` 为 4 个 CSS + 22 个 JS，数量以实际解包内容与仓库为准。v8.20 起已移除全部加固，包内就是明文，可直接改）。
+**APK 现在在 GitHub Releases，不在仓库**（`https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.20/maomao-td-latest.apk`）。把 APK 后缀改成 `.zip` 解开：**v9.20 官方 APK 是单文件** `assets/index.html`（最新 `source/game.html` 的 APK 专用副本，已去掉返回主站；不含多文件 `css/`、`js/` 与旧 `music/`），明文可直接改；想按模块改请看仓库 `source/src/`（4 个 CSS + 22 个 JS + 构建脚本）。v8.20 起已移除全部加固；改完重新打包/签名即可（包内不再要求官方签名）。
 
 ## 数据都在哪（改游戏从这里下手）
 
@@ -115,7 +115,7 @@ source/
 └── README.md               本文件
 ```
 
-> APK（`maomao-td-latest.apk`）与源码包（`maomao-td-source.zip`）**不在本目录**：已外置到 GitHub Releases（release 标签 `td-v9.19`；源码包是旧 v9.19 快照，当前仓库 `src/` 为准）。
+> APK（`maomao-td-latest.apk`）与源码包（`maomao-td-source.zip`）**不在本目录**：已外置到 GitHub Releases（当前 release 标签 `td-v9.20`；源码包是 v9.20 快照，当前仓库 `src/` 为准）。
 
 > `patches/` 是**开发历史的活化石**：每一个版本改了什么、为什么改、踩了什么坑，都在里面。
 > 想学「一个游戏是怎么从零长到 9 座塔、15 关、91 种共鸣的」，这条路比直接读成品源码清楚得多。
