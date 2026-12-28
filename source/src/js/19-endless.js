@@ -16,7 +16,7 @@
  * loadEndlessSave、saveProg、loadTalents 等；效果音/提示依赖 showTip、SFX 等只出现在别的
  * 文件里。DOM：renderHome 读 #homeStats/#homeEndlessBtn/#homeDailyBtn/#homeHint，
  * hideAll 处理 #startOv/#overOv/#pauseOv/#clearOv/#levelsOv/#setOv/#bookOv/#helpOv/
- * #introOv/#updOv/#verOv、#rotHint、#tutDoneOv，并经 resize() 重排画布；本文件不直接绘 canvas。
+ * #introOv/#updOv/#verOv、#tutDoneOv，并经 resize() 重排画布；本文件不直接绘 canvas。
  * 本地存储键：`td_endless_best`（无尽最高波次）、`td_best`（普通最高波次）、`td_prog`
  * （存档导入经 saveProg 写回）；首页/选关读取无尽的 `td_endless_save`（键定义在 20-book.js）。
  * 分享码前缀 MTD1，用 base64url 存精简 JSON 并附 4 位十六进制校验和；不联网、无服务器。
@@ -263,7 +263,7 @@ function tdOvHide(el, after){
 /* 收起所有全屏弹层（含结算/暂停/设置/图鉴/开幕提示），并刷新首页战绩、清掉选卡状态 */
 /* 关闭下面清单里的弹层、复位菜单冻结与选卡状态，并刷新首页战绩。
  * @returns {void} 无返回值；改动全局 menuPause/banMode，更新多个 DOM class、首页内容、
- *   教学条、竖屏提示，并调用 resize() 重新计算画布/布局。
+ *   教学条，并调用 resize() 重新计算画布/布局（resize 同步手机竖屏旋转引导状态）。
  * @description 它只处理明确列出的 11 个弹层 id；不直接改 running/paused（由调用方负责），
  *   也不清除 buffOv 等未列入的所有图层。先 refill 首页再隐藏，使设置/图鉴/选关返回时
  *   内容同步。最后隐藏 tutDoneOv，避免教学完成面板残留。 */
@@ -280,7 +280,6 @@ function hideAll(){
     var el = document.getElementById(id); if (el) tdOvHide(el);
   });
   tutBarSync();          /* TUTORIAL_PATCH_V1：旧教学任务条已退役，统一收起 */
-  var _rhh = document.getElementById('rotHint'); if (_rhh) _rhh.style.display = 'none';   /* v8.23：收起弹层时也收掉竖屏提示 */
   resize();              /* 重新按当前尺寸判定横竖屏（弹层开合会改变可用高度）*/
   var tdo = document.getElementById('tutDoneOv'); if (tdo) tdOvHide(tdo);
 }

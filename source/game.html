@@ -33,7 +33,7 @@
                  #wrap ─────────────────────────── 游戏主体（全屏 flex 列）
                    ├─ #top        顶部状态栏：金币 / 波次 / 天气 / 技能栏 / 倍速 / 暂停 / 血条
                    ├─ #waveInfo   下一波预告（含天气变化提示）
-                   ├─ #rotHint    竖屏提示条（横屏自动隐藏）
+                   ├─ #rotateOv   手机竖屏全屏横屏引导层（触摸/手机竖屏显示，转横屏自动隐藏）
                    └─ #canvasWrap 战场
                          ├─ canvas 元素  网格 + 路径 + 塔 + 敌人（全部程序化绘制）
                          ├─ #sideWin  左侧常驻信息栏（天气/加成/减益/本局抽卡/套装）
@@ -68,7 +68,7 @@
     三个 ?v= 查询参数（site-config.js、responsive.css、site-system.css）都属站点缓存版本号，
     不要顺手改数字。四个本地 CSS 与 22 个 JS 的先后顺序就是加载顺序，不能重排。
   · build.js 依赖本文件的几处约定：整行出现的文档头/体结束标签、四条本地 CSS 外链的 href 子串、
-    文档头之后第一条 JS 外链、body 初始的 boot 类，以及 v9.21 版本占位符；改动前先读 build.js。
+    文档头之后第一条 JS 外链、body 初始的 boot 类，以及 v9.22 版本占位符；改动前先读 build.js。
 -->
 <html lang="zh-CN">
 <head>
@@ -121,7 +121,7 @@ canvas {
   touch-action:none;
 }
 /* ===== 页面骨架：竖排全屏布局（顶部 HUD → 波次情报 → 教学任务条 → 战场）===== */
-/* 区块：页面骨架（#wrap；DOM 中直接包住 #top、#rotHint、#waveInfo、#tutBar、#canvasWrap）。
+/* 区块：页面骨架（#wrap；DOM 中直接包住 #top、#waveInfo、#tutBar、#canvasWrap）。
    position:fixed + inset:0 四边贴满视口；flex 列排列，子项不伸缩的写 flex:0 0 auto，
    只有战场 #canvasWrap 用 flex:1 吃剩余高度。各全屏弹层 .ov 是 #wrap 的兄弟，fixed 后脱离此列。 */
 #wrap {
@@ -640,6 +640,40 @@ h1 {
   line-height:1.35;
   overflow-wrap:anywhere;
 }
+
+
+/* ===== v9.22：手机竖屏全屏横屏引导层（#rotateOv；由 01-core.js 的 syncRotateOverlay() 开关）===== */
+/* 仅在触摸/手机设备且竖屏时由 JS 移除 hidden 并给 body 加 .rot-locked；桌面窄窗口永不触发。 */
+#rotateOv {
+  position:fixed; inset:0; z-index:100;
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  gap:10px; text-align:center; color:#e8f1ff;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background:radial-gradient(circle at 50% 34%, rgba(24,38,72,.98), rgba(5,8,18,1) 70%);
+  overflow:hidden; outline:none;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+}
+#rotateOv:not([hidden]) { display:flex; }
+#rotateOv .rot-icon {
+  width:118px; height:118px; margin-bottom:4px; color:#9fd4ff;
+  display:flex; align-items:center; justify-content:center;
+  filter:drop-shadow(0 0 18px rgba(110,190,255,.28));
+  animation:rotNudge 2.8s ease-in-out infinite;
+}
+#rotateOv .rot-icon svg { width:100%; height:100%; display:block; }
+#rotateOv h1 {
+  margin:0; font-size:22px; line-height:1.35; font-weight:800; letter-spacing:1px; color:#f2f7ff;
+  text-shadow:0 2px 0 rgba(10,16,34,.7);
+}
+#rotateOv .rot-main { margin:0; font-size:15px; line-height:1.5; color:#9fd4ff; font-weight:700; }
+#rotateOv .rot-sub {
+  margin:8px 0 0; max-width:300px; font-size:12.5px; line-height:1.65; color:#a8b6cf;
+}
+#rotateOv .rot-note { margin:2px 0 0; font-size:11.5px; line-height:1.5; color:#7f93b3; letter-spacing:.3px; }
+/* 引导期间彻底隐藏并禁用底层界面（含不在 #wrap 内的所有 .ov 弹层与站点返回主站锚点；#rotateOv 本身不在这些选择器内）*/
+body.rot-locked #wrap, body.rot-locked .ov, body.rot-locked .mm-back-home { visibility:hidden !important; }
+@keyframes rotNudge { 0%,100% { transform:rotate(-7deg); } 50% { transform:rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { #rotateOv .rot-icon { animation:none; } }
 /* ===== v5.1 小屏 / 横屏自适应（修「页面显示不全」）===== */ @media (max-height:480px) {
   /* 区块：矮视口压缩（max-height:480px；作用于所有 .ov 弹层内部、#top 顶部 HUD、#waveInfo、#tip
      与 #sel 的最大高度；主界面 #startOv 内部另有 03-home.css 的 640px 档）。 */
@@ -894,7 +928,7 @@ h1 {
   background:rgba(24,40,68,.85);
   color:#9fd0ff;
 }
-/* 区块：版本号按钮交互（#homeVer；build.js 会把 v9.21 注入成真实版本号）。
+/* 区块：版本号按钮交互（#homeVer；build.js 会把 v9.22 注入成真实版本号）。
    按下缩到 .96、悬停变亮，提示它可点；点击由 22-boot.js 绑定 toggleVerInfo()（13-hud.js）打开/关闭 #verOv。 */
 /* 按下的触控反馈。 */
 #homeVer:active {
@@ -1474,11 +1508,11 @@ button:active, .btn:active, .btn-hero:active{
    正确做法：**主界面照常显示**（它本身就是盖住底层的遮罩），只把底层战斗界面藏起来，
    renderHome() 渲染完再放出。这样既不会闪到战斗界面，也不会「空战绩跳变」。 */
 /* 冷启动遮罩：页面初始 <body class="boot">（见 index.html）。这一组把底层战斗界面设为 visibility:hidden——
-   #top、#waveInfo、#tutBar、#canvasWrap（连同其中的画布、侧栏 #sideWin、面板）、#tip、#rotHint。
+   #top、#waveInfo、#tutBar、#canvasWrap（连同其中的画布、侧栏 #sideWin、面板）、#tip。
    主界面 #startOv 不带 boot 隐藏规则所以照常显示作遮罩；等 19-endless.js 的 renderHome() 把战绩渲染完、
    移除 body 的 boot 类（classList.remove('boot')）后底层才出现。只隐藏可见性，不改状态、不暂停游戏。 */
 body.boot #top, body.boot #waveInfo, body.boot #tutBar,
-body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !important; }
+body.boot #canvasWrap, body.boot #tip{ visibility:hidden !important; }
 
 
 /* ── ⑭ v9.9 弱指引提示层 ──
@@ -1562,7 +1596,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 <link rel="stylesheet" href="https://maomaowang.top/site-system.css?v=27">
 <meta name="description" content="共鸣之塔 —— 毛毛的网站">
 </head>
-<!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip/#rotHint 设为 visibility:hidden，
+<!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip 设为 visibility:hidden，
      主界面 #startOv 照常显示作遮罩；19-endless.js 的 renderHome() 渲染完首页战绩后移除 boot 类，底层才现身，避免冷启动闪出战斗界面或空战绩跳变） -->
 <body class="boot">
 <!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
@@ -1587,12 +1621,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
     <button id="pauseBtn" style="padding:6px 12px;border-radius:9px;border:1px solid rgba(120,180,255,.4);background:rgba(30,48,84,.9);color:#dfe8f5;font-size:15px;">⏸</button>
     <div id="hpbar"><div id="hpfill"></div><span id="shieldTxt" style="position:absolute;right:5px;top:-2px;font-size:11px;color:#8fe4ff;font-weight:700;text-shadow:0 0 6px rgba(120,200,255,.8);"></span></div>
   </div>
-  <!-- v8.23 适配：竖屏提示（非阻塞，横屏时自动隐藏；地图是 16×10 横屏比例，窄屏下战场会被压扁）-->
-  <!-- 区块：竖屏提示条 #rotHint（内联样式让它默认 display:none；01-core.js 的 layout() 按视口尺寸设置 display：高大于宽即竖屏时显示，横屏隐藏；
-       19-endless.js 的 hideAll() 收起弹层时也会藏它；它不拦操作；04-pixel.css 在 body.boot 冷启动期间将它 visibility:hidden，等首页渲染完再放出） -->
-  <div id="rotHint" style="display:none;flex:0 0 auto;padding:4px 10px;font-size:11px;color:#ffd76a;
-    background:linear-gradient(180deg,rgba(44,34,12,.95),rgba(24,18,6,.9));border-bottom:1px solid rgba(255,200,110,.3);
-    text-align:center;letter-spacing:.4px;">↻ 横屏体验更好：战场是 16:10 横屏比例，竖屏会被压扁</div>
+  <!-- v9.22：旧的 #rotHint 非阻塞提示条已移除；手机竖屏改为页面底部 #rotateOv 全屏引导层（见 .ov 弹层之后） -->
   <!-- 波次情报条：显示下一波构成与天气预告（战斗中最常看的一行）-->
   <!-- 区块：下一波情报条 #waveInfo（10-waves.js 的波次流程写入预告与天气；01-base.css 默认深蓝底，02-responsive.css 在矮屏压到 10.5px，04-pixel.css 改为青色语义信息带；
        行内样式的 nowrap + overflow:hidden + text-overflow:ellipsis 让它保持单行并在过长时省略） -->
@@ -1633,7 +1662,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
 </div>
 <!-- ===== 弹层：首页 startOv ===== 主标题、战绩统计、开始防御、选关/无尽/每日挑战/教学/图鉴/设置入口 -->
 <!-- 区块：首页弹层 #startOv（绑定 03-home.css 的 #startOv/.home-bg/.home-aura/.home-wrap/.home-logo/.logo/.home-stats/.home-hint/.btn-hero/.home-menu/.home-menu2/.home-foot/.home-support，以及 01-base.css 的 .ov 通用弹层与 04-pixel.css 的像素主题覆盖；04-pixel.css 规定 .home-bg 不能隐藏，它负责盖住底层 HUD）。
-     数据与交互：#homeVer 里的 v9.21 占位符由 src/build.js 注入 version.json 的版本号，点击由 22-boot.js 绑定 toggleVerInfo() 打开版本弹层；
+     数据与交互：#homeVer 里的 v9.22 占位符由 src/build.js 注入 version.json 的版本号，点击由 22-boot.js 绑定 toggleVerInfo() 打开版本弹层；
      #homeStats 战绩与 #homeHint 提示由 19-endless.js 的 renderHome() 写入；
      #startBtn 开始防御、#levelsBtn 选关、#homeEndlessBtn 无尽、#homeDailyBtn 每日挑战、#tutBtn 教学、#bookBtn 图鉴、#setBtn1 设置、#helpBtn 玩法、#updCheckBtn 检查更新，点击都绑定在 22-boot.js；
      #supportBtn 的点击经 openSupport() 打开线上支持页（对应仓库 support.html，独立页面、不在本文件里写脚本）。 -->
@@ -1641,7 +1670,7 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
   <div class="home-bg"></div>
   <div class="home-aura"></div>
   <div class="home-wrap">
-    <div class="home-top"><span>MAOMAO · TOWER DEFENSE</span><button id="homeVer" title="点这里看版本与运行环境（反馈问题时用得上）">v9.21 ▾</button></div>
+    <div class="home-top"><span>MAOMAO · TOWER DEFENSE</span><button id="homeVer" title="点这里看版本与运行环境（反馈问题时用得上）">v9.22 ▾</button></div>
     <div class="home-logo">
       <h1 class="logo">共鸣之塔</h1>
       <div class="logo-tag">元 素 共 鸣 · 塔 防</div>
@@ -1883,6 +1912,28 @@ body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !im
   <div class="sub" id="setMsg" style="font-size:12px;color:#8ff0ff;min-height:18px">--</div>
   <button class="btn" id="setBackBtn" style="padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回</button>
 </div>
+<!-- ===== 弹层：手机竖屏旋转引导 rotateOv（v9.22）===== -->
+<!-- 区块：竖屏引导层 #rotateOv（不在 #wrap 与 .ov 内：固定全屏、z-index 100，高于首页/暂停/选卡/结算等 .ov 弹层）。
+     仅当 01-core.js 的 isRotateNeeded() 判定为「触摸/手机设备 + 竖屏」时移除 hidden，同时给 body 加 rot-locked：
+     CSS 隐藏 #wrap、所有 .ov 与站点返回主站锚点 .mm-back-home 并屏蔽交互，01-core.js 把它们设为 inert；frame() 在 rotLocked 时
+     直接返回，冻结战斗/教学/选卡/AI 计时；转横屏后自动恢复，不修改 running/paused/menuPause，也不写存档。
+     桌面（无触摸）窄窗口不会触发；不提供「继续竖屏」入口，只提示开启系统自动旋转以横屏游玩。 -->
+<div id="rotateOv" role="dialog" aria-modal="true" aria-labelledby="rotateTitle" aria-describedby="rotateDesc" tabindex="-1" hidden>
+  <div class="rot-icon" aria-hidden="true">
+    <svg viewBox="0 0 120 120" width="112" height="112" focusable="false" aria-hidden="true">
+      <rect x="45" y="21" width="30" height="58" rx="7" fill="none" stroke="currentColor" stroke-width="4"/>
+      <line x1="55" y1="70" x2="65" y2="70" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <path d="M22 72 A 39 39 0 0 1 35 35" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+      <path d="M27 29 L38 34 L29 42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+      <path d="M98 48 A 39 39 0 0 1 85 85" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".35"/>
+      <path d="M93 91 L82 86 L91 78" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/>
+    </svg>
+  </div>
+  <h1 id="rotateTitle">请将手机横过来</h1>
+  <p id="rotateDesc" class="rot-main">横屏游玩《共鸣之塔》</p>
+  <p class="rot-sub">若手机锁定了竖屏，请先在系统里开启“自动旋转”。</p>
+  <p class="rot-note">游戏进度不会丢失</p>
+</div>
 <!-- 区块：游戏逻辑脚本区（本区共 24 条本地外链 JS，全部从 js/ 目录加载、共享同一个全局作用域并按书写顺序执行；这里不含内联业务代码）。
      加载顺序（不可重排；src/build.js 的 JS 数组按同一顺序把它们拼进单文件产物，并包进同一个函数作用域）：
      01-core.js 严格模式/全局错误兜底/画布与 DPR 尺寸；02-map-grid.js 16×10 网格与坐标换算；03-utils.js 通用开关/发光封装/低画质；03-art-data.js 新美术内嵌数据；03-art.js 新美术加载/缓存/回退；
@@ -1916,9 +1967,11 @@ window.onerror = function(msg, src, line, col, err){
 var cv = document.getElementById('cv'), ctx = cv.getContext('2d');
 /* 画布逻辑尺寸与设备像素比：W/H 由 resize() 按窗口实测写入，DPR 用来把逻辑像素换算成物理像素 */
 var W = 0, H = 0, DPR = 1;
+/* v9.22：手机竖屏引导激活时为 true；frame() 据此冻结全部游戏/AI/特效计时，不改变暂停/菜单状态 */
+var rotLocked = false;
 /* 画布尺寸初始化：按窗口实际大小与设备像素比重设 canvas 分辨率，并缓存 W/H（窗口尺寸变化 / 旋转屏幕时调用）*/
 // 无参数、无返回值；副作用：改写 DPR/W/H、#cv 的 width/height/style、ctx 的缩放矩阵，
-// 调用 layout() 重算格子尺寸，并切换 #rotHint 的显示。DPR 上限 2 是为了限制高像素密度
+// 调用 layout() 重算格子尺寸，并同步手机竖屏旋转引导状态。DPR 上限 2 是为了限制高像素密度
 // 屏幕上的后备像素数量，避免绘制开销过高；Math.floor 防止物理像素出现小数。
 function resize(){
   DPR = Math.min(window.devicePixelRatio || 1, 2);
@@ -1928,10 +1981,104 @@ function resize(){
   cv.style.width = W + 'px'; cv.style.height = H + 'px';
   ctx.setTransform(DPR, 0, 0, DPR, 0, 0);
   layout();
-  /* v8.23 适配：竖屏时显示提示条（横屏自动隐藏）*/
-  var _rh = document.getElementById('rotHint');
-  if (_rh) _rh.style.display = (H > W) ? 'block' : 'none';
+  /* v9.22：手机竖屏全屏引导（不再使用旧的 #rotHint 非阻塞提示条） */
+  syncRotateOverlay();
 }
+
+/* ══════════════════════════════════════════════════════════════════════════
+ * v9.22 手机竖屏引导：只对触摸/手机设备且视口为竖屏时显示 #rotateOv 全屏遮罩。
+ * - 判定：isTouchMobile() 看 maxTouchPoints / ontouchstart / coarse pointer / 移动 UA；
+ *   仅桌面窄窗口（无触摸、桌面 UA）永远不会触发；
+ * - 冻结：rotLocked=true 时 frame() 开头直接 return（战斗/AI/特效/悔棋/技能/BGM 计时全停），
+ *   不修改 running/paused/menuPause，也不写存档；转横屏后 rotLocked=false 自动接着跑；
+ * - 遮罩期间 body.rot-locked 隐藏 #wrap、所有 .ov 与站点返回主站锚点 .mm-back-home，并把它们设 inert；
+ *   无「继续竖屏」入口；仅提示用户开启系统自动旋转；
+ * - 同步调用点：启动末尾、resize()、orientationchange、matchMedia('(orientation: portrait)')。
+ * ══════════════════════════════════════════════════════════════════════════ */
+var _rotPrevFocus = null;
+var _rotInited = false;
+function isTouchMobile(){
+  try {
+    if (typeof navigator !== 'undefined'){
+      if (navigator.maxTouchPoints && navigator.maxTouchPoints > 0) return true;
+      if (window.matchMedia){
+        if (window.matchMedia('(pointer: coarse)').matches) return true;
+        if (window.matchMedia('(any-pointer: coarse)').matches) return true;
+      }
+      if (/Android|iPhone|iPad|iPod|Mobile/i.test(String(navigator.userAgent || ''))) return true;
+    }
+    if (typeof window !== 'undefined' && 'ontouchstart' in window) return true;
+  } catch (e) {}
+  return false;
+}
+function isPortraitViewport(){
+  try {
+    if (window.matchMedia && window.matchMedia('(orientation: portrait)').matches) return true;
+    return (window.innerHeight || 0) > (window.innerWidth || 0);
+  } catch (e) { return false; }
+}
+function isRotateNeeded(){ return isTouchMobile() && isPortraitViewport(); }
+function _rotSetBackgroundInert(on){
+  var layers = [];
+  try {
+    var w = document.getElementById('wrap');
+    if (w) layers.push(w);
+    if (typeof document.querySelectorAll === 'function'){
+      var ovs = document.querySelectorAll('.ov, .mm-back-home');
+      for (var i = 0; i < ovs.length; i++) layers.push(ovs[i]);
+    }
+  } catch (e) {}
+  for (var j = 0; j < layers.length; j++){
+    try {
+      var el = layers[j];
+      if ('inert' in el) el.inert = !!on;
+    } catch (e) {}
+  }
+}
+/* 根据当前设备/方向同步 #rotateOv 与 body.rot-locked；幂等，可在任意 resize/旋转时调用。 */
+function syncRotateOverlay(){
+  var need = false;
+  try { need = isRotateNeeded(); } catch (e) { need = false; }
+  var ov = document.getElementById('rotateOv');
+  if (ov) ov.hidden = !need;
+  try {
+    var b = document.body;
+    if (b && b.classList){
+      if (need) b.classList.add('rot-locked'); else b.classList.remove('rot-locked');
+    }
+  } catch (e) {}
+  if (need !== rotLocked || !_rotInited){
+    rotLocked = need;
+    _rotInited = true;
+    _rotSetBackgroundInert(need);
+    if (need){
+      try {
+        var ae = document.activeElement;
+        if (ae && ae !== document.body && ae !== ov && typeof ae.blur === 'function'){
+          if (ae.id !== 'rotateOv') _rotPrevFocus = ae;
+          ae.blur();
+        }
+      } catch (e) {}
+      try { if (ov && typeof ov.focus === 'function') ov.focus({ preventScroll: true }); } catch (e) {}
+    } else {
+      try {
+        if (_rotPrevFocus && typeof _rotPrevFocus.focus === 'function' &&
+            document.documentElement && typeof document.documentElement.contains === 'function' &&
+            document.documentElement.contains(_rotPrevFocus)) _rotPrevFocus.focus();
+      } catch (e) {}
+      _rotPrevFocus = null;
+    }
+  }
+}
+try { window.addEventListener('orientationchange', syncRotateOverlay); } catch (e) {}
+try {
+  var _rotMq = (window.matchMedia ? window.matchMedia('(orientation: portrait)') : null);
+  if (_rotMq){
+    if (_rotMq.addEventListener) _rotMq.addEventListener('change', syncRotateOverlay);
+    else if (_rotMq.addListener) _rotMq.addListener(syncRotateOverlay);
+  }
+} catch (e) {}
+syncRotateOverlay();
 /* ================= 地图：网格 + S 形路径 ================= */
 // COLS/ROWS 是网格列数/行数（列 0~15、行 0~9）；CELL 是单格边长（逻辑像素）；
 // OX/OY 是整体居中时左侧/上侧的留白（逻辑像素）。CELL/OX/OY 初始为 0，必须先经 resize→layout 才可用于绘制。
@@ -9531,6 +9678,9 @@ function syncRefundBtn(){
 function frame(now){
   requestAnimationFrame(frame);
   if (!last) last = now;
+  /* v9.22：手机竖屏全屏旋转引导期间冻结一切模拟/计时（含 AI、教学、选卡、特效、悔棋、技能与 BGM 调度）；
+     不改 running/paused/menuPause，转回横屏后下一帧从当前状态无缝继续。 */
+  if (rotLocked){ last = now; return; }
   /* 后台标签页回来时时间差可能极大；封顶 50ms 防止「补帧」让怪瞬移、计时一次跳完。
    * raw 是真实秒数（已封顶），dt 才是乘以倍速后的模拟秒数，两者用途不同。 */
   var raw = Math.min((now - last) / 1000, 0.05);
@@ -9705,7 +9855,7 @@ function starStr(n){
  * loadEndlessSave、saveProg、loadTalents 等；效果音/提示依赖 showTip、SFX 等只出现在别的
  * 文件里。DOM：renderHome 读 #homeStats/#homeEndlessBtn/#homeDailyBtn/#homeHint，
  * hideAll 处理 #startOv/#overOv/#pauseOv/#clearOv/#levelsOv/#setOv/#bookOv/#helpOv/
- * #introOv/#updOv/#verOv、#rotHint、#tutDoneOv，并经 resize() 重排画布；本文件不直接绘 canvas。
+ * #introOv/#updOv/#verOv、#tutDoneOv，并经 resize() 重排画布；本文件不直接绘 canvas。
  * 本地存储键：`td_endless_best`（无尽最高波次）、`td_best`（普通最高波次）、`td_prog`
  * （存档导入经 saveProg 写回）；首页/选关读取无尽的 `td_endless_save`（键定义在 20-book.js）。
  * 分享码前缀 MTD1，用 base64url 存精简 JSON 并附 4 位十六进制校验和；不联网、无服务器。
@@ -9952,7 +10102,7 @@ function tdOvHide(el, after){
 /* 收起所有全屏弹层（含结算/暂停/设置/图鉴/开幕提示），并刷新首页战绩、清掉选卡状态 */
 /* 关闭下面清单里的弹层、复位菜单冻结与选卡状态，并刷新首页战绩。
  * @returns {void} 无返回值；改动全局 menuPause/banMode，更新多个 DOM class、首页内容、
- *   教学条、竖屏提示，并调用 resize() 重新计算画布/布局。
+ *   教学条，并调用 resize() 重新计算画布/布局（resize 同步手机竖屏旋转引导状态）。
  * @description 它只处理明确列出的 11 个弹层 id；不直接改 running/paused（由调用方负责），
  *   也不清除 buffOv 等未列入的所有图层。先 refill 首页再隐藏，使设置/图鉴/选关返回时
  *   内容同步。最后隐藏 tutDoneOv，避免教学完成面板残留。 */
@@ -9969,7 +10119,6 @@ function hideAll(){
     var el = document.getElementById(id); if (el) tdOvHide(el);
   });
   tutBarSync();          /* TUTORIAL_PATCH_V1：旧教学任务条已退役，统一收起 */
-  var _rhh = document.getElementById('rotHint'); if (_rhh) _rhh.style.display = 'none';   /* v8.23：收起弹层时也收掉竖屏提示 */
   resize();              /* 重新按当前尺寸判定横竖屏（弹层开合会改变可用高度）*/
   var tdo = document.getElementById('tutDoneOv'); if (tdo) tdOvHide(tdo);
 }
@@ -10226,9 +10375,9 @@ var RESO_LIST = [
 /* ===== v8.17 一键检查更新 =====
    开始界面点「🔄 检查更新」→ 拉取网站上的 version.json → 与本地版本号比大小；
    有新版就弹窗问「要下载吗」，点确定用系统浏览器打开 APK 下载链接，点取消什么都不做。 */
-var BUILD_CODE = 111;                    /* v9.21：修 Android 15/16 无法安装——APK 的 targetSdk 33→36
-                                           （Play Protect 不再按“旧版 Android 应用”拦截；仅打包配置，
-                                           游戏内容/网页版功能与数值零改动）；与 version.json 同步 */
+var BUILD_CODE = 112;                    /* v9.22：APK 强制横屏（Manifest sensorLandscape + Activity 回退）；
+                                           网页版手机竖屏全屏引导横屏（转横屏自动恢复，冻结计时不丢状态）；
+                                           保留 v9.21 targetSdk 36 安装修复与全部游戏内容；与 version.json 同步 */
 /* v8.23：版本号只有「主界面那个占位符」一个来源（打包时 sed 注入），这里解析出来复用，
    避免以后发版忘了同步第二处（v8.18 就踩过 BUILD_CODE 漏改的坑）。 */
 /* 取界面展示的版本版本号字符串（不含前缀 v）。
@@ -10992,11 +11141,11 @@ var hintEl = null, hintTimer = 0;
  * @returns {void} 首次调用创建/追加 #hintLine 到 #wrap（缺省 body），后续复用同一元素；
  *   设 className='on' 触发淡入，清掉上一个定时器，再预约 4200ms 后把 className 清空淡出。
  *   CSS 负责 pointer-events:none 不挡点击；不写存档、不改教学状态/战场状态。 */
-/* 计算弱提示条应放在哪：贴到顶部 HUD + 竖屏提示/下一波情报/教学条的下方，绝不压住金币/技能/倍速/暂停/血条。 */
+/* 计算弱提示条应放在哪：贴到顶部 HUD + 下一波情报/教学条的下方，绝不压住金币/技能/倍速/暂停/血条。 */
 // 无参数；@returns {number} 相对视口的 top 像素；DOM/计算样式不可用时回退 76。
 function hintTopPx(){
   var bottom = 0;
-  var ids = ['top', 'rotHint', 'waveInfo', 'tutBar'];
+  var ids = ['top', 'waveInfo', 'tutBar'];
   for (var i = 0; i < ids.length; i++){
     var el = document.getElementById(ids[i]);
     if (!el) continue;

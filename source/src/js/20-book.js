@@ -257,9 +257,9 @@ var RESO_LIST = [
 /* ===== v8.17 一键检查更新 =====
    开始界面点「🔄 检查更新」→ 拉取网站上的 version.json → 与本地版本号比大小；
    有新版就弹窗问「要下载吗」，点确定用系统浏览器打开 APK 下载链接，点取消什么都不做。 */
-var BUILD_CODE = 111;                    /* v9.21：修 Android 15/16 无法安装——APK 的 targetSdk 33→36
-                                           （Play Protect 不再按“旧版 Android 应用”拦截；仅打包配置，
-                                           游戏内容/网页版功能与数值零改动）；与 version.json 同步 */
+var BUILD_CODE = 112;                    /* v9.22：APK 强制横屏（Manifest sensorLandscape + Activity 回退）；
+                                           网页版手机竖屏全屏引导横屏（转横屏自动恢复，冻结计时不丢状态）；
+                                           保留 v9.21 targetSdk 36 安装修复与全部游戏内容；与 version.json 同步 */
 /* v8.23：版本号只有「主界面那个占位符」一个来源（打包时 sed 注入），这里解析出来复用，
    避免以后发版忘了同步第二处（v8.18 就踩过 BUILD_CODE 漏改的坑）。 */
 /* 取界面展示的版本版本号字符串（不含前缀 v）。
@@ -1023,11 +1023,11 @@ var hintEl = null, hintTimer = 0;
  * @returns {void} 首次调用创建/追加 #hintLine 到 #wrap（缺省 body），后续复用同一元素；
  *   设 className='on' 触发淡入，清掉上一个定时器，再预约 4200ms 后把 className 清空淡出。
  *   CSS 负责 pointer-events:none 不挡点击；不写存档、不改教学状态/战场状态。 */
-/* 计算弱提示条应放在哪：贴到顶部 HUD + 竖屏提示/下一波情报/教学条的下方，绝不压住金币/技能/倍速/暂停/血条。 */
+/* 计算弱提示条应放在哪：贴到顶部 HUD + 下一波情报/教学条的下方，绝不压住金币/技能/倍速/暂停/血条。 */
 // 无参数；@returns {number} 相对视口的 top 像素；DOM/计算样式不可用时回退 76。
 function hintTopPx(){
   var bottom = 0;
-  var ids = ['top', 'rotHint', 'waveInfo', 'tutBar'];
+  var ids = ['top', 'waveInfo', 'tutBar'];
   for (var i = 0; i < ids.length; i++){
     var el = document.getElementById(ids[i]);
     if (!el) continue;

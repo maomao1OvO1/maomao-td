@@ -33,7 +33,7 @@
                  #wrap ─────────────────────────── 游戏主体（全屏 flex 列）
                    ├─ #top        顶部状态栏：金币 / 波次 / 天气 / 技能栏 / 倍速 / 暂停 / 血条
                    ├─ #waveInfo   下一波预告（含天气变化提示）
-                   ├─ #rotHint    竖屏提示条（横屏自动隐藏）
+                   ├─ #rotateOv   手机竖屏全屏横屏引导层（触摸/手机竖屏显示，转横屏自动隐藏）
                    └─ #canvasWrap 战场
                          ├─ canvas 元素  网格 + 路径 + 塔 + 敌人（全部程序化绘制）
                          ├─ #sideWin  左侧常驻信息栏（天气/加成/减益/本局抽卡/套装）
@@ -99,7 +99,7 @@
 <!-- 区块：分享 meta（2026-12-27）—— canonical/og/twitter 指向 /source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
 <link rel="canonical" href="https://maomaowang.top/maomao-td/source/game.html"><meta property="og:type" content="website"><meta property="og:site_name" content="毛毛的网站"><meta property="og:title" content="共鸣之塔"><meta property="og:description" content="共鸣之塔 —— 毛毛的网站"><meta property="og:url" content="https://maomaowang.top/maomao-td/source/game.html"><meta property="og:image" content="https://maomaowang.top/maomao-td/assets/share/og-td.png?v=3"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="共鸣之塔"><meta name="twitter:description" content="共鸣之塔 —— 毛毛的网站"><meta name="twitter:image" content="https://maomaowang.top/maomao-td/assets/share/og-td.png?v=3">
 </head>
-<!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip/#rotHint 设为 visibility:hidden，
+<!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip 设为 visibility:hidden，
      主界面 #startOv 照常显示作遮罩；19-endless.js 的 renderHome() 渲染完首页战绩后移除 boot 类，底层才现身，避免冷启动闪出战斗界面或空战绩跳变） -->
 <body class="boot">
 <!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
@@ -124,12 +124,7 @@
     <button id="pauseBtn" style="padding:6px 12px;border-radius:9px;border:1px solid rgba(120,180,255,.4);background:rgba(30,48,84,.9);color:#dfe8f5;font-size:15px;">⏸</button>
     <div id="hpbar"><div id="hpfill"></div><span id="shieldTxt" style="position:absolute;right:5px;top:-2px;font-size:11px;color:#8fe4ff;font-weight:700;text-shadow:0 0 6px rgba(120,200,255,.8);"></span></div>
   </div>
-  <!-- v8.23 适配：竖屏提示（非阻塞，横屏时自动隐藏；地图是 16×10 横屏比例，窄屏下战场会被压扁）-->
-  <!-- 区块：竖屏提示条 #rotHint（内联样式让它默认 display:none；01-core.js 的 layout() 按视口尺寸设置 display：高大于宽即竖屏时显示，横屏隐藏；
-       19-endless.js 的 hideAll() 收起弹层时也会藏它；它不拦操作；04-pixel.css 在 body.boot 冷启动期间将它 visibility:hidden，等首页渲染完再放出） -->
-  <div id="rotHint" style="display:none;flex:0 0 auto;padding:4px 10px;font-size:11px;color:#ffd76a;
-    background:linear-gradient(180deg,rgba(44,34,12,.95),rgba(24,18,6,.9));border-bottom:1px solid rgba(255,200,110,.3);
-    text-align:center;letter-spacing:.4px;">↻ 横屏体验更好：战场是 16:10 横屏比例，竖屏会被压扁</div>
+  <!-- v9.22：旧的 #rotHint 非阻塞提示条已移除；手机竖屏改为页面底部 #rotateOv 全屏引导层（见 .ov 弹层之后） -->
   <!-- 波次情报条：显示下一波构成与天气预告（战斗中最常看的一行）-->
   <!-- 区块：下一波情报条 #waveInfo（10-waves.js 的波次流程写入预告与天气；01-base.css 默认深蓝底，02-responsive.css 在矮屏压到 10.5px，04-pixel.css 改为青色语义信息带；
        行内样式的 nowrap + overflow:hidden + text-overflow:ellipsis 让它保持单行并在过长时省略） -->
@@ -419,6 +414,28 @@
   </div>
   <div class="sub" id="setMsg" style="font-size:12px;color:#8ff0ff;min-height:18px">--</div>
   <button class="btn" id="setBackBtn" style="padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回</button>
+</div>
+<!-- ===== 弹层：手机竖屏旋转引导 rotateOv（v9.22）===== -->
+<!-- 区块：竖屏引导层 #rotateOv（不在 #wrap 与 .ov 内：固定全屏、z-index 100，高于首页/暂停/选卡/结算等 .ov 弹层）。
+     仅当 01-core.js 的 isRotateNeeded() 判定为「触摸/手机设备 + 竖屏」时移除 hidden，同时给 body 加 rot-locked：
+     CSS 隐藏 #wrap、所有 .ov 与站点返回主站锚点 .mm-back-home 并屏蔽交互，01-core.js 把它们设为 inert；frame() 在 rotLocked 时
+     直接返回，冻结战斗/教学/选卡/AI 计时；转横屏后自动恢复，不修改 running/paused/menuPause，也不写存档。
+     桌面（无触摸）窄窗口不会触发；不提供「继续竖屏」入口，只提示开启系统自动旋转以横屏游玩。 -->
+<div id="rotateOv" role="dialog" aria-modal="true" aria-labelledby="rotateTitle" aria-describedby="rotateDesc" tabindex="-1" hidden>
+  <div class="rot-icon" aria-hidden="true">
+    <svg viewBox="0 0 120 120" width="112" height="112" focusable="false" aria-hidden="true">
+      <rect x="45" y="21" width="30" height="58" rx="7" fill="none" stroke="currentColor" stroke-width="4"/>
+      <line x1="55" y1="70" x2="65" y2="70" stroke="currentColor" stroke-width="4" stroke-linecap="round"/>
+      <path d="M22 72 A 39 39 0 0 1 35 35" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".85"/>
+      <path d="M27 29 L38 34 L29 42" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".85"/>
+      <path d="M98 48 A 39 39 0 0 1 85 85" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" opacity=".35"/>
+      <path d="M93 91 L82 86 L91 78" fill="none" stroke="currentColor" stroke-width="4" stroke-linecap="round" stroke-linejoin="round" opacity=".35"/>
+    </svg>
+  </div>
+  <h1 id="rotateTitle">请将手机横过来</h1>
+  <p id="rotateDesc" class="rot-main">横屏游玩《共鸣之塔》</p>
+  <p class="rot-sub">若手机锁定了竖屏，请先在系统里开启“自动旋转”。</p>
+  <p class="rot-note">游戏进度不会丢失</p>
 </div>
 <!-- 区块：游戏逻辑脚本区（本区共 24 条本地外链 JS，全部从 js/ 目录加载、共享同一个全局作用域并按书写顺序执行；这里不含内联业务代码）。
      加载顺序（不可重排；src/build.js 的 JS 数组按同一顺序把它们拼进单文件产物，并包进同一个函数作用域）：

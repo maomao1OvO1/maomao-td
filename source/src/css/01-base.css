@@ -12,7 +12,7 @@
  *   主要固定色：深蓝黑底 #070a12、正文 #dfe8f5、信息蓝 #9fc4f0/#8fb4dc、金色 #ffd76a、
  *   增益绿 #7cf5c0、危险红 #ff9a8a、亮白 #FBF9FE。04-pixel.css 最后加载，用一套紫色变量加
  *   !important 覆盖本文件的许多颜色、圆角与阴影；改这里时要对照它，别以为只改一处就生效。
- * 【布局】#wrap 固定铺满视口，用 flex 竖排：#top 顶部 HUD → 文档流中的 #rotHint / #waveInfo /
+ * 【布局】#wrap 固定铺满视口，用 flex 竖排：#top 顶部 HUD → 文档流中的 #waveInfo /
  *   #tutBar（它们的显隐与样式由 index.html 行内 style 给）→ #canvasWrap 占满剩余高度。
  *   网格边长、画布像素尺寸、面板坐标都由 JS 计算，CSS 只给容器尺寸、定位上下文和外观。
  * 【低画质】低画质由 JS 的 LOWFX 开关控制，只让 canvas 绘制时的发光半径归零；本文件没有低画质
@@ -52,7 +52,7 @@ canvas {
   touch-action:none;
 }
 /* ===== 页面骨架：竖排全屏布局（顶部 HUD → 波次情报 → 教学任务条 → 战场）===== */
-/* 区块：页面骨架（#wrap；DOM 中直接包住 #top、#rotHint、#waveInfo、#tutBar、#canvasWrap）。
+/* 区块：页面骨架（#wrap；DOM 中直接包住 #top、#waveInfo、#tutBar、#canvasWrap）。
    position:fixed + inset:0 四边贴满视口；flex 列排列，子项不伸缩的写 flex:0 0 auto，
    只有战场 #canvasWrap 用 flex:1 吃剩余高度。各全屏弹层 .ov 是 #wrap 的兄弟，fixed 后脱离此列。 */
 #wrap {
@@ -571,3 +571,37 @@ h1 {
   line-height:1.35;
   overflow-wrap:anywhere;
 }
+
+
+/* ===== v9.22：手机竖屏全屏横屏引导层（#rotateOv；由 01-core.js 的 syncRotateOverlay() 开关）===== */
+/* 仅在触摸/手机设备且竖屏时由 JS 移除 hidden 并给 body 加 .rot-locked；桌面窄窗口永不触发。 */
+#rotateOv {
+  position:fixed; inset:0; z-index:100;
+  display:none; flex-direction:column; align-items:center; justify-content:center;
+  gap:10px; text-align:center; color:#e8f1ff;
+  padding: max(24px, env(safe-area-inset-top)) max(24px, env(safe-area-inset-right)) max(24px, env(safe-area-inset-bottom)) max(24px, env(safe-area-inset-left));
+  background:radial-gradient(circle at 50% 34%, rgba(24,38,72,.98), rgba(5,8,18,1) 70%);
+  overflow:hidden; outline:none;
+  font-family:"PingFang SC","Microsoft YaHei",system-ui,-apple-system,sans-serif;
+}
+#rotateOv:not([hidden]) { display:flex; }
+#rotateOv .rot-icon {
+  width:118px; height:118px; margin-bottom:4px; color:#9fd4ff;
+  display:flex; align-items:center; justify-content:center;
+  filter:drop-shadow(0 0 18px rgba(110,190,255,.28));
+  animation:rotNudge 2.8s ease-in-out infinite;
+}
+#rotateOv .rot-icon svg { width:100%; height:100%; display:block; }
+#rotateOv h1 {
+  margin:0; font-size:22px; line-height:1.35; font-weight:800; letter-spacing:1px; color:#f2f7ff;
+  text-shadow:0 2px 0 rgba(10,16,34,.7);
+}
+#rotateOv .rot-main { margin:0; font-size:15px; line-height:1.5; color:#9fd4ff; font-weight:700; }
+#rotateOv .rot-sub {
+  margin:8px 0 0; max-width:300px; font-size:12.5px; line-height:1.65; color:#a8b6cf;
+}
+#rotateOv .rot-note { margin:2px 0 0; font-size:11.5px; line-height:1.5; color:#7f93b3; letter-spacing:.3px; }
+/* 引导期间彻底隐藏并禁用底层界面（含不在 #wrap 内的所有 .ov 弹层与站点返回主站锚点；#rotateOv 本身不在这些选择器内）*/
+body.rot-locked #wrap, body.rot-locked .ov, body.rot-locked .mm-back-home { visibility:hidden !important; }
+@keyframes rotNudge { 0%,100% { transform:rotate(-7deg); } 50% { transform:rotate(7deg); } }
+@media (prefers-reduced-motion: reduce) { #rotateOv .rot-icon { animation:none; } }

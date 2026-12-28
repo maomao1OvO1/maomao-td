@@ -195,6 +195,9 @@ function syncRefundBtn(){
 function frame(now){
   requestAnimationFrame(frame);
   if (!last) last = now;
+  /* v9.22：手机竖屏全屏旋转引导期间冻结一切模拟/计时（含 AI、教学、选卡、特效、悔棋、技能与 BGM 调度）；
+     不改 running/paused/menuPause，转回横屏后下一帧从当前状态无缝继续。 */
+  if (rotLocked){ last = now; return; }
   /* 后台标签页回来时时间差可能极大；封顶 50ms 防止「补帧」让怪瞬移、计时一次跳完。
    * raw 是真实秒数（已封顶），dt 才是乘以倍速后的模拟秒数，两者用途不同。 */
   var raw = Math.min((now - last) / 1000, 0.05);

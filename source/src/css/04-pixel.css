@@ -306,11 +306,11 @@ button:active, .btn:active, .btn-hero:active{
    正确做法：**主界面照常显示**（它本身就是盖住底层的遮罩），只把底层战斗界面藏起来，
    renderHome() 渲染完再放出。这样既不会闪到战斗界面，也不会「空战绩跳变」。 */
 /* 冷启动遮罩：页面初始 <body class="boot">（见 index.html）。这一组把底层战斗界面设为 visibility:hidden——
-   #top、#waveInfo、#tutBar、#canvasWrap（连同其中的画布、侧栏 #sideWin、面板）、#tip、#rotHint。
+   #top、#waveInfo、#tutBar、#canvasWrap（连同其中的画布、侧栏 #sideWin、面板）、#tip。
    主界面 #startOv 不带 boot 隐藏规则所以照常显示作遮罩；等 19-endless.js 的 renderHome() 把战绩渲染完、
    移除 body 的 boot 类（classList.remove('boot')）后底层才出现。只隐藏可见性，不改状态、不暂停游戏。 */
 body.boot #top, body.boot #waveInfo, body.boot #tutBar,
-body.boot #canvasWrap, body.boot #tip, body.boot #rotHint{ visibility:hidden !important; }
+body.boot #canvasWrap, body.boot #tip{ visibility:hidden !important; }
 
 
 /* ── ⑭ v9.9 弱指引提示层 ──

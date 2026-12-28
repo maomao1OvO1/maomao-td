@@ -1,8 +1,8 @@
 # 《共鸣之塔》改造指南 —— 怎么改、怎么加东西
 
 > **这个游戏是完全开放的。** v8.20 起已移除所有加固：APK 里就是明文 HTML，没有任何加密、没有签名校验。你可以随便改数值、改界面、加塔、加关卡、加敌人、加卡、加机制 —— 改完重新打包就是你的版本，不需要征求任何人同意。
-> 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.21 / versionCode 111（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
-> **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.21/maomao-td-source.zip`（源码包是 v9.21 快照，当前仓库 `source/src/` 为准）。**APK v9.21 已去掉「返回主站」按钮，网页版保留**；APK 使用新签名（与旧 v9.19 不同，旧版需先卸载；v9.21 与 v9.20 同签名可覆盖）；v9.21 起 targetSdk 36（Android 16），修复 Android 15/16 安装拦截。
+> 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.22 / versionCode 112（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
+> **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.22/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.22/maomao-td-source.zip`（源码包是 v9.22 快照，当前仓库 `source/src/` 为准）。**APK v9.22 已去掉「返回主站」按钮，网页版保留**；APK 使用新签名（与旧 v9.19 不同，旧版需先卸载；v9.21 与 v9.20 同签名可覆盖）；v9.21 起 targetSdk 36（Android 16），修复 Android 15/16 安装拦截。
 
 ---
 
@@ -189,11 +189,11 @@ slime: { name:'史莱姆', hp:300, speed:0.9, gold:20, color:'#8f8', r:13, fx:'�
 
 ## 六、测试（推荐但非必须）
 
-原版带了 **60 个**自动化测试脚本，跑一遍能挡住大部分改坏的情况（在 `source/` 下运行）：
+原版带了 **61 个**自动化测试脚本，跑一遍能挡住大部分改坏的情况（在 `source/` 下运行）：
 
 ```bash
 node test/deep4.js game.html        # 单跑一套
-for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套（60 个）
+for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套（61 个）
 ```
 
 其中 `audit_fuzz.js` 会做**静态体检 + 4000 次随机操作 fuzz**，很适合改完之后自检。
@@ -228,4 +228,4 @@ apksigner sign --ks my.jks --out 我的共鸣之塔.apk unsigned.apk
 完全欢迎。这份文档和游戏源码都以「可自由修改」的方式给出。
 如果做了有意思的版本，欢迎告诉作者 —— 但**没有这个义务**，你想怎么改就怎么改。
 
-*当前版本以 [version.json](../version.json) 为准（当前 v9.21 / versionCode 111）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*
+*当前版本以 [version.json](../version.json) 为准（当前 v9.22 / versionCode 112）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*
