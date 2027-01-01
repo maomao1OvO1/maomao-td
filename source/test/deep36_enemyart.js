@@ -6,6 +6,8 @@
  * 改版注意：美术风格列表、几何映射、缓存键或设置恢复校验变化时同步测试；不要删缓存隔离/非法值忽略断言，也不要为凑 drawCalls 在桩里伪造绘图。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：敌人美术多风格（发光球/几何派/表情派/装甲派）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -57,7 +59,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 风格清单：ENEMY_ART_LIST.length===4；每个 a 必有 key/name/tip 且打印名称/提示（tip）；默认第一项 key==='orbs'（保留老玩家原来的发光球观感）。
 console.log('=== ① 4 套美术风格都在 ===');

@@ -6,6 +6,8 @@
  * 改版注意：索敌规则、远程塔溅射、敌人速度/血量或 pathLenToWp 计算变化时需按设计复核；测试刻意用 phys 单体塔避免 火焰塔溅射干扰，不要改用溅射塔后删断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 索敌优先级验证：① 离基地近优先 ② 路程相同则血量最低优先
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -63,10 +65,10 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 // 帧时钟初值 9e6ms 使时间从较大值起步；step(n) 循环 n 次、每次 CLK+=16.7ms 后调用 T.frame(CLK)，无返回值。
 var CLK = 9e6;
-function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
+/* step(n)：把帧时钟 CLK 每次加 16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值 */ function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 // 两个测试敌人：都放在塔射程内、路径上
 // setup(hpA, doneA, hpB, doneB)：重开第 1 关给 9999 金币，在 (0,0) 建 phys 纯单体塔；spawn 两只 normal 敌取为 A/B，把 A 放到网格 (0,1)、B 放 (1,1) 的像素位置并手工设 hp/maxhp、done（走到终点的完成度，越大越靠近基地）、wp=1、spawnT=0；参数分别是 A/B 的血量与 done。返回 {A,B}。这是受控站位实验，避免溅射/移动/其它敌人干扰索敌，不等同真实波次。
 function setup(hpA, doneA, hpB, doneB){

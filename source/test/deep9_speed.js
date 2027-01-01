@@ -6,6 +6,8 @@
  * 改版注意：若倍速档位、关卡默认移速/时间步长、塔平衡或按钮文案改变，应按设计复核阈值；不能放宽成宽松范围或直接改 gameT 来让测试过。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 倍速档位验证：无尽模式 1/2/5/10/100x，子步推进不丢判定
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -65,10 +67,10 @@ eval(code);
 var T = global.window.__T;
 // fail 计失败断言，ok(c,msg) 打印 ✅/❌ 且 c 假时 fail++；CLK 从 2e7ms 起，step(n) 每次加 16.7ms 并 T.frame；clickSpeed() 对 #speedBtn 派发 click 事件，走真实按钮处理逻辑。
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 2e7;
-function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
-function clickSpeed(){ T.el('speedBtn').fire('click'); }
+/* step(n)：把帧时钟 CLK 每次加 16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值 */ function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
+/* clickSpeed()：对 #speedBtn 派发一次 click 事件，走真实的倍速按钮处理逻辑 */ function clickSpeed(){ T.el('speedBtn').fire('click'); }
 
 // ① 普通关卡：startLevel(0) 默认 speed()===1；点一次到 2，再点回到 1，不能在普通关卡进入更高倍率。
 console.log('=== ① 普通关卡：只有 1x / 2x ===');

@@ -6,6 +6,8 @@
  * 改版注意：抽卡预算/禁卡次数、流派算法、星核按波换算或结束界面按钮 id 改名时要更新测试；不能取消次数耗尽/重开清空检查来掩盖状态泄漏。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：肉鸽闭环补强（抽卡可控：换一批/禁卡 ｜ 流派识别 ｜ 失败也给星核 ｜ 快速重开）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -48,8 +50,8 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
-function toolRow(){ var k = T.el('buffList').children; return k[k.length - 1]; }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* toolRow()：返回假 DOM 中 buffList 容器的最后一个子节点（底部工具行），只读、不修改 DOM */ function toolRow(){ var k = T.el('buffList').children; return k[k.length - 1]; }
 
 // ① 换一批：第 1 关补金币建火塔后 getState().rerollLeft 应为 3；showBuffChoices 后底层工具行应有 3 个按钮（换一批/禁卡/商店），第一按钮 _html 匹配 /换一批/ 和 /剩 3 次/。记当前 curPicks 的 id 序列 first，点首按钮后 rerollLeft===2 且新序列 second!==first。再重复“show + 点换一批”两次，次数应归 0；再 show 后记 before，点换一批不得改变 curPicks 序列（耗尽不再换）。调用 addDraftTools() 一次后 rerollLeft 应回 1（每 5 波补充逻辑），且源码包含 addDraftTools();。
 console.log('=== ① 抽卡可控：换一批 ===');

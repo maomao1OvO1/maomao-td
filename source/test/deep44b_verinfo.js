@@ -6,6 +6,8 @@
  * 改版注意：版本号展示、UA 解析正则、CSS 压缩档或复制文案模板变化需同步核对；不要靠删掉 Android 15 断言或放宽正则让测试通过。假 DOM 的 classList 只让类名 'hidden' 影响 _hidden，与真实 DOM 一致（remove('mm-fade-out') 不再误清 _hidden）。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：版本信息面板（点版本号开/关）+ 横屏小高度压缩规则
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');

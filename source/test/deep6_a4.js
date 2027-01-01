@@ -6,6 +6,8 @@
  * 改版注意：星级阈值、无尽波数标记 999、选关节点结构（LEVELS+无尽+每日共 +2 个节点）、LS 存档键/结构变化时同步更新测试；不能为了过测放宽历史最高校验或改写 LS 里的 td_prog。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // deep6_a4.js —— 补丁专项：① 无尽模式（不结算/记录最高波次）② 三星评价
 // 用法: node test/deep6_a4.js <被测html>
 var fs = require('fs');
@@ -73,7 +75,7 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 
 // ⓪ 旧存档兼容仅在 TD_OLD_SAVE 真值时执行：读档后 prog.stars 必须是对象（非 null，兜底 {}），旧的 unlocked===3 与 best['0']===10 原样保留；showLevels() 后 #lvList 子节点里“有至少 4 个 children 的包裹节点”数为 LEVELS.length+2（每关加无尽/每日）；首关按钮文案不应含 ☆（没有星数记录不能凭空显示星）。非旧档跑时用恒真 ok 占位，提示由带 TD_OLD_SAVE=1 的那轮覆盖。
 console.log('=== ⓪ 旧存档兼容：td_prog 里没有 stars 字段 ===');

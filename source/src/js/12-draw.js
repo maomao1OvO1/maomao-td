@@ -730,7 +730,7 @@ function enemySprite(color, r, flash, style, type){
     /* [-1,1].forEach 的匿名回调：对 sgn=-1 画左眼、sgn=1 画右眼。每只先画白色眼球，再画深蓝黑瞳孔，
      * 瞳孔向该眼外侧偏移 sgn×er×0.18、向下偏移 er×0.12，半径 0.55·er，形成微微斜视的高光眼神。
      * 注意 sgn 只用于左右镜像偏移；闭包里的 g/cc/rr 等是当次生成贴图的离屏上下文和尺寸。 */
-    [-1, 1].forEach(function(sgn){
+    [-1, 1].forEach(function(sgn){ // 逐眼绘制回调：sgn=-1 画左眼、sgn=1 画右眼，先白眼球再按外侧偏移画瞳孔
       g.fillStyle = '#FBF9FE';
       g.beginPath(); g.arc(cc + sgn * ex, cc + ey, er, 0, 6.3); g.fill();
       g.fillStyle = '#101828';

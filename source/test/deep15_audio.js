@@ -6,6 +6,8 @@
  * 改版注意：塔种类/音色表或声像公式变更时按新设计更新；不要删“辅助塔无声”“静音零调用”或调宽容差掩盖回归。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 音效增强验证：每塔/每怪专属音色 + 立体声定位 + 静音守卫
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -44,6 +46,7 @@ var OSCS = [], PANS = [], NOISES = 0;
 function Param(v){ this.value = v; }
 Param.prototype.setValueAtTime = function(v){ this.value = v; return this; };
 Param.prototype.exponentialRampToValueAtTime = function(v){ this.value = v; return this; };
+// FakeCtx()：假 AudioContext 构造器，提供 currentTime/sampleRate/destination 字段；create* 方法只返回记录型桩（振荡器进 OSCS、声像进 PANS、噪声源 start 递增 NOISES），不产生真实声音。
 function FakeCtx(){ this.currentTime = 0; this.sampleRate = 44100; this.destination = {}; }
 FakeCtx.prototype.createOscillator = function(){
   var o = { type:'sine', frequency:new Param(440), connect:function(){}, start:function(){}, stop:function(){} };
@@ -80,6 +83,7 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 
 // ① 塔音色：startLevel(0) 初始化音频（注释说建立 AC）；过滤 TOWER_VOICE 中真值的元素键 elems（辅助塔无音色）。对每个 e，清空 OSCS、setBudget(9) 后调用 towerShot(e, 画布中心 x) 确保不被预算拦，取最后创建的振荡器，把 type+'/'+用 Math.round 的频率做签名。要求有音色的塔≥7、各签名唯一（种数等于 elems 数），并且 sig.support 不存在（辅助塔不攻击不发声）。只比 type+整数频率，不检查波形包络/增益。

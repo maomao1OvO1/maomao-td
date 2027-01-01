@@ -8,6 +8,8 @@
  * 改版注意：调整 AI 选址评分/购塔顺序、经济或波次公式时同步更新预期解释，不要把某一次模拟结果当唯一真相；平衡结论要多次取样（真实平衡仍需人工游玩确认）。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 数值平衡模拟器：用「中等水平玩家」AI 跑完整关卡，输出逐波压力曲线
 // 用法：node test/sim_balance.js <html> [关卡索引] [塔数上限系数]
 var fs = require('fs');
@@ -19,7 +21,7 @@ var LEVEL = process.argv[5] || 'normal';           // normal=普通玩家 / stro
 var RUNS = parseInt(process.argv[6] || '5', 10);   // 取样次数（策略随机，单次不可靠）
 // 确定性随机：_seed 初值 20260912，_rnd() 用 LCG（乘 1103515245 加 12345，& 0x7fffffff 截到 31 位正数）再除 0x7fffffff 返回 [0,1)；随即覆盖 Math.random=_rnd，让游戏抽卡/词条/AI 随机选址都用可复现序列。之后 runOnce 每轮会重置 _seed=20260912+idx×7919。
 var _seed = 20260912;
-function _rnd(){ _seed = (_seed * 1103515245 + 12345) & 0x7fffffff; return _seed / 0x7fffffff; }
+/* _rnd()：线性同余推进 _seed 并返回 [0,1) 浮点数；覆盖 Math.random 让抽卡/词条/选址可复现 */ function _rnd(){ _seed = (_seed * 1103515245 + 12345) & 0x7fffffff; return _seed / 0x7fffffff; }
 Math.random = _rnd;                                // 可复现随机
 // 抽取所有无属性 script 块，取最后一个（游戏主体）并去掉首尾标签得到可 eval 的 code；下面只在内存 code 注入钩子，不修改 HTML 源文件。
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);

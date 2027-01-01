@@ -6,6 +6,8 @@
  * 改版注意：天气因子/轮换周期、雷链数量、护甲或光环公式变化要按设计更新阈值；不要删掉溅射端到端、瘴气毒塔豁免、静默光环清零等检查。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：元素天气系统（每 3 波切换、有得有失、提前预告、作用于所有塔与敌人）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -48,8 +50,10 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 var REAL_RANDOM = Math.random;
+// noCrit()：把 Math.random 替换为恒返回 0.999 的函数以关闭暴击随机，避免伤害浮动干扰天气倍率比较；恢复时直接赋回 REAL_RANDOM。
 function noCrit(){ Math.random = function(){ return 0.999; }; }
 // 轻量塔对象工厂 ft(elem,lv)：参数 elem 为塔元素键、lv 缺省 1，固定 (0,0)、res/affix/spec 都 null，避免共鸣、随机词条与精通分支污染 statAt 的天气比较；返回的只是计算输入，不建到地图。
 function ft(elem, lv){ return { c:0, r:0, elem:elem, lv:lv||1, res:null, affix:null, spec:null }; }
@@ -147,6 +151,7 @@ ok(T.WEATHERS.storm.eff.physCrit === 0.10, '雷暴的物理暴击 +10% 已接入
 
 // ⑥ 瘴气：poisonDmg(wx) 设天气清空、spawn normal、取实敌 e 并清 shieldT=0，用毒塔 ft('poison') 直接 hitEnemy，返回设置上的 e.dotD；miasma/none 的 dotD 比应在 1.5±0.02。非毒塔用火塔 statAt 比较：miasma 下伤害 /平稳在 0.9±0.02（-10%），而毒塔自身 miasma/none 比值在 1.0±0.01 不被罚。标题中的“治疗 -30%”在本脚本没有对应验证，不补也不改。
 console.log('=== ⑥ 瘴气：毒伤 +50%、治疗 -30%、非毒塔 -10% ===');
+// poisonDmg(wx)：把天气设为 wx、清空后生成一只普通怪并清掉出生护盾，用轻量毒塔 ft('poison') 调 hitEnemy 命中一次，返回挂在敌人身上的 dotD；用于比较瘴气与平稳下的毒伤倍率。
 function poisonDmg(wx){
   T.setWeather(wx);
   T.clearE(); T.spawnEnemy('normal');
@@ -172,6 +177,7 @@ var ar0 = T.getS().enemies[0].armor;
 T.setWeather('iron'); T.clearE(); T.spawnEnemy('normal');
 var ar1 = T.getS().enemies[0].armor;
 ok(Math.abs(ar1 - ar0 - 0.15) < 1e-6, '所有敌人 +15% 护甲（' + ar0 + ' → ' + ar1 + '）');
+// physVsArmor(wx)：把天气设为 wx，清空后生成装甲怪并把 armor 固定为 0.5、清掉出生护盾，用轻量物理塔 ft('phys') 调 hitEnemy 命中一次，返回失血；用于比较铁潮与平稳下物理塔打有甲目标的伤害。
 function physVsArmor(wx){
   T.setWeather(wx);
   T.clearE(); T.spawnEnemy('armor');                 /* 装甲怪：自带 35% 护甲 */

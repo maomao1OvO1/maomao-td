@@ -6,6 +6,8 @@
  * 改版注意：音符/节拍调度、预算公式、节拍 BPM 范围、静音开关字段或 UI 暂停语义变化需按设计更新阈值；不能直接删限流或把 BPM 范围 arbitrarily 放大。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 背景音乐 + 倍速音效限流验证
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -63,9 +65,11 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; }
 // 帧时钟从 3e8ms 起，frames(n) 推进 n 帧，每帧 +16.7ms（60Hz 的真实时间近似）；n 为帧数无返回值。先用 startLevel(0) 让游戏进入可运行状态。
 var CLK = 3e8;
+// frames(n)：把帧时钟 CLK 每次 +16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值。
 function frames(n){ for (var i=0;i<n;i++) T.frame(CLK += 16.7); }
 
 T.startLevel(0);

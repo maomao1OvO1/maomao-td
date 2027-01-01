@@ -5,12 +5,14 @@
  *       触摸+竖屏判定与桌面豁免、frame() 冻结守卫、无 screen.orientation.lock 依赖。
  * 说明：行为级旋转/暂停/恢复由构建目录里的 Playwright 用例验证，本脚本只锁源码契约。
  */
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2] || 'game.html', 'utf8');
 var fails = [];
-function ok(cond, msg){ if (!cond) fails.push(msg); }
-function has(s){ return html.indexOf(s) !== -1; }
-function re(rx){ return rx.test(html); }
+/* ok(cond, msg)：cond 为假时把 msg 记入 fails 数组；不抛异常、无返回值 */ function ok(cond, msg){ if (!cond) fails.push(msg); }
+/* has(s)：判断构建出的 game.html 文本里是否包含字符串 s，返回布尔值 */ function has(s){ return html.indexOf(s) !== -1; }
+/* re(rx)：用正则 rx 测试 game.html 全文文本，返回是否匹配的布尔值 */ function re(rx){ return rx.test(html); }
 var rotStart = html.indexOf('<div id="rotateOv"');
 var rotEnd = html.indexOf('</div>', rotStart);
 var rot = rotStart >= 0 ? html.slice(rotStart, rotEnd + 6) : '';

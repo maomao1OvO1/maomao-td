@@ -6,6 +6,8 @@
  * 改版注意：新手提示归属、提示文案/HINT_SEEN 键名、介绍罩层 id、无尽标题或 NO_INTRO 行为变化需同步；不要删除“无尽开场仍存在”或“普通关零弹窗”任一侧断言。假 DOM 的 classList 只让类名 'hidden' 影响 _hidden，与真实 DOM 一致（remove('mm-fade-out') 不再误清 _hidden）。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：新手提示只在新手教学出现，普通关不弹阻塞层
 // 期望行为：
 //   ① 普通关卡（含第 1 关）开局**不弹任何介绍弹层**，点进去直接开打；
@@ -54,9 +56,9 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
-function title(){ return String(T.el('introTitle').textContent || ''); }
-function shown(){ return T.el('introOv')._hidden === false; }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* title()：读取开场标题元素 introTitle 的 textContent 并返回字符串 */ function title(){ return String(T.el('introTitle').textContent || ''); }
+/* shown()：判断开场层 introOv 是否显示（假 DOM 的 _hidden === false），返回布尔值 */ function shown(){ return T.el('introOv')._hidden === false; }
 
 // ① 普通关卡静默开局：startLevel(0/1/2) 后 shown() 都必须 false；第 1 关还要 running===true 且 paused===false，点进去直接开打而不是停在介绍弹层等确认。
 console.log('=== ① 普通关卡（含第 1 关）开局不再弹任何介绍弹层 ===');

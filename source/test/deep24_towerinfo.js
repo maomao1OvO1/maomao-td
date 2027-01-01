@@ -6,6 +6,8 @@
  * 改版注意：面板文案/HTML 标签、DPS 定义、暴击倍率或卡数值变化需同步测试；不要放宽正则去匹配任意数字或先改面板文案绕过数值一致性。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 塔详情伤害显示专项：点开已放置的塔能看到 每发伤害 / 暴击伤害 / 单体 DPS
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -44,12 +46,14 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 // panelOf(t) 用固定坐标 (20,20) 调 T.openTower 打开塔详情并返回 #sel 的 innerHTML 字符串（纯读展示，重复打开会覆盖同一假节点）；num(txt,re) 对文本执行给定正则，返回第 1 捕获组的 parseFloat 数值，无匹配返回 null，用来从面板 HTML 取显示值。
 function panelOf(t){
   T.openTower(t, 20, 20);
   return String(T.el('sel').innerHTML);
 }
+// num(txt, re)：用正则 re 匹配文本 txt，返回第 1 捕获组的 parseFloat 数值，无匹配返回 null；用于从面板 HTML 里取显示的数字再与 statAt 口径比较。
 function num(txt, re){
   var m = txt.match(re);
   return m ? parseFloat(m[1]) : null;

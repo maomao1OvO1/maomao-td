@@ -6,6 +6,8 @@
  * 改版注意：技能冷却、倍率、减速、回血或解锁规则变化需按设计更新；不能删冷却互斥、目标选择或过期/眩晕检查来掩盖残余状态。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：主动技能扩展（冰冻 / 标记集火 / 过载 / 紧急维修）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -51,7 +53,7 @@ var UNLOCK_ALL = function(){ global.window.__T && global.window.__T.unlockAll();
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 // 敌人桩构造器 mkE(x,y,over)：x/y 为像素位置，over 为覆盖字段对象；默认 normal、10 万血、速度 20、无甲、非 BOSS、未减速/无 DoT、shieldT/shieldBuffT/markT 都 0，字段贴合 spawnEnemy 产物，供命中/索敌/技能直接操纵，不跑真实帧生成。随后 T.unlockAll() 绕过按关解锁，本文件只验证技能本体。
 function mkE(x, y, over){
   var e = { type:'normal', x:x, y:y, hp:100000, maxhp:100000, speed:20, gold:10, color:'#FBF9FE', r:11,
@@ -98,7 +100,7 @@ ok(far.markT >= 5, '被标记的敌人带上标记计时（' + far.markT.toFixed
 ok(T.getSkillMode() === null, '释放后自动退出选择模式');
 /* 索敌：标记的敌人排在最前（即使它离基地更远）—— 用一座塔在射程内比较实际开火目标 */
 T.setGold(99999);
-function fireAt(){
+/* fireAt()：在 (0,0) 建物理塔，射程内放两只手工敌（a 更靠近基地、b 更远），返回 {a, b} 供后续标记目标对照开火 */ function fireAt(){
   T.clearE();
   /* 塔建在格子 (0,0)：把两只怪放在它相邻格（射程内），一只更靠近基地、一只是标记目标 */
   if (!T.getS().towers.length) T.addTower(0, 0, 'phys');

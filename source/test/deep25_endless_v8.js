@@ -6,6 +6,8 @@
  * 改版注意：数值曲线或契约规则变更要按设计复核并更新期望；不要调宽 2% 容差或删“不覆盖低分/不清契约”断言掩盖真实 bug。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 无尽改造专项：血量曲线不封顶 / 无尽契约 / 双BOSS / 盗金贼 / 冲波评分
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -47,7 +49,9 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+// hpAt(w, type)：把当前波设为 w、清空敌人后生成一只指定类型（缺省 normal）的怪，返回其 maxhp（没有敌返回 0）；只看生成瞬间血量，不推进帧。
 function hpAt(w, type){
   T.setWave(w); T.clearE(); T.spawnEnemy(type || 'normal');
   var arr = T.getS().enemies;
@@ -112,6 +116,7 @@ ok(n1 > n2, '「兽潮契约」敌人数量 +25% 生效（' + n2 + ' → ' + n1 
 // ④ BOSS 与盗金贼表：先 PACT.count=1、bossEvery=10；bossCount(w) 累加 waveComp(w) 中 type==='boss' 的组数量：第 10 波=1、20 波=2、40 波=2、8 波=0。再把 bossEvery=8 验第 8/16/24 波各 1 只、第 40 波仍 2 只（双 BOSS 仍在 20 的倍数）；恢复 10。thiefCount(w) 同理数 thief：11 波 0、12 波≥1、30 波>12 波；ENEMIES.thief 存在且 steal===true。
 console.log('=== ④ 双 BOSS 与盗金贼登场 ===');
 T.getPACT().count = 1; T.getPACT().bossEvery = 10;
+// bossCount(w)：累加 waveComp(w) 中 type==='boss' 的组数量并返回第 w 波 BOSS 只数；只读计算，不改游戏状态。
 function bossCount(w){ var c = 0; T.waveComp(w).forEach(function(g){ if (g.type === 'boss') c += g.n; }); return c; }
 ok(bossCount(10) === 1, '第 10 波 1 只 BOSS（原设计保留）');
 ok(bossCount(20) === 2, '第 20 波双 BOSS（v8.0 新增，实际 ' + bossCount(20) + ' 只）');
@@ -122,6 +127,7 @@ ok(bossCount(8) === 1 && bossCount(16) === 1 && bossCount(24) === 1,
    '「悬赏契约」把 BOSS 提前到每 8 波（8/16/24 波各 1 只；双 BOSS 仍只在 20 的倍数波）');
 ok(bossCount(40) === 2, '悬赏状态下第 40 波仍是双 BOSS');
 T.getPACT().bossEvery = 10;
+// thiefCount(w)：累加 waveComp(w) 中 type==='thief' 的组数量并返回第 w 波盗金贼只数；只读计算，不改游戏状态。
 function thiefCount(w){ var c = 0; T.waveComp(w).forEach(function(g){ if (g.type === 'thief') c += g.n; }); return c; }
 ok(thiefCount(11) === 0 && thiefCount(12) >= 1 && thiefCount(30) > thiefCount(12),
    '盗金贼从第 12 波登场且后期变多（12 波 ' + thiefCount(12) + ' 只 · 30 波 ' + thiefCount(30) + ' 只）');

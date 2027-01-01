@@ -6,6 +6,8 @@
  * 改版注意：解锁关卡、套装需求张数/效果公式或帮助文案改动时按新设计同步；不要删去“未解锁不能释放”“集卡进度/通用卡不计数/新局清空”等防泄漏断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：技能按关卡解锁 + 技能用法说明 + 元素套装卡（集 3 张同元素专属卡激活）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -52,10 +54,10 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 // 轻量塔 ft(elem,lv)（元素键与缺省 1 级，固定 (0,0)、无共鸣/词条/精通）供 statAt 测纯套装/天气因子；mkE(x,y,over) 构造 10 万血手工敌，默认无甲/无减速/无 DoT/无标记，over 覆盖字段，供 hitEnemy/killEnemy 受控战斗。
 function ft(elem, lv){ return { c:0, r:0, elem:elem, lv:lv||1, res:null, affix:null, spec:null }; }
-function mkE(x, y, over){
+/* mkE(x, y, over)：构造 10 万血手工敌人桩并返回，over 为要覆盖的字段对象；便于受控战斗测试 */ function mkE(x, y, over){
   var e = { type:'normal', x:x, y:y, hp:100000, maxhp:100000, speed:20, gold:10, color:'#FBF9FE', r:11,
             armor:0, immuneSlow:false, boss:false, wp:0, done:0, slowT:0, slowF:1, dotT:0, dotD:0,
             hitFlash:0, dir:0, spawnT:0, walk:0, shieldT:0, shieldBuffT:0, markT:0 };
@@ -128,10 +130,10 @@ ok(Object.keys(T.getS().SET_COUNT).length === 0 && !T.setOn('fire'), '开新一�
 
 // ④ 套装效果：withSet(key) 重开普通关、把 BUFFS.sets[key] 设 1（内部函数 BUFFS_SETS(k)），直接模拟已激活绕开集卡前置。局部 noCrit 把 Math.random 固定 0.999（不暴击）。烈焰：elemAt('fire',1).splashR 基准后，splashReach() 清敌、push 两个 10 万血桩（目标 300,300、旁敌在其右 1.15×CELL），用火塔 hitEnemy 一次，返回旁敌失血；先无套 shNo 必须 0（基础溅射打不到 1.15 格），withSet('fire') 后 shYes>0（溅射半径 ×1.3 能溅到）。
 console.log('=== ④ 套装效果逐个验证（真的接进战斗数值）===');
-function withSet(key){
+/* withSet(key)：重开第 1 关并激活指定元素套装，供逐套验证增益是否真正接入战斗数值 */ function withSet(key){
   T.startLevel(0);
   BUFFS_SETS(key);
-  function BUFFS_SETS(k){ T.getS().BUFFS.sets[k] = 1; }
+  /* BUFFS_SETS(k)：把当前存档的 BUFFS.sets[k] 设为 1，模拟该套装已激活，无返回值 */ function BUFFS_SETS(k){ T.getS().BUFFS.sets[k] = 1; }
 }
 var noCrit = function(){ Math.random = function(){ return 0.999; }; };
 noCrit();

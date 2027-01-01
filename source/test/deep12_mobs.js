@@ -6,6 +6,8 @@
  * 改版注意：新增怪会改变波次组成与前期公式，先核真实设计再更新 oldComp/成长式/时间阈值；不要为让测试过去掉“前期不放新怪”“光环不叠加”“精英双倍金币”等断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 新增 5 种怪物专项验证：医疗兵 / 分裂虫 / 自爆兵 / 精英队长 / 重装冲锋
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -66,12 +68,15 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；不抛异常，由末尾汇总统一决定退出码。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 3e7;
+// step(n)：把帧时钟 CLK 每次 +16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值。
 function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 // NEW5 是五种新怪类型键；CELL 取当前像素格宽；clean(w) 重开普通第 1 关、设金币 0、血量 20（保留 20 初始值背景），如传入 w 再设当前 wave=w，用于每个独立场景清场/清强化。
 var NEW5 = ['healer', 'splitter', 'bomber', 'elite', 'charger'];
 var CELL = T.cell();
+// clean(w)：重开普通第 1 关并清零金币、把基地血量设为 20；传入 w 时再设当前波次为 w，用于让各场景互不干扰。无返回值。
 function clean(w){ T.startLevel(0); T.setGold(0); T.setHp(20); if (w) T.setWave(w); }
 
 // ① 生成属性：clean(5) 设第 5 波；按当时成长式算 mul5=(1+(5-1)×0.27+late5²×0.026)×(LEVELS[0].diff||1)，late5=max(0,5−7)=0，速度系数 spdK5=1+min(0.55,(5−1)×0.024)。flagMap 为类型→特性字段（healer heal、splitter split、bomber bomb、elite aura、charger charge）。对 NEW5 每个 t：d=ENEMIES[t]，spawnEnemy(t) 取最后一只 e，逐项核对 hp 与 d.hp×mul5 绝对差 <1e-6 且 maxhp===hp；speed 与 d.speed×CELL×1.25×spdK5 差 <1e-6；metaOk 比 color/r/gold；flagOk 看 e[flagMap[t]]===true；用 ok 合并四项并为失败附具体类别。
@@ -255,6 +260,7 @@ ok(sawIdle && cdSeen > 0, '冲锋结束后 chargingT 归零并进入 3.5 秒冷�
 console.log('=== ⑦ 第 1-4 波 waveComp 与冻结副本完全一致（第 1 波按 P1-06 调为 4 只）===');
 function oldComp(w){                              // 补丁前的原始公式（冻结副本）
   var g = [];
+  // add(t, n, gap)：oldComp 的内部辅助，n>0 时把 {type:t, n, gap} 压入 g，按冻结公式拼出各类型波次组成。
   function add(t, n, gap){ if (n > 0) g.push({ type:t, n:n, gap:gap }); }
   var late = Math.max(0, w - 6);
   var normalN = 5 + Math.floor(w * 1.00) + late * 2;
@@ -284,6 +290,7 @@ for (var lv = 0; lv < T.LEVELS.length; lv++){
   ok(miss.length === 0, '第 ' + (lv + 1) + ' 关（' + waves + ' 波）：' + NEW5.map(function(t){
     return T.ENEMIES[t].name + '×' + (seen[t] || 0); }).join(' ') + (miss.length ? ' ❌缺 ' + miss.join(',') : ''));
 }
+// total(w)：累加 waveComp(w) 各组的 n，返回第 w 波的总怪数；只读计算，不改游戏状态。
 function total(w){ var s = 0; T.waveComp(w).forEach(function(g){ s += g.n; }); return s; }
 ok(T.waveComp(5).some(function(g){ return g.type === 'healer'; }), '医疗兵第 5 波登场');
 ok(T.waveComp(6).some(function(g){ return g.type === 'splitter'; }), '分裂虫第 6 波登场');

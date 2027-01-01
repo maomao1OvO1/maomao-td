@@ -110,8 +110,8 @@ function saveEncode(){
          b: (prog && prog.best) || {},
          s: (prog && prog.stars) || {},
          t: (prog && prog.tutorialDone) ? 1 : 0 },
-    e: parseInt((function(){ try { return localStorage.getItem('td_endless_best') || '0'; } catch (e) { return '0'; } })(), 10) || 0,
-    m: parseInt((function(){ try { return localStorage.getItem('td_best') || '0'; } catch (e) { return '0'; } })(), 10) || 0
+    e: parseInt((/* 读取无尽最高纪录；存储不可用或没存过时按 0 计 */ function(){ try { return localStorage.getItem('td_endless_best') || '0'; } catch (e) { return '0'; } })(), 10) || 0,
+    m: parseInt((/* 读取普通模式最高纪录；存储不可用或没存过时按 0 计 */ function(){ try { return localStorage.getItem('td_best') || '0'; } catch (e) { return '0'; } })(), 10) || 0
   };
   var b64 = '';
   try { b64 = btoa(JSON.stringify(d)).replace(/=+$/, '').replace(/\+/g, '-').replace(/\//g, '_'); } catch (e) { return ''; }
@@ -163,9 +163,9 @@ function saveImport(code){
     if (d.e > (parseInt(localStorage.getItem('td_endless_best') || '0', 10) || 0)) localStorage.setItem('td_endless_best', String(d.e));
   } catch (e) {}
   renderHome();
-  return '导入成功！解锁 ' + (prog.unlocked || 1) + ' 关 · 星数 ' + (function(){
+  return '导入成功！解锁 ' + (prog.unlocked || 1) + ' 关 · 星数 ' + (/* 累加 prog.stars 各项得到总星数，仅拼入提示文案 */ function(){
     var t = 0; for (var k3 in prog.stars) t += (prog.stars[k3] || 0); return t;
-  })() + ' · 无尽最高 ' + (function(){ try { return localStorage.getItem('td_endless_best') || 0; } catch (e) { return 0; } })() + ' 波';
+  })() + ' · 无尽最高 ' + (/* 读回刚更新的无尽最高波次；存储异常按 0 显示 */ function(){ try { return localStorage.getItem('td_endless_best') || 0; } catch (e) { return 0; } })() + ' 波';
 }
 /* 复制文本到剪贴板：优先走 Android 原生桥，再尝试 navigator.clipboard，都不可用返回 false */
 /* 尝试把文本复制到系统剪贴板。
@@ -226,7 +226,7 @@ function tdOvHide(el, after){
   if (!el){ if (typeof after === 'function') after(); return; }
   var myToken = ++tdOvSeq;
   el._tdOvToken = myToken;
-  var finish = function(){
+  var finish = /* 淡出结束回调：token 未变才加 hidden、清 mm-fade-out 并按需调用 after；已重新打开时丢弃 */ function(){
     if (el._tdOvToken !== myToken) return;   // 已被重新打开/又发起新的过渡：过期回调丢弃
     el.classList.add('hidden');
     el.classList.remove('mm-fade-out');      // 下次显示要从干净状态开始淡入
@@ -252,11 +252,10 @@ function hideAll(){
   /* 改用 tdOvHide —— 先淡出（旧层立即 pointer-events:none），150ms 后才 hidden；
    * 调用方的业务状态（running/paused/menuPause 等）仍在这里同步处理，随后若打开新层，
    * tdOvShow 会作废旧层的淡出回调，不会把新层误藏。 */
-  ['startOv','overOv','pauseOv','clearOv','levelsOv','setOv','bookOv','helpOv','introOv','updOv','verOv'].forEach(function(id){
+  ['startOv','overOv','pauseOv','clearOv','levelsOv','setOv','bookOv','helpOv','introOv','updOv','verOv'].forEach(/* 按 id 查元素并调用 tdOvHide 淡出收起；页面上不存在的层跳过 */ function(id){
     var el = document.getElementById(id); if (el) tdOvHide(el);
   });
   tutBarSync();          /* TUTORIAL_PATCH_V1：旧教学任务条已退役，统一收起 */
   resize();              /* 重新按当前尺寸判定横竖屏（弹层开合会改变可用高度）*/
   var tdo = document.getElementById('tutDoneOv'); if (tdo) tdOvHide(tdo);
 }
-

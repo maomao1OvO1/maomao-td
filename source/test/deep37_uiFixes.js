@@ -6,6 +6,8 @@
  * 改版注意：跳过奖励、卡片/工具行 DOM、技能说明文案变化时按真实设计更新；不要放宽“非选卡状态不给钱/切禁卡模式不重抽”的断言来遮盖漏洞。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：修「无限刷金币」「无限刷新」+ 技能说明简短/完整切换
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -47,7 +49,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 刷金币防线：startEndless 并 setGold(1000) 进入有金币环境。在技能说明 showSkillHelp() 后，buffChoiceOpen 应为 false、#skipBuffBtn.style.display==='none'（不显示）；记 g0 后即使 fire('click') 跳过按钮，goldText 仍严格 g0（事件处理器也要防绕过隐藏）。换 openTalents()：同样 buffChoiceOpen=false、按钮 none，fire 跳过金币 g1 不变；openShop() 同理（g2 不变）；showPactChoices() 后 buffChoiceOpen===false。再走正常路径：setWave(3)、showBuffChoices() → buffChoiceOpen===true 且 skipBuffBtn.style.display==='' 恢复，记 g3 后点击，金币 Number 应为 Number(g3)+150；随后 buffChoiceOpen===false（状态已消费），再 fire 点一次金币 g4 必须不变，同一波不能重复领。
 console.log('=== ① 修「无限刷金币」：只有波次结束选卡时才能跳过换钱 ===');

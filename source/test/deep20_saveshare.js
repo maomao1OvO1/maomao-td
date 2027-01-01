@@ -6,6 +6,8 @@
  * 改版注意：存档码格式/压缩字段/校验算法或合并规则变了要同步更新编解码期望；绝不能为让测试变绿而接受被截断/篡改的码或让导入覆盖高进度。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 存档分享验证：编解码往返 / 校验和 / 格式拒绝 / 导入只增不减
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -43,6 +45,7 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ console.log((c ? '  ✅ ' : '  ❌ ') + m); if (!c) fail++; }
 
 // ① 编码：用 setProg 构造普通玩家 prog（解锁 3、best 0:10/1:12、stars 0:3/1:2、tutorialDone true），并在 LS 放 td_best='12'、td_endless_best='23'；saveEncode() 取 code1，必须是 MTD1- 前缀、长度 <220（分享/粘贴友好）。只限长度上限，不断言固定长度。

@@ -6,6 +6,8 @@
  * 改版注意：面板/图鉴 HTML 模板、类名、角色配色、上下限或星数改为非 5 星时需按新设计更新；不能为通过而把兜底断言改成接受 undefined 或删掉角色行。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项验证：炮塔角色标签 UI（建塔面板角色徽标 + 对单/对群星级条 + 图鉴角色行）
 // 依赖补丁 patches/p_b_roles.py（标记 ROLES_PATCH_V1）
 // 注意：role / soloStar / groupStar 由另一路写入，本套件用「运行时临时补字段」验证渲染，
@@ -76,13 +78,18 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；不抛异常，由末尾汇总统一决定退出码。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 1e6;
+// step(n)：把帧时钟 CLK 每次 +16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值。
 function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 // 显示常量：SOLID=★（实心）、HOLLOW=☆（空心）、DASH=—（缺数据占位）。cnt(s,ch) 用动态正则 /ch/g 统计出现次数；soloSeg(h) 取“对单 ”到“对群 ”之间的对单星级段，groupSeg(h) 取“对群 ”之后的对群段；它们只切字符串用于计数，不解析 DOM。
 var SOLID = '\u2605', HOLLOW = '\u2606', DASH = '\u2014';
+// cnt(s, ch)：用动态正则统计字符/字符串 ch 在文本 s 中出现的次数并返回数字；用于数卡片里的实心★、空心☆与「—」。
 function cnt(s, ch){ return (s.match(new RegExp(ch, 'g')) || []).length; }
+// soloSeg(h)：截取卡片 HTML h 中「对单 」到「对群 」之间的对单星级段并返回字符串；只切字符串用于计数，不解析 DOM。
 function soloSeg(h){ return h.substring(h.indexOf('\u5bf9\u5355 '), h.indexOf('\u5bf9\u7fa4 ')); }
+// groupSeg(h)：截取卡片 HTML h 中「对群 」之后的整段文本并返回；用于统计对群星级的实心/空心星与配色。
 function groupSeg(h){ return h.substring(h.indexOf('\u5bf9\u7fa4 ')); }
 
 // ① 建塔卡：先确认静态源码含 ROLES_PATCH_V1。读取 ELEMS.fire 原 role/soloStar/groupStar 存 keep，运行时改为 单体/4/2 后调 T.buildCard('fire')：HTML 需含 class="cr"、">单体</span>"、1px #ffd76a 描边、rgba(255,215,106,0.16) 底、10.5px 字号与 nowrap；按索引验证名称行(塔</span>) → 角色行(class="cr") → 数值行(class="cs") 顺序。对单段需 4★+1☆，对群段 2★+3☆，整卡共 10 颗星；对单暖色 #ffd76a、对群冷色 #8fe4ff、空星 rgba(180,170,215,.35)；数值行仍含“伤害/攻速/射程”且无旧 statLine 占位文字。随后改成 溅射/1/5，验证徽标文字、边框色 #ff9a5a 和边界星级 1/5 正确。

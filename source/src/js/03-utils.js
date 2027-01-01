@@ -171,7 +171,7 @@ function buildPath(){
   // 无返回值；副作用：从每段起点开始按 ±1 格步进写到终点（含终点）并标记 pathSet。
   // 它不校验拐点是否水平/垂直：若行列同时变化，Math.sign 会同时改 dx、dy 从而按对角格补全，
   // 所以关卡表必须保持相邻拐点同行或同列。
-  var markPath = function(list){
+  var markPath = function(list){ // 把一条路径的拐点逐格补进 pathSet：从每段起点按 ±1 步进到终点，list 为空直接返回
     if (!list) return;
     for (var i = 0; i < list.length - 1; i++){
       var a = list[i], b = list[i+1];
@@ -191,4 +191,3 @@ buildPath();
 // @param {number} c 列号；@param {number} r 行号；@returns {boolean} 在任一敌人路径上返回 true。
 // 纯查询、无副作用；只查当前 pathSet，所以换关后必须已调用 buildPath()。
 function isPath(c, r){ return !!pathSet[c + ',' + r]; }
-

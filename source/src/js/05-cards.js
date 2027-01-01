@@ -40,221 +40,142 @@ function rarityWeight(rar, w){
  */
 var BUFF_POOL = [
   /* —— 普通：稳扎稳打 —— */
-  // 火力强化 apply：抽到即 BUFFS.dmg += 0.25（所有塔伤害 +25%）；无参无返回，立即生效可叠加。
-  { id:'dmg',   rar:'common', name:'火力强化', desc:'所有塔伤害 +25%',        apply:function(){ BUFFS.dmg += 0.25; } },
-  // 超频 apply：BUFFS.rate += 0.20（攻速 +20%，statAt 中作分母倍率）；无参无返回。
-  { id:'rate',  rar:'common', name:'超频',     desc:'所有塔攻速 +20%',        apply:function(){ BUFFS.rate += 0.20; } },
-  // 雷达升级 apply：BUFFS.range += 0.18（全塔射程倍率 +18%）；无参无返回。
-  { id:'range', rar:'common', name:'雷达升级', desc:'所有塔射程 +18%',        apply:function(){ BUFFS.range += 0.18; } },
-  // 战时经济 apply：BUFFS.gold += 0.35（击杀金币倍率 +35%，在 killEnemy 结算时乘入）；无参无返回。
-  { id:'gold',  rar:'common', name:'战时经济', desc:'击杀金币 +35%',          apply:function(){ BUFFS.gold += 0.35; } },
-  // 装甲修复 apply：hp = min(MAXHP, hp+4)（立即回 4 血，不超上限）；无参无返回。
-  { id:'hp',    rar:'common', name:'装甲修复', desc:'立即回 4 点基地血量',    apply:function(){ hp = Math.min(MAXHP, hp + 4); } },
-  // 射程校准 apply：BUFFS.range += 0.10（可与其他射程卡叠加）；无参无返回。
-  // 射程校准（P1-05 差异化）：射程 +10% 且每波利息 +2%，不再被雷达升级/望远校准纯支配。
-  { id:'range2',rar:'common', name:'射程校准', desc:'所有塔射程 +10%、每波利息 +2%', apply:function(){ BUFFS.range += 0.10; BUFFS.interest += 0.02; } },
-  // 塔位折扣 apply：BUFFS.costCut = min(0.5, 原值+0.10)（全塔位建造成本折扣，封顶 50%）；无参无返回。
-  { id:'cost',  rar:'common', name:'塔位折扣', desc:'建塔费用 -10%（可叠加）', apply:function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.10); } },
+  { id:'dmg',   rar:'common', name:'火力强化', desc:'所有塔伤害 +25%',        apply:/* 火力强化 apply：抽到即 BUFFS.dmg += 0.25（所有塔伤害 +25%）；无参无返回，立即生效可叠加。 */ function(){ BUFFS.dmg += 0.25; } },
+  { id:'rate',  rar:'common', name:'超频',     desc:'所有塔攻速 +20%',        apply:/* 超频 apply：BUFFS.rate += 0.20（攻速 +20%，statAt 中作分母倍率）；无参无返回。 */ function(){ BUFFS.rate += 0.20; } },
+  { id:'range', rar:'common', name:'雷达升级', desc:'所有塔射程 +18%',        apply:/* 雷达升级 apply：BUFFS.range += 0.18（全塔射程倍率 +18%）；无参无返回。 */ function(){ BUFFS.range += 0.18; } },
+  { id:'gold',  rar:'common', name:'战时经济', desc:'击杀金币 +35%',          apply:/* 战时经济 apply：BUFFS.gold += 0.35（击杀金币倍率 +35%，在 killEnemy 结算时乘入）；无参无返回。 */ function(){ BUFFS.gold += 0.35; } },
+  { id:'hp',    rar:'common', name:'装甲修复', desc:'立即回 4 点基地血量',    apply:/* 装甲修复 apply：hp = min(MAXHP, hp+4)（立即回 4 血，不超上限）；无参无返回。 */ function(){ hp = Math.min(MAXHP, hp + 4); } },
+  { id:'range2',rar:'common', name:'射程校准', desc:'所有塔射程 +10%、每波利息 +2%', apply:/* 射程校准 apply：BUFFS.range += 0.10（可与其他射程卡叠加）；无参无返回。 射程校准（P1-05 差异化）：射程 +10% 且每波利息 +2%，不再被雷达升级/望远校准纯支配。 */ function(){ BUFFS.range += 0.10; BUFFS.interest += 0.02; } },
+  { id:'cost',  rar:'common', name:'塔位折扣', desc:'建塔费用 -10%（可叠加）', apply:/* 塔位折扣 apply：BUFFS.costCut = min(0.5, 原值+0.10)（全塔位建造成本折扣，封顶 50%）；无参无返回。 */ function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.10); } },
   /* —— 稀有：战术级 —— */
-  // 瞄准模块 apply：BUFFS.crit += 0.12（全塔暴击率加法 +12%，命中时按该概率掷暴击）；无参无返回。
-  { id:'crit',  rar:'rare', name:'瞄准模块', desc:'暴击率 +12%（2.5 倍伤）', apply:function(){ BUFFS.crit += 0.12; } },
-  // 连杀引擎 apply：BUFFS.combo += 1（把连杀伤害公式中的加成倍率加倍，每张叠加）；无参无返回。
-  { id:'combo', rar:'rare', name:'连杀引擎', desc:'连杀伤害加成翻倍',       apply:function(){ BUFFS.combo += 1; } },
-  // 共鸣增幅 apply：BUFFS.reso += 0.6（放大共鸣 dmgMul 超过 1 的加成部分）；无参无返回。
-  { id:'reso',  rar:'rare', name:'共鸣增幅', desc:'元素共鸣效果 +60%',      apply:function(){ BUFFS.reso += 0.6; } },
-  // 扩散弹头 apply：BUFFS.splash += 0.45（溅射半径倍率 +45%，在 hitEnemy 乘进 spR）；无参无返回。
-  { id:'splash',rar:'rare', name:'扩散弹头', desc:'溅射半径 +45%',          apply:function(){ BUFFS.splash += 0.45; } },
-  // 战争财 apply：goldAdd(180)（立即获得 180 金币，同时更新 Number 与 BigInt 双账本）；无参无返回。
-  { id:'gold2', rar:'rare', name:'战争财',   desc:'立即获得 180 金币',      apply:function(){ goldAdd(180); } },
-  // 金库利息 apply：BUFFS.interest += 0.08（每波结算按 gold*interest 四舍五入发利息）；无参无返回。
-  { id:'bank',  rar:'rare', name:'金库利息', desc:'每波结束按当前金币 +8% 结算利息', apply:function(){ BUFFS.interest += 0.08; } },
-  // 修复无人机 apply：BUFFS.regen += 2（每波开始回 2 血，满血则转等量护盾，在 startWave 处理）；无参无返回。
-  { id:'regen', rar:'rare', name:'修复无人机', desc:'每波开始回 2 血（满血时转成等量护盾）', apply:function(){ BUFFS.regen += 2; } },
-  // BOSS 猎手 apply：BUFFS.bossDmg += 0.40（对 BOSS 加伤乘区，仅 e.boss 目标生效）；无参无返回。
-  { id:'bossh', rar:'rare', name:'BOSS 猎手', desc:'对 BOSS 伤害 +40%',     apply:function(){ BUFFS.bossDmg += 0.40; } },
+  { id:'crit',  rar:'rare', name:'瞄准模块', desc:'暴击率 +12%（2.5 倍伤）', apply:/* 瞄准模块 apply：BUFFS.crit += 0.12（全塔暴击率加法 +12%，命中时按该概率掷暴击）；无参无返回。 */ function(){ BUFFS.crit += 0.12; } },
+  { id:'combo', rar:'rare', name:'连杀引擎', desc:'连杀伤害加成翻倍',       apply:/* 连杀引擎 apply：BUFFS.combo += 1（把连杀伤害公式中的加成倍率加倍，每张叠加）；无参无返回。 */ function(){ BUFFS.combo += 1; } },
+  { id:'reso',  rar:'rare', name:'共鸣增幅', desc:'元素共鸣效果 +60%',      apply:/* 共鸣增幅 apply：BUFFS.reso += 0.6（放大共鸣 dmgMul 超过 1 的加成部分）；无参无返回。 */ function(){ BUFFS.reso += 0.6; } },
+  { id:'splash',rar:'rare', name:'扩散弹头', desc:'溅射半径 +45%',          apply:/* 扩散弹头 apply：BUFFS.splash += 0.45（溅射半径倍率 +45%，在 hitEnemy 乘进 spR）；无参无返回。 */ function(){ BUFFS.splash += 0.45; } },
+  { id:'gold2', rar:'rare', name:'战争财',   desc:'立即获得 180 金币',      apply:/* 战争财 apply：goldAdd(180)（立即获得 180 金币，同时更新 Number 与 BigInt 双账本）；无参无返回。 */ function(){ goldAdd(180); } },
+  { id:'bank',  rar:'rare', name:'金库利息', desc:'每波结束按当前金币 +8% 结算利息', apply:/* 金库利息 apply：BUFFS.interest += 0.08（每波结算按 gold*interest 四舍五入发利息）；无参无返回。 */ function(){ BUFFS.interest += 0.08; } },
+  { id:'regen', rar:'rare', name:'修复无人机', desc:'每波开始回 2 血（满血时转成等量护盾）', apply:/* 修复无人机 apply：BUFFS.regen += 2（每波开始回 2 血，满血则转等量护盾，在 startWave 处理）；无参无返回。 */ function(){ BUFFS.regen += 2; } },
+  { id:'bossh', rar:'rare', name:'BOSS 猎手', desc:'对 BOSS 伤害 +40%',     apply:/* BOSS 猎手 apply：BUFFS.bossDmg += 0.40（对 BOSS 加伤乘区，仅 e.boss 目标生效）；无参无返回。 */ function(){ BUFFS.bossDmg += 0.40; } },
   /* —— 史诗：改变打法 —— */
-  // 穿甲弹芯 apply：BUFFS.pierceAdd += 0.50（无视 50% 护甲，与词条/其它穿透累加后在 hitEnemy 封顶 1）；无参无返回。
-  { id:'pierce',rar:'epic', name:'穿甲弹芯', desc:'所有塔无视敌人 50% 护甲', apply:function(){ BUFFS.pierceAdd += 0.50; } },
-  // 绝对零度 apply：BUFFS.slowAdd += 0.30（只加 hitEnemy 的减速持续时间比例）。卡面按真实实现写，不再声称“减速效果 ×1.5”。
-  { id:'zero',  rar:'epic', name:'绝对零度', desc:'所有减速持续时间 +30%（可叠加）', apply:function(){ BUFFS.slowAdd += 0.30; } },
-  // 连锁爆破 apply：BUFFS.splashDmg += 0.40（溅射伤害系数加 40%，在 spK 乘 1+该值）；无参无返回。
-  { id:'blast', rar:'epic', name:'连锁爆破', desc:'溅射伤害 +40%',          apply:function(){ BUFFS.splashDmg += 0.40; } },
-  // 毒液浓缩 apply：BUFFS.dotAdd += 0.60（毒伤乘区 1+该值）；无参无返回。
-  { id:'venom', rar:'epic', name:'毒液浓缩', desc:'中毒伤害 +60%',          apply:function(){ BUFFS.dotAdd += 0.60; } },
-  // 元素超载 apply（P1-05 修废卡）：BUFFS.reso += 0.50 且 BUFFS.rate += 0.12。
-  // 原实现只加 BUFFS.elBoost，而 BUFFS.el 从未被任何卡写入，实际是永久 0 收益的废卡；改为真实的共鸣+攻速双收益。
-  { id:'over',  rar:'epic', name:'元素超载', desc:'元素共鸣效果 +50%、全塔攻速 +12%', apply:function(){ BUFFS.reso += 0.50; BUFFS.rate += 0.12; } },
+  { id:'pierce',rar:'epic', name:'穿甲弹芯', desc:'所有塔无视敌人 50% 护甲', apply:/* 穿甲弹芯 apply：BUFFS.pierceAdd += 0.50（无视 50% 护甲，与词条/其它穿透累加后在 hitEnemy 封顶 1）；无参无返回。 */ function(){ BUFFS.pierceAdd += 0.50; } },
+  { id:'zero',  rar:'epic', name:'绝对零度', desc:'所有减速持续时间 +30%（可叠加）', apply:/* 绝对零度 apply：BUFFS.slowAdd += 0.30（只加 hitEnemy 的减速持续时间比例）。卡面按真实实现写，不再声称“减速效果 ×1.5”。 */ function(){ BUFFS.slowAdd += 0.30; } },
+  { id:'blast', rar:'epic', name:'连锁爆破', desc:'溅射伤害 +40%',          apply:/* 连锁爆破 apply：BUFFS.splashDmg += 0.40（溅射伤害系数加 40%，在 spK 乘 1+该值）；无参无返回。 */ function(){ BUFFS.splashDmg += 0.40; } },
+  { id:'venom', rar:'epic', name:'毒液浓缩', desc:'中毒伤害 +60%',          apply:/* 毒液浓缩 apply：BUFFS.dotAdd += 0.60（毒伤乘区 1+该值）；无参无返回。 */ function(){ BUFFS.dotAdd += 0.60; } },
+  { id:'over',  rar:'epic', name:'元素超载', desc:'元素共鸣效果 +50%、全塔攻速 +12%', apply:/* 元素超载 apply（P1-05 修废卡）：BUFFS.reso += 0.50 且 BUFFS.rate += 0.12。 原实现只加 BUFFS.elBoost，而 BUFFS.el 从未被任何卡写入，实际是永久 0 收益的废卡；改为真实的共鸣+攻速双收益。 */ function(){ BUFFS.reso += 0.50; BUFFS.rate += 0.12; } },
   /* —— 新增通用强化卡：20 张（普通 8 / 稀有 7 / 史诗 5），双效与经济型为主 —— */
   /* —— 普通：小幅稳扎稳打（8 张） —— */
-  // 望远校准 apply：BUFFS.range += 0.15，并给狙击塔专属射程 tw.range +0.10（与雷达升级区分：狙击额外收益）。
-  { id:'g_scope',  rar:'common', name:'望远校准', desc:'所有塔射程 +15%、狙击塔额外 +10%',     apply:function(){ BUFFS.range += 0.15; twAdd('sniper','range',0.10); } },
-  // 疾风齿轮 apply：BUFFS.rate += 0.12 且 BUFFS.crit += 0.04（攻速 +12% + 暴击率 +4%，不再被超频纯支配）。
-  { id:'g_gear',   rar:'common', name:'疾风齿轮', desc:'所有塔攻速 +12%、暴击率 +4%',          apply:function(){ BUFFS.rate += 0.12; BUFFS.crit += 0.04; } },
-  // 战地拾荒 apply：BUFFS.gold += 0.18，并立即 goldAdd(25)（长期收益 + 启动金，不再被战时经济纯支配）。
-  { id:'g_tithe',  rar:'common', name:'战地拾荒', desc:'击杀金币 +18%，立即获得 25 金币',       apply:function(){ BUFFS.gold += 0.18; goldAdd(25); } },
-  // 应急护板 apply：BUFFS.shieldHP += 3（立即获得 3 点基地护盾，先于血量抵挡漏怪）；无参无返回。
-  { id:'g_plate',  rar:'common', name:'应急护板', desc:'立即获得 3 点护盾',                   apply:function(){ BUFFS.shieldHP += 3; } },
-  // 精准打磨 apply：BUFFS.crit += 0.08 且 BUFFS.gold += 0.10（暴击 + 金币双维度，和稀有瞄准模块区分）。
-  { id:'g_edge',   rar:'common', name:'精准打磨', desc:'暴击率 +8%、击杀金币 +10%',            apply:function(){ BUFFS.crit += 0.08; BUFFS.gold += 0.10; } },
-  // 霜冻残留 apply：BUFFS.slowAdd += 0.15（减速持续时间 +15%）；无参无返回。
-  { id:'g_frost',  rar:'common', name:'霜冻残留', desc:'减速持续时间 +15%',                   apply:function(){ BUFFS.slowAdd += 0.15; } },
-  // 物资议价 apply：BUFFS.costCut +0.08，并立即 goldAdd(20)（折扣 + 现金，不再被塔位折扣纯支配）。
-  { id:'g_trade',  rar:'common', name:'物资议价', desc:'建塔费用 -8%，立即获得 20 金币',         apply:function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.08); goldAdd(20); } },
-  // 双管齐下 apply：BUFFS.dmg += 0.10 且 BUFFS.rate += 0.08（同时加伤害与攻速）；无参无返回。
-  { id:'g_pair',   rar:'common', name:'双管齐下', desc:'所有塔伤害 +10%、攻速 +8%',           apply:function(){ BUFFS.dmg += 0.10; BUFFS.rate += 0.08; } },
+  { id:'g_scope',  rar:'common', name:'望远校准', desc:'所有塔射程 +15%、狙击塔额外 +10%',     apply:/* 望远校准 apply：BUFFS.range += 0.15，并给狙击塔专属射程 tw.range +0.10（与雷达升级区分：狙击额外收益）。 */ function(){ BUFFS.range += 0.15; twAdd('sniper','range',0.10); } },
+  { id:'g_gear',   rar:'common', name:'疾风齿轮', desc:'所有塔攻速 +12%、暴击率 +4%',          apply:/* 疾风齿轮 apply：BUFFS.rate += 0.12 且 BUFFS.crit += 0.04（攻速 +12% + 暴击率 +4%，不再被超频纯支配）。 */ function(){ BUFFS.rate += 0.12; BUFFS.crit += 0.04; } },
+  { id:'g_tithe',  rar:'common', name:'战地拾荒', desc:'击杀金币 +18%，立即获得 25 金币',       apply:/* 战地拾荒 apply：BUFFS.gold += 0.18，并立即 goldAdd(25)（长期收益 + 启动金，不再被战时经济纯支配）。 */ function(){ BUFFS.gold += 0.18; goldAdd(25); } },
+  { id:'g_plate',  rar:'common', name:'应急护板', desc:'立即获得 3 点护盾',                   apply:/* 应急护板 apply：BUFFS.shieldHP += 3（立即获得 3 点基地护盾，先于血量抵挡漏怪）；无参无返回。 */ function(){ BUFFS.shieldHP += 3; } },
+  { id:'g_edge',   rar:'common', name:'精准打磨', desc:'暴击率 +8%、击杀金币 +10%',            apply:/* 精准打磨 apply：BUFFS.crit += 0.08 且 BUFFS.gold += 0.10（暴击 + 金币双维度，和稀有瞄准模块区分）。 */ function(){ BUFFS.crit += 0.08; BUFFS.gold += 0.10; } },
+  { id:'g_frost',  rar:'common', name:'霜冻残留', desc:'减速持续时间 +15%',                   apply:/* 霜冻残留 apply：BUFFS.slowAdd += 0.15（减速持续时间 +15%）；无参无返回。 */ function(){ BUFFS.slowAdd += 0.15; } },
+  { id:'g_trade',  rar:'common', name:'物资议价', desc:'建塔费用 -8%，立即获得 20 金币',         apply:/* 物资议价 apply：BUFFS.costCut +0.08，并立即 goldAdd(20)（折扣 + 现金，不再被塔位折扣纯支配）。 */ function(){ BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.08); goldAdd(20); } },
+  { id:'g_pair',   rar:'common', name:'双管齐下', desc:'所有塔伤害 +10%、攻速 +8%',           apply:/* 双管齐下 apply：BUFFS.dmg += 0.10 且 BUFFS.rate += 0.08（同时加伤害与攻速）；无参无返回。 */ function(){ BUFFS.dmg += 0.10; BUFFS.rate += 0.08; } },
   /* —— 稀有：战术级（7 张） —— */
-  // 战利金库 apply：BUFFS.gold += 0.20 且 BUFFS.interest += 0.05（击杀收益与每波利息双加）；无参无返回。
-  { id:'g_greed',  rar:'rare',   name:'战利金库', desc:'击杀金币 +20%、每波利息 +5%',         apply:function(){ BUFFS.gold += 0.20; BUFFS.interest += 0.05; } },
-  // 全域校射 apply：BUFFS.range += 0.25 且 BUFFS.splash += 0.15（射程与溅射半径双加成）；无参无返回。
-  { id:'g_reach',  rar:'rare',   name:'全域校射', desc:'所有塔射程 +25%、溅射半径 +15%',      apply:function(){ BUFFS.range += 0.25; BUFFS.splash += 0.15; } },
-  // 血战成瘾 apply：BUFFS.combo += 0.5 且 BUFFS.crit += 0.06（比连杀引擎低半档连杀、换暴击，避免纯支配）。
-  { id:'g_slay',   rar:'rare',   name:'血战成瘾', desc:'连杀伤害加成 +50%、暴击率 +6%',        apply:function(){ BUFFS.combo += 0.5; BUFFS.crit += 0.06; } },
-  // 破甲涂层 apply：BUFFS.pierceAdd += 0.30（全塔无视 30% 护甲，与其它穿透加法累计）；无参无返回。
-  { id:'g_armor',  rar:'rare',   name:'破甲涂层', desc:'所有塔无视敌人 30% 护甲',             apply:function(){ BUFFS.pierceAdd += 0.30; } },
-  // 战地军医 apply：BUFFS.regen += 1 且立即 hp+3（回血低一档但立刻救命，避免被修复无人机纯支配）。
-  { id:'g_mercy',  rar:'rare',   name:'战地军医', desc:'每波开始回 1 血（满血转护盾）、立即回 3 点基地血', apply:function(){ BUFFS.regen += 1; hp = Math.min(MAXHP, hp + 3); } },
-  // 悬赏标记 apply：BUFFS.bossDmg += 0.30 且 BUFFS.gold += 0.15（对 BOSS 增伤并提高击杀收益）；无参无返回。
-  { id:'g_bounty', rar:'rare',   name:'悬赏标记', desc:'对 BOSS 伤害 +30%、击杀金币 +15%',    apply:function(){ BUFFS.bossDmg += 0.30; BUFFS.gold += 0.15; } },
-  // 腐蚀酸液 apply：BUFFS.dotAdd += 0.30 且 BUFFS.splashDmg += 0.15（毒伤与溅射伤害双加成）；无参无返回。
-  { id:'g_acid',   rar:'rare',   name:'腐蚀酸液', desc:'中毒伤害 +30%、溅射伤害 +15%',        apply:function(){ BUFFS.dotAdd += 0.30; BUFFS.splashDmg += 0.15; } },
+  { id:'g_greed',  rar:'rare',   name:'战利金库', desc:'击杀金币 +20%、每波利息 +5%',         apply:/* 战利金库 apply：BUFFS.gold += 0.20 且 BUFFS.interest += 0.05（击杀收益与每波利息双加）；无参无返回。 */ function(){ BUFFS.gold += 0.20; BUFFS.interest += 0.05; } },
+  { id:'g_reach',  rar:'rare',   name:'全域校射', desc:'所有塔射程 +25%、溅射半径 +15%',      apply:/* 全域校射 apply：BUFFS.range += 0.25 且 BUFFS.splash += 0.15（射程与溅射半径双加成）；无参无返回。 */ function(){ BUFFS.range += 0.25; BUFFS.splash += 0.15; } },
+  { id:'g_slay',   rar:'rare',   name:'血战成瘾', desc:'连杀伤害加成 +50%、暴击率 +6%',        apply:/* 血战成瘾 apply：BUFFS.combo += 0.5 且 BUFFS.crit += 0.06（比连杀引擎低半档连杀、换暴击，避免纯支配）。 */ function(){ BUFFS.combo += 0.5; BUFFS.crit += 0.06; } },
+  { id:'g_armor',  rar:'rare',   name:'破甲涂层', desc:'所有塔无视敌人 30% 护甲',             apply:/* 破甲涂层 apply：BUFFS.pierceAdd += 0.30（全塔无视 30% 护甲，与其它穿透加法累计）；无参无返回。 */ function(){ BUFFS.pierceAdd += 0.30; } },
+  { id:'g_mercy',  rar:'rare',   name:'战地军医', desc:'每波开始回 1 血（满血转护盾）、立即回 3 点基地血', apply:/* 战地军医 apply：BUFFS.regen += 1 且立即 hp+3（回血低一档但立刻救命，避免被修复无人机纯支配）。 */ function(){ BUFFS.regen += 1; hp = Math.min(MAXHP, hp + 3); } },
+  { id:'g_bounty', rar:'rare',   name:'悬赏标记', desc:'对 BOSS 伤害 +30%、击杀金币 +15%',    apply:/* 悬赏标记 apply：BUFFS.bossDmg += 0.30 且 BUFFS.gold += 0.15（对 BOSS 增伤并提高击杀收益）；无参无返回。 */ function(){ BUFFS.bossDmg += 0.30; BUFFS.gold += 0.15; } },
+  { id:'g_acid',   rar:'rare',   name:'腐蚀酸液', desc:'中毒伤害 +30%、溅射伤害 +15%',        apply:/* 腐蚀酸液 apply：BUFFS.dotAdd += 0.30 且 BUFFS.splashDmg += 0.15（毒伤与溅射伤害双加成）；无参无返回。 */ function(){ BUFFS.dotAdd += 0.30; BUFFS.splashDmg += 0.15; } },
   /* —— 史诗：改变打法（5 张） —— */
-  // 黄金律法 apply：BUFFS.interest += 0.25 且 BUFFS.costCut = min(0.5, 原值+0.25)（每波利息更高并给建塔折扣）；无参无返回。
-  { id:'g_econ',   rar:'epic',   name:'黄金律法', desc:'每波利息 +25%、建塔费用 -25%',        apply:function(){ BUFFS.interest += 0.25; BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.25); } },
-  // 共鸣圣物 apply（P1-05 修废卡）：BUFFS.reso += 1.0 且 BUFFS.dmg += 0.10。
-  // 原来的一半收益写进从未生效的 BUFFS.elBoost；改成全塔伤害，和元素超载形成不同维度（不被纯支配）。
-  { id:'g_relic',  rar:'epic',   name:'共鸣圣物', desc:'元素共鸣效果 +100%、全塔伤害 +10%', apply:function(){ BUFFS.reso += 1.0; BUFFS.dmg += 0.10; } },
-  // 震地引信 apply：BUFFS.splash += 0.80 且 BUFFS.splashDmg += 0.30（大幅扩溅射半径并增溅射伤害）；无参无返回。
-  { id:'g_quake',  rar:'epic',   name:'震地引信', desc:'溅射半径 +80%、溅射伤害 +30%',        apply:function(){ BUFFS.splash += 0.80; BUFFS.splashDmg += 0.30; } },
-  // 增幅信标 apply：BUFFS.aura += 0.60（辅助塔光环效果倍率 +60%，auraBonus 的 k）；无参无返回。
-  { id:'g_beacon', rar:'epic',   name:'增幅信标', desc:'辅助塔光环效果 +60%',                 apply:function(){ BUFFS.aura += 0.60; } },
-  // 孤注一掷 apply：goldAdd(650)（一次性获得 650 金币，无持续强化）；无参无返回。
-  { id:'g_hoard',  rar:'epic',   name:'孤注一掷', desc:'立即获得 650 金币（一次性暴富，无持续加成）', apply:function(){ goldAdd(650); } },
+  { id:'g_econ',   rar:'epic',   name:'黄金律法', desc:'每波利息 +25%、建塔费用 -25%',        apply:/* 黄金律法 apply：BUFFS.interest += 0.25 且 BUFFS.costCut = min(0.5, 原值+0.25)（每波利息更高并给建塔折扣）；无参无返回。 */ function(){ BUFFS.interest += 0.25; BUFFS.costCut = Math.min(0.5, BUFFS.costCut + 0.25); } },
+  { id:'g_relic',  rar:'epic',   name:'共鸣圣物', desc:'元素共鸣效果 +100%、全塔伤害 +10%', apply:/* 共鸣圣物 apply（P1-05 修废卡）：BUFFS.reso += 1.0 且 BUFFS.dmg += 0.10。 原来的一半收益写进从未生效的 BUFFS.elBoost；改成全塔伤害，和元素超载形成不同维度（不被纯支配）。 */ function(){ BUFFS.reso += 1.0; BUFFS.dmg += 0.10; } },
+  { id:'g_quake',  rar:'epic',   name:'震地引信', desc:'溅射半径 +80%、溅射伤害 +30%',        apply:/* 震地引信 apply：BUFFS.splash += 0.80 且 BUFFS.splashDmg += 0.30（大幅扩溅射半径并增溅射伤害）；无参无返回。 */ function(){ BUFFS.splash += 0.80; BUFFS.splashDmg += 0.30; } },
+  { id:'g_beacon', rar:'epic',   name:'增幅信标', desc:'辅助塔光环效果 +60%',                 apply:/* 增幅信标 apply：BUFFS.aura += 0.60（辅助塔光环效果倍率 +60%，auraBonus 的 k）；无参无返回。 */ function(){ BUFFS.aura += 0.60; } },
+  { id:'g_hoard',  rar:'epic',   name:'孤注一掷', desc:'立即获得 650 金币（一次性暴富，无持续加成）', apply:/* 孤注一掷 apply：goldAdd(650)（一次性获得 650 金币，无持续强化）；无参无返回。 */ function(){ goldAdd(650); } },
   /* —— 炮塔专属强化卡：每座塔 4 张（common×2 / rare×1 / epic×1）——
      只在「玩家已建了对应塔」时才会刷出来；效果由 twAdd 累加进 BUFFS.tw[elem]，可叠加 */
   /* =====  火焰塔：小范围溅射 ===== */
-  // 燃料增效 apply：twAdd('fire','splashR',0.25)，火塔溅射半径 +0.25 格；无参无返回，必须走 twAdd 刷新缓存。
   { id:'t_fire_1', elKey:'fire', rar:'common', name:'燃料增效',
-    desc:'🔥 火焰塔溅射半径 +0.25 格', apply:function(){ twAdd('fire','splashR',0.25); } },
-  // 助燃药剂 apply：twAdd('fire','splashK',0.15)，火塔溅射伤害系数 +15%；无参无返回。
+    desc:'🔥 火焰塔溅射半径 +0.25 格', apply:/* 燃料增效 apply：twAdd('fire','splashR',0.25)，火塔溅射半径 +0.25 格；无参无返回，必须走 twAdd 刷新缓存。 */ function(){ twAdd('fire','splashR',0.25); } },
   { id:'t_fire_2', elKey:'fire', rar:'common', name:'助燃药剂',
-    desc:'🔥 火焰塔溅射伤害 +15%', apply:function(){ twAdd('fire','splashK',0.15); } },
-  // 喷射增压 apply：twAdd('fire','rate',0.25)，火塔攻速乘区 +25%；无参无返回。
+    desc:'🔥 火焰塔溅射伤害 +15%', apply:/* 助燃药剂 apply：twAdd('fire','splashK',0.15)，火塔溅射伤害系数 +15%；无参无返回。 */ function(){ twAdd('fire','splashK',0.15); } },
   { id:'t_fire_3', elKey:'fire', rar:'rare', name:'喷射增压',
-    desc:'🔥 火焰塔攻速 +25%', apply:function(){ twAdd('fire','rate',0.25); } },
-  // 烈焰风暴 apply：twAdd fire 的 splashR +0.9 与 splashK +0.55（火塔大量扩溅射并增伤）；无参无返回。
+    desc:'🔥 火焰塔攻速 +25%', apply:/* 喷射增压 apply：twAdd('fire','rate',0.25)，火塔攻速乘区 +25%；无参无返回。 */ function(){ twAdd('fire','rate',0.25); } },
   { id:'t_fire_4', elKey:'fire', rar:'epic', name:'烈焰风暴',
-    desc:'🔥 火焰塔溅射半径 +0.9 格、溅射伤害 +55%', apply:function(){ twAdd('fire','splashR',0.9); twAdd('fire','splashK',0.55); } },
+    desc:'🔥 火焰塔溅射半径 +0.9 格、溅射伤害 +55%', apply:/* 烈焰风暴 apply：twAdd fire 的 splashR +0.9 与 splashK +0.55（火塔大量扩溅射并增伤）；无参无返回。 */ function(){ twAdd('fire','splashR',0.9); twAdd('fire','splashK',0.55); } },
 
   /* ===== ❄ 冰霜塔：减速控场 ===== */
-  // 寒潮延展 apply：twAdd('ice','slowT',0.2)，冰塔减速时长 +0.2 秒；无参无返回。
   { id:'t_ice_1', elKey:'ice', rar:'common', name:'寒潮延展',
-    desc:'❄️ 冰霜塔减速时长 +0.2 秒', apply:function(){ twAdd('ice','slowT',0.2); } },
-  // 霜环扩散 apply：twAdd('ice','slowR',0.2)，冰塔命中后的减速波及半径 +0.2 格；无参无返回。
+    desc:'❄️ 冰霜塔减速时长 +0.2 秒', apply:/* 寒潮延展 apply：twAdd('ice','slowT',0.2)，冰塔减速时长 +0.2 秒；无参无返回。 */ function(){ twAdd('ice','slowT',0.2); } },
   { id:'t_ice_2', elKey:'ice', rar:'common', name:'霜环扩散',
-    desc:'❄️ 冰霜塔减速范围 +0.2 格', apply:function(){ twAdd('ice','slowR',0.2); } },
-  // 深冻结界 apply：twAdd('ice','slowK',0.25)，冰塔减速强度 +25%（slowV 分母更大，速度压得更低）；无参无返回。
+    desc:'❄️ 冰霜塔减速范围 +0.2 格', apply:/* 霜环扩散 apply：twAdd('ice','slowR',0.2)，冰塔命中后的减速波及半径 +0.2 格；无参无返回。 */ function(){ twAdd('ice','slowR',0.2); } },
   { id:'t_ice_3', elKey:'ice', rar:'rare', name:'深冻结界',
-    desc:'❄️ 冰霜塔减速强度 +25%', apply:function(){ twAdd('ice','slowK',0.25); } },
-  // 绝对冰封 apply：twAdd ice 的 slowT +0.8 与 slowK +0.45（更久更强的减速）；无参无返回。
+    desc:'❄️ 冰霜塔减速强度 +25%', apply:/* 深冻结界 apply：twAdd('ice','slowK',0.25)，冰塔减速强度 +25%（slowV 分母更大，速度压得更低）；无参无返回。 */ function(){ twAdd('ice','slowK',0.25); } },
   { id:'t_ice_4', elKey:'ice', rar:'epic', name:'绝对冰封',
-    desc:'❄️ 冰霜塔减速时长 +0.8 秒、减速强度 +45%', apply:function(){ twAdd('ice','slowT',0.8); twAdd('ice','slowK',0.45); } },
+    desc:'❄️ 冰霜塔减速时长 +0.8 秒、减速强度 +45%', apply:/* 绝对冰封 apply：twAdd ice 的 slowT +0.8 与 slowK +0.45（更久更强的减速）；无参无返回。 */ function(){ twAdd('ice','slowT',0.8); twAdd('ice','slowK',0.45); } },
 
   /* ===== ⚡ 雷电塔：链式弹射 ===== */
-  // 超导链接 apply：twAdd('thunder','chain',1)，雷塔链弹总目标数 +1（elemAt 中按四舍五入累加）；无参无返回。
   { id:'t_thunder_1', elKey:'thunder', rar:'common', name:'超导链接',
-    desc:'⚡ 雷电塔链弹 +1 个目标', apply:function(){ twAdd('thunder','chain',1); } },
-  // 低损导流 apply：twAdd('thunder','chainK',0.03)，提高链弹每跳衰减系数（elemAt 里加进 chainK）；无参无返回。
+    desc:'⚡ 雷电塔链弹 +1 个目标', apply:/* 超导链接 apply：twAdd('thunder','chain',1)，雷塔链弹总目标数 +1（elemAt 中按四舍五入累加）；无参无返回。 */ function(){ twAdd('thunder','chain',1); } },
   { id:'t_thunder_2', elKey:'thunder', rar:'common', name:'低损导流',
-    desc:'⚡ 雷电塔链弹每跳衰减改善 +0.03', apply:function(){ twAdd('thunder','chainK',0.03); } },
-  // 雷暴蓄能 apply：twAdd('thunder','dmg',0.30)，雷塔单塔伤害乘区 +30%；无参无返回。
+    desc:'⚡ 雷电塔链弹每跳衰减改善 +0.03', apply:/* 低损导流 apply：twAdd('thunder','chainK',0.03)，提高链弹每跳衰减系数（elemAt 里加进 chainK）；无参无返回。 */ function(){ twAdd('thunder','chainK',0.03); } },
   { id:'t_thunder_3', elKey:'thunder', rar:'rare', name:'雷暴蓄能',
-    desc:'⚡ 雷电塔伤害 +30%', apply:function(){ twAdd('thunder','dmg',0.30); } },
-  // 万雷落顶 apply：twAdd thunder 的 chain +3 与 chainK +0.12（更多链弹目标并降低首跳衰减）；无参无返回。
+    desc:'⚡ 雷电塔伤害 +30%', apply:/* 雷暴蓄能 apply：twAdd('thunder','dmg',0.30)，雷塔单塔伤害乘区 +30%；无参无返回。 */ function(){ twAdd('thunder','dmg',0.30); } },
   { id:'t_thunder_4', elKey:'thunder', rar:'epic', name:'万雷落顶',
-    desc:'⚡ 雷电塔链弹 +3 个目标、每跳衰减改善 +0.12', apply:function(){ twAdd('thunder','chain',3); twAdd('thunder','chainK',0.12); } },
+    desc:'⚡ 雷电塔链弹 +3 个目标、每跳衰减改善 +0.12', apply:/* 万雷落顶 apply：twAdd thunder 的 chain +3 与 chainK +0.12（更多链弹目标并降低首跳衰减）；无参无返回。 */ function(){ twAdd('thunder','chain',3); twAdd('thunder','chainK',0.12); } },
 
   /* ===== ☠ 剧毒塔：大范围持续毒 ===== */
-  // 毒液加浓 apply：twAdd('poison','dotFlat',3)，剧毒塔毒伤基础值 +3/秒（先加在毒伤括号内再乘其它乘区）；无参无返回。
   { id:'t_poison_1', elKey:'poison', rar:'common', name:'毒液加浓',
-    desc:'☠️ 剧毒塔毒伤 +3/秒', apply:function(){ twAdd('poison','dotFlat',3); } },
-  // 余毒难消 apply：twAdd('poison','dotT',0.5)，中毒持续时间 +0.5 秒；无参无返回。
+    desc:'☠️ 剧毒塔毒伤 +3/秒', apply:/* 毒液加浓 apply：twAdd('poison','dotFlat',3)，剧毒塔毒伤基础值 +3/秒（先加在毒伤括号内再乘其它乘区）；无参无返回。 */ function(){ twAdd('poison','dotFlat',3); } },
   { id:'t_poison_2', elKey:'poison', rar:'common', name:'余毒难消',
-    desc:'☠️ 剧毒塔中毒持续 +0.5 秒', apply:function(){ twAdd('poison','dotT',0.5); } },
-  // 瘴气弥漫 apply：twAdd('poison','dotR',0.3)，上毒范围 +0.3 格（elemAt 读 dotR，但当前 09-fire 的语句顺序见该处说明）；无参无返回。
+    desc:'☠️ 剧毒塔中毒持续 +0.5 秒', apply:/* 余毒难消 apply：twAdd('poison','dotT',0.5)，中毒持续时间 +0.5 秒；无参无返回。 */ function(){ twAdd('poison','dotT',0.5); } },
   { id:'t_poison_3', elKey:'poison', rar:'rare', name:'瘴气弥漫',
-    desc:'☠️ 剧毒塔中毒范围 +0.3 格', apply:function(){ twAdd('poison','dotR',0.3); } },
-  // 瘟疫之源 apply：twAdd poison 的 dotMul +0.7（毒伤乘区）与 dotFlat +12（毒伤加值）；无参无返回。
+    desc:'☠️ 剧毒塔中毒范围 +0.3 格', apply:/* 瘴气弥漫 apply：twAdd('poison','dotR',0.3)，上毒范围 +0.3 格（elemAt 读 dotR，但当前 09-fire 的语句顺序见该处说明）；无参无返回。 */ function(){ twAdd('poison','dotR',0.3); } },
   { id:'t_poison_4', elKey:'poison', rar:'epic', name:'瘟疫之源',
-    desc:'☠️ 剧毒塔毒伤乘区 +70%、毒伤 +12/秒', apply:function(){ twAdd('poison','dotMul',0.7); twAdd('poison','dotFlat',12); } },
+    desc:'☠️ 剧毒塔毒伤乘区 +70%、毒伤 +12/秒', apply:/* 瘟疫之源 apply：twAdd poison 的 dotMul +0.7（毒伤乘区）与 dotFlat +12（毒伤加值）；无参无返回。 */ function(){ twAdd('poison','dotMul',0.7); twAdd('poison','dotFlat',12); } },
 
   /* =====  物理塔：单体破甲 ===== */
-  // 破甲锤击 apply：twAdd('phys','antiArmor',0.15)，物理塔对带甲目标额外伤害比例 +15%；无参无返回。
   { id:'t_phys_1', elKey:'phys', rar:'common', name:'破甲锤击',
-    desc:'🔨 物理塔对有护甲目标伤害 +15%', apply:function(){ twAdd('phys','antiArmor',0.15); } },
-  // 淬火重锤 apply：twAdd('phys','dmg',0.15)，物理塔单塔伤害乘区 +15%；无参无返回。
+    desc:'🔨 物理塔对有护甲目标伤害 +15%', apply:/* 破甲锤击 apply：twAdd('phys','antiArmor',0.15)，物理塔对带甲目标额外伤害比例 +15%；无参无返回。 */ function(){ twAdd('phys','antiArmor',0.15); } },
   { id:'t_phys_2', elKey:'phys', rar:'common', name:'淬火重锤',
-    desc:'🔨 物理塔伤害 +15%', apply:function(){ twAdd('phys','dmg',0.15); } },
-  // 暴风连锤 apply：twAdd('phys','rate',0.25)，物理塔攻速乘区 +25%；无参无返回。
+    desc:'🔨 物理塔伤害 +15%', apply:/* 淬火重锤 apply：twAdd('phys','dmg',0.15)，物理塔单塔伤害乘区 +15%；无参无返回。 */ function(){ twAdd('phys','dmg',0.15); } },
   { id:'t_phys_3', elKey:'phys', rar:'rare', name:'暴风连锤',
-    desc:'🔨 物理塔攻速 +25%', apply:function(){ twAdd('phys','rate',0.25); } },
-  // 碎甲屠戮 apply：twAdd phys 的 antiArmor +0.55 与 boss +0.9（对带甲与对 BOSS 增伤）；无参无返回。
+    desc:'🔨 物理塔攻速 +25%', apply:/* 暴风连锤 apply：twAdd('phys','rate',0.25)，物理塔攻速乘区 +25%；无参无返回。 */ function(){ twAdd('phys','rate',0.25); } },
   { id:'t_phys_4', elKey:'phys', rar:'epic', name:'碎甲屠戮',
-    desc:'🔨 物理塔对有护甲目标伤害 +55%、对 BOSS 伤害 +90%', apply:function(){ twAdd('phys','antiArmor',0.55); twAdd('phys','boss',0.9); } },
+    desc:'🔨 物理塔对有护甲目标伤害 +55%、对 BOSS 伤害 +90%', apply:/* 碎甲屠戮 apply：twAdd phys 的 antiArmor +0.55 与 boss +0.9（对带甲与对 BOSS 增伤）；无参无返回。 */ function(){ twAdd('phys','antiArmor',0.55); twAdd('phys','boss',0.9); } },
 
   /* =====  辅助塔：光环增益 ===== */
-  // 共鸣指挥 apply：twAdd('support','auraDmg',0.08)，辅助塔对相邻塔的伤害光环比例 +8%；无参无返回。
   { id:'t_support_1', elKey:'support', rar:'common', name:'共鸣指挥',
-    desc:'📡 辅助塔光环伤害加成 +8%', apply:function(){ twAdd('support','auraDmg',0.08); } },
-  // 节拍共鸣 apply：twAdd('support','auraRate',0.06)，辅助塔的攻速光环比例 +6%；无参无返回。
+    desc:'📡 辅助塔光环伤害加成 +8%', apply:/* 共鸣指挥 apply：twAdd('support','auraDmg',0.08)，辅助塔对相邻塔的伤害光环比例 +8%；无参无返回。 */ function(){ twAdd('support','auraDmg',0.08); } },
   { id:'t_support_2', elKey:'support', rar:'common', name:'节拍共鸣',
-    desc:'📡 辅助塔光环攻速加成 +6%', apply:function(){ twAdd('support','auraRate',0.06); } },
-  // 廉价信标 apply：twAdd('support','cost',0.15)，辅助塔的造价专属折扣 +15%（towerCost 中与全局折扣相加封顶 50%）；无参无返回。
+    desc:'📡 辅助塔光环攻速加成 +6%', apply:/* 节拍共鸣 apply：twAdd('support','auraRate',0.06)，辅助塔的攻速光环比例 +6%；无参无返回。 */ function(){ twAdd('support','auraRate',0.06); } },
   { id:'t_support_3', elKey:'support', rar:'rare', name:'廉价信标',
-    desc:'📡 辅助塔建塔费 -15%', apply:function(){ twAdd('support','cost',0.15); } },
-  // 全域共鸣 apply：twAdd support 的 auraDmg +0.28 与 auraRate +0.22（大幅提高辅助光环两种加成）；无参无返回。
+    desc:'📡 辅助塔建塔费 -15%', apply:/* 廉价信标 apply：twAdd('support','cost',0.15)，辅助塔的造价专属折扣 +15%（towerCost 中与全局折扣相加封顶 50%）；无参无返回。 */ function(){ twAdd('support','cost',0.15); } },
   { id:'t_support_4', elKey:'support', rar:'epic', name:'全域共鸣',
-    desc:'📡 辅助塔光环伤害加成 +28%、光环攻速加成 +22%', apply:function(){ twAdd('support','auraDmg',0.28); twAdd('support','auraRate',0.22); } },
+    desc:'📡 辅助塔光环伤害加成 +28%、光环攻速加成 +22%', apply:/* 全域共鸣 apply：twAdd support 的 auraDmg +0.28 与 auraRate +0.22（大幅提高辅助光环两种加成）；无参无返回。 */ function(){ twAdd('support','auraDmg',0.28); twAdd('support','auraRate',0.22); } },
 
   /* =====  狙击塔：超远点杀高价值 ===== */
-  // 远端校准 apply：twAdd('sniper','range',0.15)，狙击塔专属射程加成 +0.15（statAt 乘进 range）；无参无返回。
   { id:'t_sniper_1', elKey:'sniper', rar:'common', name:'远端校准',
-    desc:'🎯 狙击塔射程 +0.15 格', apply:function(){ twAdd('sniper','range',0.15); } },
-  // 猎杀标记 apply：twAdd('sniper','hv',0.2)，狙击对高价值目标（医疗/精英/BOSS）加伤比例 +20%；无参无返回。
+    desc:'🎯 狙击塔射程 +0.15 格', apply:/* 远端校准 apply：twAdd('sniper','range',0.15)，狙击塔专属射程加成 +0.15（statAt 乘进 range）；无参无返回。 */ function(){ twAdd('sniper','range',0.15); } },
   { id:'t_sniper_2', elKey:'sniper', rar:'common', name:'猎杀标记',
-    desc:'🎯 狙击塔对高价值目标伤害 +20%', apply:function(){ twAdd('sniper','hv',0.2); } },
-  // 一枪爆头 apply：twAdd('sniper','crit',0.15)，狙击塔暴击率 +15%；无参无返回。
+    desc:'🎯 狙击塔对高价值目标伤害 +20%', apply:/* 猎杀标记 apply：twAdd('sniper','hv',0.2)，狙击对高价值目标（医疗/精英/BOSS）加伤比例 +20%；无参无返回。 */ function(){ twAdd('sniper','hv',0.2); } },
   { id:'t_sniper_3', elKey:'sniper', rar:'rare', name:'一枪爆头',
-    desc:'🎯 狙击塔暴击率 +15%', apply:function(){ twAdd('sniper','crit',0.15); } },
-  // 斩首密令 apply：twAdd sniper 的 hv +0.7 与 boss +0.9（对高价值与 BOSS 双重增伤）；无参无返回。
+    desc:'🎯 狙击塔暴击率 +15%', apply:/* 一枪爆头 apply：twAdd('sniper','crit',0.15)，狙击塔暴击率 +15%；无参无返回。 */ function(){ twAdd('sniper','crit',0.15); } },
   { id:'t_sniper_4', elKey:'sniper', rar:'epic', name:'斩首密令',
-    desc:'🎯 狙击塔对高价值目标伤害 +70%、对 BOSS 伤害 +90%', apply:function(){ twAdd('sniper','hv',0.7); twAdd('sniper','boss',0.9); } },
+    desc:'🎯 狙击塔对高价值目标伤害 +70%、对 BOSS 伤害 +90%', apply:/* 斩首密令 apply：twAdd sniper 的 hv +0.7 与 boss +0.9（对高价值与 BOSS 双重增伤）；无参无返回。 */ function(){ twAdd('sniper','hv',0.7); twAdd('sniper','boss',0.9); } },
 
   /* =====  榴弹塔：大范围爆破 ===== */
-  // 弹药扩容 apply：twAdd('mortar','splashR',0.25)，榴弹塔溅射半径 +0.25 格；无参无返回。
   { id:'t_mortar_1', elKey:'mortar', rar:'common', name:'弹药扩容',
-    desc:'💥 榴弹塔溅射半径 +0.25 格', apply:function(){ twAdd('mortar','splashR',0.25); } },
-  // 重装药包 apply：twAdd('mortar','dmg',0.15)，榴弹塔单塔伤害乘区 +15%；无参无返回。
+    desc:'💥 榴弹塔溅射半径 +0.25 格', apply:/* 弹药扩容 apply：twAdd('mortar','splashR',0.25)，榴弹塔溅射半径 +0.25 格；无参无返回。 */ function(){ twAdd('mortar','splashR',0.25); } },
   { id:'t_mortar_2', elKey:'mortar', rar:'common', name:'重装药包',
-    desc:'💥 榴弹塔伤害 +15%', apply:function(){ twAdd('mortar','dmg',0.15); } },
-  // 破片强化 apply：twAdd('mortar','splashK',0.3)，榴弹塔溅射伤害系数 +30%；无参无返回。
+    desc:'💥 榴弹塔伤害 +15%', apply:/* 重装药包 apply：twAdd('mortar','dmg',0.15)，榴弹塔单塔伤害乘区 +15%；无参无返回。 */ function(){ twAdd('mortar','dmg',0.15); } },
   { id:'t_mortar_3', elKey:'mortar', rar:'rare', name:'破片强化',
-    desc:'💥 榴弹塔溅射伤害 +30%', apply:function(){ twAdd('mortar','splashK',0.3); } },
-  // 饱和轰炸 apply：twAdd mortar 的 splashR +1.2 与 splashK +0.35（大幅扩大爆破范围并增伤）；无参无返回。
+    desc:'💥 榴弹塔溅射伤害 +30%', apply:/* 破片强化 apply：twAdd('mortar','splashK',0.3)，榴弹塔溅射伤害系数 +30%；无参无返回。 */ function(){ twAdd('mortar','splashK',0.3); } },
   { id:'t_mortar_4', elKey:'mortar', rar:'epic', name:'饱和轰炸',
-    desc:'💥 榴弹塔溅射半径 +1.2 格、溅射伤害 +35%', apply:function(){ twAdd('mortar','splashR',1.2); twAdd('mortar','splashK',0.35); } },
+    desc:'💥 榴弹塔溅射半径 +1.2 格、溅射伤害 +35%', apply:/* 饱和轰炸 apply：twAdd mortar 的 splashR +1.2 与 splashK +0.35（大幅扩大爆破范围并增伤）；无参无返回。 */ function(){ twAdd('mortar','splashR',1.2); twAdd('mortar','splashK',0.35); } },
   /* ===== 机枪塔（第 9 座）专属卡 4 张：common×2 / rare×1 / epic×1 ===== */
-  // 枪管散热 apply：twAdd('gatling','rate',0.12)，机枪塔攻速乘区 +12%；无参无返回。
   { id:'t_gatling_1', elKey:'gatling', rar:'common', name:'枪管散热',
-    desc:'🔫 机枪塔攻速 +12%', apply:function(){ twAdd('gatling','rate',0.12); } },
-  // 穿甲弹链 apply：twAdd('gatling','dmg',0.15)，机枪塔单塔伤害乘区 +15%；无参无返回。
+    desc:'🔫 机枪塔攻速 +12%', apply:/* 枪管散热 apply：twAdd('gatling','rate',0.12)，机枪塔攻速乘区 +12%；无参无返回。 */ function(){ twAdd('gatling','rate',0.12); } },
   { id:'t_gatling_2', elKey:'gatling', rar:'common', name:'穿甲弹链',
-    desc:'🔫 机枪塔伤害 +15%', apply:function(){ twAdd('gatling','dmg',0.15); } },
-  // 精密校枪 apply：twAdd('gatling','range',0.18)，机枪塔射程倍率 +18%；无参无返回。
+    desc:'🔫 机枪塔伤害 +15%', apply:/* 穿甲弹链 apply：twAdd('gatling','dmg',0.15)，机枪塔单塔伤害乘区 +15%；无参无返回。 */ function(){ twAdd('gatling','dmg',0.15); } },
   { id:'t_gatling_3', elKey:'gatling', rar:'rare', name:'精密校枪',
-    desc:'🔫 机枪塔射程 +18%', apply:function(){ twAdd('gatling','range',0.18); } },
-  // 金属风暴 apply：twAdd('gatling','dmg',0.40)，机枪塔单塔伤害乘区 +40%；无参无返回。
+    desc:'🔫 机枪塔射程 +18%', apply:/* 精密校枪 apply：twAdd('gatling','range',0.18)，机枪塔射程倍率 +18%；无参无返回。 */ function(){ twAdd('gatling','range',0.18); } },
   { id:'t_gatling_4', elKey:'gatling', rar:'epic', name:'金属风暴',
-    desc:'🔫 机枪塔伤害 +40%（高频低伤，专治单次减伤）', apply:function(){ twAdd('gatling','dmg',0.40); } },
+    desc:'🔫 机枪塔伤害 +40%（高频低伤，专治单次减伤）', apply:/* 金属风暴 apply：twAdd('gatling','dmg',0.40)，机枪塔单塔伤害乘区 +40%；无参无返回。 */ function(){ twAdd('gatling','dmg',0.40); } },
 ];
 /* 本局已经出现过的卡 id —— 抽卡时优先给玩家「没见过的卡」，否则 70+ 张的卡池会反复只刷那几张，专属强化也永远看不见 */
 // pickedIds 是普通对象 {卡id:1}：由 pickBuffs 每抽到一张就写入（包括三选一、禁卡重抽等），只用于
@@ -310,23 +231,21 @@ function buffWeightOf(b){
 function pickBuffs(n, excludeIds){
   var out = [], i;
   var ex = excludeIds || {};
-  var okCard = function(b){ return !bannedIds[b.id] && !ex[b.id]; };
+  var okCard = /* 判断候选卡 b 不在禁选表 bannedIds 与排除表 ex 里；纯判断，无副作用 */ function(b){ return !bannedIds[b.id] && !ex[b.id]; };
   var have = builtElemSet();
-  /* —— ① 保底一张已建塔专属强化：0 塔或没有可用专属时不强行塞专属卡 —— */
-  var experts = BUFF_POOL.filter(function(b){ return b.elKey && have[b.elKey] && okCard(b); });
+  var experts = BUFF_POOL.filter(/* —— ① 保底一张已建塔专属强化：0 塔或没有可用专属时不强行塞专属卡 —— */ function(b){ return b.elKey && have[b.elKey] && okCard(b); });
   if (experts.length){
-    var eFresh = experts.filter(function(b){ return !pickedIds[b.id]; });
+    var eFresh = experts.filter(/* 只留这次抽卡还没抽到过的专属卡（pickedIds 记录已抽卡 id） */ function(b){ return !pickedIds[b.id]; });
     var ep = eFresh.length ? eFresh : experts;
     var e1 = ep[Math.floor(Math.random() * ep.length)];
     out.push(e1); pickedIds[e1.id] = 1;
   }
-  /* —— ② 其余位置：只从“当前局面有用”的通用卡里抽 —— */
-  var pool = BUFF_POOL.filter(function(b){ return !b.elKey && okCard(b) && usefulBuffCard(b, have); });
-  var freshPool = pool.filter(function(b){ return !pickedIds[b.id]; });
+  var pool = BUFF_POOL.filter(/* —— ② 其余位置：只从“当前局面有用”的通用卡里抽 —— */ function(b){ return !b.elKey && okCard(b) && usefulBuffCard(b, have); });
+  var freshPool = pool.filter(/* 只留这次抽卡还没抽到过的通用卡（pickedIds 记录已抽卡 id） */ function(b){ return !pickedIds[b.id]; });
   if (freshPool.length >= (n - out.length)) pool = freshPool;
   /* 极端兜底：过滤后不足 3 张时，只补“未禁且未被排除”的通用卡，仍不塞无对应塔的专属卡； */
   if (pool.length < (n - out.length)){
-    var extra = BUFF_POOL.filter(function(b){ return !b.elKey && okCard(b) && pool.indexOf(b) < 0; });
+    var extra = BUFF_POOL.filter(/* 兜底候选：非专属、可选且不在当前 pool 里的通用卡，仍不塞无对应塔的专属卡 */ function(b){ return !b.elKey && okCard(b) && pool.indexOf(b) < 0; });
     pool = pool.concat(extra);
   }
   while (out.length < n && pool.length){
@@ -355,16 +274,13 @@ function showPactChoices(){
   el.innerHTML = '<div style="font-size:13px;font-weight:700;color:#ffd76a;text-align:center;margin-bottom:6px;">'
     + '⚔ 无尽契约 · 第 ' + wave + ' 波已过 · 必选其一</div>'
     + '<div style="font-size:11px;color:#a894d8;text-align:center;margin-bottom:6px;">代价与收益并存，每份契约都会累积影响到后面所有波</div>';
-  // 匿名遍历回调：为三个随机契约分别建按钮并设置样式/文案；内部点击回调按 p 闭包应用该契约。
-  picks.forEach(function(p){
+  picks.forEach(/* 匿名遍历回调：为三个随机契约分别建按钮并设置样式/文案；内部点击回调按 p 闭包应用该契约。 */ function(p){
     var btn = document.createElement('button');
     btn.className = 'btn';
     btn.style.cssText = 'padding:13px 15px;font-size:14.5px;width:100%;line-height:1.5;text-align:left;'
       + 'border-color:#ff9a6a;box-shadow:0 0 12px #ff9a6a55;';
     btn.innerHTML = '<b>' + p.name + '</b><br><span style="font-size:12px;color:#FBF9FE">' + p.desc + '</span>';
-    // 契约选择点击回调：阻止冒泡→p.apply() 累加契约效果并记入 PACT.taken→重算共鸣/刷新 HUD→
-    // 关闭弹层恢复对局→音效/飘字→showBuffChoices() 接着弹本波强化卡三选一。
-    btn.addEventListener('click', function(ev){
+    btn.addEventListener('click', /* 契约选择点击回调：阻止冒泡→p.apply() 累加契约效果并记入 PACT.taken→重算共鸣/刷新 HUD→ 关闭弹层恢复对局→音效/飘字→showBuffChoices() 接着弹本波强化卡三选一。 */ function(ev){
       ev.stopPropagation();
       p.apply(); PACT.taken.push(p.name);
       recalcResonance(); updateHud();
@@ -423,8 +339,7 @@ function showBuffChoices(excludeIds, reuse){
   var el = document.getElementById('buffList');
   el.innerHTML = '';
   updateBuffHead();
-  // 匿名遍历回调：按当前 picks 建卡牌按钮（idx 未使用；rar 是稀有度配色，缺省按普通）；点击处理见下方闭包注释。
-  picks.forEach(function(b, idx){
+  picks.forEach(/* 匿名遍历回调：按当前 picks 建卡牌按钮（idx 未使用；rar 是稀有度配色，缺省按普通）；点击处理见下方闭包注释。 */ function(b, idx){
     var btn = document.createElement('button');
     btn.className = 'btn';
     btn.style.cssText = 'padding:14px 16px;font-size:15px;width:100%;line-height:1.5;letter-spacing:1px;';
@@ -434,14 +349,12 @@ function showBuffChoices(excludeIds, reuse){
     btn.innerHTML = '<b>' + b.name + '</b><span style="font-size:10px;color:' + rar.color +
       ';border:1px solid ' + rar.color + ';border-radius:8px;padding:0 5px;margin-left:6px;background:#1b1338;">' + rar.name + '</span>' +
       '<br><span style="font-size:12px;color:#FBF9FE">' + b.desc + '</span>';
-    // 卡牌点击回调：禁卡模式下消耗一次禁卡名额把该卡本局拉黑并重抽（return 不进 grantCard）；
-    // 正常模式走统一 grantCard(b) 生效，并负责教学标记、重算共鸣、刷新 HUD、关闭弹层、恢复对局、音效/飘字。
-    btn.addEventListener('click', function(ev){
+    btn.addEventListener('click', /* 卡牌点击回调：禁卡模式下消耗一次禁卡名额把该卡本局拉黑并重抽（return 不进 grantCard）； 正常模式走统一 grantCard(b) 生效，并负责教学标记、重算共鸣、刷新 HUD、关闭弹层、恢复对局、音效/飘字。 */ function(ev){
       ev.stopPropagation();
       if (banMode && banLeft > 0){             /* 禁卡模式：只禁掉并替换这一张，保留另外两张 */
         bannedIds[b.id] = 1; banLeft--; banMode = false;
         var keep = [], ex = {};
-        curPicks.forEach(function(c){ if (c.id !== b.id) keep.push(c); ex[c.id] = 1; });
+        curPicks.forEach(/* 把没被禁的另外两张卡收进 keep，并把它们的 id 记进 ex 排除重复，随后重新抽卡补位 */ function(c){ if (c.id !== b.id) keep.push(c); ex[c.id] = 1; });
         ex[b.id] = 1;
         var repl = pickBuffs(1, ex);           /* P1-05：只换被禁卡；不再整批重抽三张 */
         curPicks = repl.length ? keep.concat(repl) : keep;
@@ -466,9 +379,7 @@ function showBuffChoices(excludeIds, reuse){
   rerollBtn.style.cssText = 'flex:1;padding:9px 6px;font-size:12.5px;'
     + (rerollLeft > 0 ? '' : 'opacity:.45;');
   rerollBtn.innerHTML = '🔄 换一批<br><span style="font-size:10.5px;color:#FBF9FE">剩 ' + rerollLeft + ' 次</span>';
-  // 换一批点击回调：次数为 0 只提示（每 5 波补 1 次由 addDraftTools 负责）；否则扣 1 次，构造 ex 表排除
-  // 当前三张，播放音效后 showBuffChoices(ex) 重抽，并提示剩余次数。
-  rerollBtn.addEventListener('click', function(ev){
+  rerollBtn.addEventListener('click', /* 换一批点击回调：次数为 0 只提示（每 5 波补 1 次由 addDraftTools 负责）；否则扣 1 次，构造 ex 表排除 当前三张，播放音效后 showBuffChoices(ex) 重抽，并提示剩余次数。 */ function(ev){
     ev.stopPropagation();
     if (rerollLeft <= 0){ showTip('没有「换一批」次数了（每 5 波会补充 1 次）'); return; }
     rerollLeft--;
@@ -484,9 +395,7 @@ function showBuffChoices(excludeIds, reuse){
   banBtn.style.cssText = 'flex:1;padding:9px 6px;font-size:12.5px;'
     + (banLeft > 0 ? '' : 'opacity:.45;');
   banBtn.innerHTML = '🚫 禁一张<br><span style="font-size:10.5px;color:#FBF9FE">剩 ' + banLeft + ' 次</span>';
-  // 禁一张点击回调：没次数只提示；否则仅翻转 banMode 并 updateBuffHead() 改标题/高亮和提示，
-  // 不重抽也不扣次数（真正禁掉在点击一张卡时扣 banLeft）；避免曾经点开/取消禁卡模式就白刷新。
-  banBtn.addEventListener('click', function(ev){
+  banBtn.addEventListener('click', /* 禁一张点击回调：没次数只提示；否则仅翻转 banMode 并 updateBuffHead() 改标题/高亮和提示， 不重抽也不扣次数（真正禁掉在点击一张卡时扣 banLeft）；避免曾经点开/取消禁卡模式就白刷新。 */ function(ev){
     ev.stopPropagation();
     if (banLeft <= 0){ showTip('没有「禁卡」次数了'); return; }
     /* 修「无限刷新」：原来这里直接调 showBuffChoices() → 每次进出禁卡模式都会重抽 3 张，等于无限刷新。现在只切换模式并刷新界面文案，绝不重抽。 */
@@ -498,8 +407,7 @@ function showBuffChoices(excludeIds, reuse){
   shopBtn.className = 'btn';
   shopBtn.style.cssText = 'flex:1;padding:9px 6px;font-size:12.5px;';
   shopBtn.innerHTML = '🛒 商店<br><span style="font-size:10.5px;color:#ffd76a">' + goldText() + ' 金</span>';
-  // 商店按钮点击回调：关闭三选一弹层与选卡状态（不许再借跳过拿钱），再打开波间商店；离开商店时会 reuse 原手牌。
-  shopBtn.addEventListener('click', function(ev){
+  shopBtn.addEventListener('click', /* 商店按钮点击回调：关闭三选一弹层与选卡状态（不许再借跳过拿钱），再打开波间商店；离开商店时会 reuse 原手牌。 */ function(ev){
     ev.stopPropagation();
     closeBuffPanel();
     openShop();

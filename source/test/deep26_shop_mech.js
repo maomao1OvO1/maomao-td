@@ -6,6 +6,8 @@
  * 改版注意：商品结构/按钮顺序/波次涨价/新怪阈值或 BOSS 型减伤公式变化时需同步测试；不要删金币不足/无法秒杀壁垒等保护断言来让新数值通过。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：波间商店（金币出口）+ 机制轮换三怪（壁垒/相位/空降）+ 无尽维护费
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -47,8 +49,10 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 var REAL_RANDOM = Math.random;
+// noCrit()：把 Math.random 替换为恒返回 0.999 的函数以关闭暴击随机，消除伤害浮动对减伤比较的干扰；用前须保存 REAL_RANDOM，末尾恢复。
 function noCrit(){ Math.random = function(){ return 0.999; }; }
 
 // ① 商店基础：startEndless、setWave(10)、setGold(100000) 后 openShop；#buffList.children 应共 6 个控件：4 件商品 + 一行刷新/离开（其 children 长度 2）+ 详略切换按钮（用 filter 找到 rowEl 验证存在）。list._html 标题含“波间商店”（消息写第 10 波）。记 stock0=getStock()[0] 与 price0=shopPrice(stock0.cost)，fire 第一件商品后金币下降且降幅与 price0 差 <2（取整容差），该商品 sold===true。再把金币设 5 后重开商店并点击第一件，余额必须严格不变（金币不足保护）。
@@ -132,6 +136,7 @@ ok(Math.abs(huge.dealt - expectDeal) / expectDeal < 0.2,
 
 // ④ 相位：phaseHit(elem, phaseElem) 在第 30 波生成新 phase 敌，清 shieldT，并手工设 phaseElem（0=免疫元素、1=免疫物理），用 1000 固定伤害的同系元素塔命中，返回失血。phaseElem=0 时火塔伤害应 <物理塔的 0.3；phaseElem=1 时物理塔伤害 <火塔的 0.3。再重新生成 phase，记录 p0 后 updateMobSkills(5.1)（秒），phaseElem 必须切换（每 5 秒自动翻面）。
 console.log('=== ④ 相位兵：周期性免疫元素 / 物理 ===');
+// phaseHit(elem, phaseElem)：第 30 波生成一只相位兵并清掉出生护盾，手工设 phaseElem（0=免疫元素、1=免疫物理），用 1000 固定伤害的 elem 塔命中一次，返回失血；用于比较两种相位下元素塔与物理塔的伤害差。
 function phaseHit(elem, phaseElem){
   T.setWave(30); T.clearE(); T.spawnEnemy('phase');
   var e = T.getS().enemies[0];

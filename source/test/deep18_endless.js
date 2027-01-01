@@ -6,6 +6,8 @@
  * 改版注意：经济/回血/封顶补偿数值或封顶常量变更需按设计更新期望，不能放宽比较让平衡回归漏检。该脚本用 forceWave/clearWave 人为快进结算，只验证结算规则，不等于正常刷怪流程。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 无尽后期平衡验证：造价斜率 / 回血削弱 / 单波封顶 / 血量补偿 / 边界与污染
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -70,7 +72,9 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+// total(list)：累加波次分组 list 中各组的 n，返回总怪数；只读计算，不修改传入数组。
 function total(list){ var s = 0; list.forEach(function(g){ s += g.n; }); return s; }
 
 // ① 造价上涨：无尽给足 999999 金币，设第 1 波取火塔价 c1，在 (0,0) 建一座后取 c1b，要求后价 >前价（逐座递增）。再重开无尽设第 30 波，基础价 base=ELEMS.fire.cost，在 (0..9,0) 建 10 座后取 c30：要求 >round(base×(1+10×0.045)) 且 c30/base>1.6。斜率/倍数断言锁住后期金币消耗曲线。
@@ -94,6 +98,7 @@ T.startEndless(); T.setGold(99999);
 var s0 = T.getS();
 ok(s0.MAXHP === 20, '无尽开局血上限 20');
 var CLK = 1e8;
+// endWaveAt(w, hpSet)：人工快进到第 w 波结算——隐藏 buffOv、解除暂停、把血量设为 hpSet，forceWave(w) 标记进行中并清空敌人，再推进 10 帧触发该波结束结算；使用外层 CLK。无返回值。
 function endWaveAt(w, hpSet){
   T.el('buffOv').classList.add('hidden');
   T.resumeSim();                       // 上一波结束时会被强化卡暂停

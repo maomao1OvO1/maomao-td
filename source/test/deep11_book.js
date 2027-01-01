@@ -6,6 +6,8 @@
  * 改版注意：怪物/塔数据、图鉴模板、图标拆分或样式配色变化时需按新设计更新断言；不能删掉“打开图鉴冻结战场/关闭恢复”或数据驱动遍历检查来掩盖缺失。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项验证：主界面图鉴系统（#bookOv 怪物页 / 炮塔页 · 数据驱动 ENEMIES/ELEMS）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -70,8 +72,10 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；不抛异常，由末尾汇总统一决定退出码。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 1e6;
+// step(n)：把帧时钟 CLK 每次 +16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值。
 function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 
 // ① 骨架静态检查：用 search 找 startOv 开始位置、indexOf 找 pauseOv，要求两者顺序合理后截出首页区间 home；在该区间内验证 #bookBtn、btn 类 + 次级配色 rgba(40,60,100,.85)、文案含“图鉴”和“”（目前图标/文字在各自 span，不要求连续）、原 #startBtn/#setBtn1 未被破坏；同时确认 #bookOv 为 ov hidden，内部含 bookTabMob/bookTabTower/bookList/bookBackBtn，且运行时 #bookBtn 有 click 监听器。

@@ -255,10 +255,10 @@ function checkUpdate(){
   if (typeof fetch !== 'function'){ showTip('当前环境不支持联网检查'); return; }
   showTip('🔍 正在检查更新…');
   var url = UPDATE_JSON_URL + '?t=' + Date.now();          /* 加时间戳打穿缓存 */
-  fetch(url, { cache: 'no-store' }).then(function(r){
+  fetch(url, { cache: 'no-store' }).then(/* 检查更新的第一步：HTTP 非 2xx 抛错，否则解析响应 JSON 交给下一环 */ function(r){
     if (!r || !r.ok) throw new Error('HTTP ' + (r ? r.status : '?'));
     return r.json();
-  }).then(function(j){
+  }).then(/* 处理版本 JSON：校验 versionCode，有新版则弹更新确认框，否则提示已是最新版 */ function(j){
     if (!j || !j.versionCode){ showTip('检查失败：版本信息格式不对'); return; }
     if (j.versionCode > BUILD_CODE){
       pendingUpdate = j;
@@ -275,7 +275,7 @@ function checkUpdate(){
       showTip('✅ 已是最新版 v' + j.version);
       addFloat(W / 2, H * 0.42, '已是最新版 v' + j.version, '#7cf5c0');
     }
-  }).catch(function(e){
+  }).catch(/* 检查更新失败（网络不可用/域名被拦）时提示用户，不改变现有版本状态 */ function(e){
     showTip('检查更新失败（网络不可用或域名被拦）：' + (e && e.message ? e.message : ''));
   });
 }
@@ -365,10 +365,7 @@ function resoNameOf(list){
 function buildResoNamed(){
   RESO_NAMED = {};
     /* 内部工具：把一组元素登记成具名共鸣（key 为元素字母序拼接）*/
-  /* @param {string[]} list 构成组合的元素 key（顺序任意，存表时自动按字母序）
-   * @param {string} name 图鉴显示名；@param {string} fx 图鉴效果文案
-   * @returns {void} 写入外层闭包变量 RESO_NAMED；重复 key 后登记会覆盖先前值。 */
-  var add = function(list, name, fx){ RESO_NAMED[resoElemKey(list)] = [name, fx]; };
+  var add = /* @param {string[]} list 构成组合的元素 key（顺序任意，存表时自动按字母序） @param {string} name 图鉴显示名；@param {string} fx 图鉴效果文案 @returns {void} 写入外层闭包变量 RESO_NAMED；重复 key 后登记会覆盖先前值。 */ function(list, name, fx){ RESO_NAMED[resoElemKey(list)] = [name, fx]; };
   /* 两两（21 种非辅助组合，全部有名字） */
   add(['fire','ice'], '热震', '伤害 +70%，命中点爆炸溅射');
   add(['fire','thunder'], '等离子', '伤害 +80%、攻速 +25%');
@@ -428,9 +425,7 @@ function bindResoTreeClicks(){
   var list2 = document.getElementById('bookList');
   if (!list2 || !list2.addEventListener || list2._resoBound) return;
   list2._resoBound = true;
-  /* 树状分组的委托点击回调：ev 是浏览器点击事件；通过 closest('button') 找到被点按钮，
-   * 操作全局展开状态后调用 bookRender 重建列表。无返回值；会 stopPropagation 防止穿透。 */
-  list2.addEventListener('click', function(ev){
+  list2.addEventListener('click', /* 树状分组的委托点击回调：ev 是浏览器点击事件；通过 closest('button') 找到被点按钮， 操作全局展开状态后调用 bookRender 重建列表。无返回值；会 stopPropagation 防止穿透。 */ function(ev){
     var b = (ev.target && ev.target.closest) ? ev.target.closest('button') : null;
     if (!b) return;
     ev.stopPropagation();
@@ -526,8 +521,7 @@ function bookBuffCard(c){
 function bookSysCard(sys){
   var tirs = SYS_TIER[sys] || [], mem = [], i, k;
   for (k in ELEMS){ if (ELEMS[k].sys === sys) mem.push(ELEMS[k].icon + ELEMS[k].name); }
-  /* 档位格式化回调：t 是 SYS_TIER 的一项 {lv, bonus}；返回「总 Lv N → +P%」文本；不改数据。 */
-  var lines = tirs.map(function(t){ return '总 Lv ' + t.lv + ' → +' + Math.round(t.bonus * 100) + '%'; }).join(' · ');
+  var lines = tirs.map(/* 档位格式化回调：t 是 SYS_TIER 的一项 {lv, bonus}；返回「总 Lv N → +P%」文本；不改数据。 */ function(t){ return '总 Lv ' + t.lv + ' → +' + Math.round(t.bonus * 100) + '%'; }).join(' · ');
   var what = (sys === 'solo') ? '伤害' : (sys === 'group') ? '范围（溅射半径/链弹）' : (sys === 'ctrl') ? '控制（减速时长与强度）' : '光环效果';
   // 各塔专属成长
   var ups = [];
@@ -620,7 +614,7 @@ function bookRender(){
     /* 共鸣页四个可折叠分组：special 取旧手写 RESO_LIST 中的「共振/增幅场」两行；two/three/
      * four 用 resoAllCombos(n) 枚举 7 座攻击塔的所有组合。items 与 combos 二选一。 */
     var groups = [
-      { key:'special', title:'✨ 特殊共鸣（共振 / 增幅场）', items: RESO_LIST.filter(function(r){ return r[1] === '共振' || r[1] === '增幅场'; }) },
+      { key:'special', title:'✨ 特殊共鸣（共振 / 增幅场）', items: RESO_LIST.filter(/* 筛选旧手写共鸣表里属于「共振/增幅场」的两行，归入特殊共鸣分组 */ function(r){ return r[1] === '共振' || r[1] === '增幅场'; }) },
       { key:'two',   title:'🔗 两两共鸣',  combos: resoAllCombos(2) },
       { key:'three', title:'⭐ 三元素共鸣', combos: resoAllCombos(3) },
       { key:'four',  title:'🌌 四元素共鸣', combos: resoAllCombos(4) }
@@ -630,10 +624,7 @@ function bookRender(){
     h += '<button class="btn" id="resoAllBtn" style="padding:8px 12px;font-size:12.5px;width:100%;margin-bottom:6px;'
        + 'border-color:rgba(180,160,255,.5);background:rgba(32,22,60,.9);color:#cfc4ff;">'
        + (allOpen ? '📕 全部收起' : '📖 全部展开（把 100+ 种组合一次看完）') + '</button>';
-    /* 分组渲染回调：g 是 groups 中一项。读全局 resoOpenGroups[g.key] 决定箭头和是否展开；
-     * 标题右侧显示条目数；展开时 items 逐行转 bookResoCard，combos 则把每个元素组合经
-     * resoIconOf 转成图标 + 连接、resoNameOf 查名和效果，再拼成同样三元组卡片。无返回值。 */
-    groups.forEach(function(g){
+    groups.forEach(/* 分组渲染回调：g 是 groups 中一项。读全局 resoOpenGroups[g.key] 决定箭头和是否展开； 标题右侧显示条目数；展开时 items 逐行转 bookResoCard，combos 则把每个元素组合经 resoIconOf 转成图标 + 连接、resoNameOf 查名和效果，再拼成同样三元组卡片。无返回值。 */ function(g){
       var open = !!resoOpenGroups[g.key];
       var cnt = g.items ? g.items.length : g.combos.length;
       h += '<button class="btn" data-reso-group="' + g.key + '" style="padding:9px 12px;font-size:13px;width:100%;'
@@ -654,12 +645,9 @@ function bookRender(){
   } else if (bookTab === 'buff'){
     var order = { epic:0, rare:1, common:2 };
         /* 排序器：稀有度从高到低（史诗 → 稀有 → 普通）*/
-    /* Array.sort 比较器：a、b 是强化卡；用 order 映射成 0/1/2，数字小排前面，未知稀有度按 9
-     * 放末尾；相同档位返回 0 保持现代引擎的稳定排序。只用于图鉴展示顺序，不改变抽卡权重。 */
-    var byRar = function(a, b){ return (order[a.rar] || 9) - (order[b.rar] || 9); };
+    var byRar = /* Array.sort 比较器：a、b 是强化卡；用 order 映射成 0/1/2，数字小排前面，未知稀有度按 9 放末尾；相同档位返回 0 保持现代引擎的稳定排序。只用于图鉴展示顺序，不改变抽卡权重。 */ function(a, b){ return (order[a.rar] || 9) - (order[b.rar] || 9); };
         /* 生成强化卡图鉴里的分组标题行（组名 + 本组卡片数量）*/
-    /* 内部标题构造器：@param {string} t 分组名；@param {number} n 卡片数；@returns {string} HTML。 */
-    var bTitle = function(t, n){
+    var bTitle = /* 内部标题构造器：@param {string} t 分组名；@param {number} n 卡片数；@returns {string} HTML。 */ function(t, n){
       return '<div style="font-size:12px;font-weight:700;color:#ffd76a;text-align:left;margin:8px 0 5px;">'
         + t + '<span style="font-size:10.5px;font-weight:400;color:#a894d8;"> · ' + n + ' 张</span></div>';
     };
@@ -667,17 +655,14 @@ function bookRender(){
        + '每波三选一 · 越到后期越容易抽到高级卡（稀有 +1.6/波、史诗 +3.2/波 权重）<br>'
        + '🗼 <b>专属强化</b>只强化对应那一座塔，且只会从「你已经建了的塔」里刷出来</div>';
     /* —— ① 通用卡 —— */
-    /* filter 回调：无 elKey 的是通用卡（全塔可用）；再按稀有度排序展示。 */
-    var genCards = BUFF_POOL.filter(function(b){ return !b.elKey; }).sort(byRar);
+    var genCards = BUFF_POOL.filter(/* filter 回调：无 elKey 的是通用卡（全塔可用）；再按稀有度排序展示。 */ function(b){ return !b.elKey; }).sort(byRar);
     h += bTitle('🌐 通用强化卡', genCards.length);
     for (i = 0; i < genCards.length; i++) h += bookBuffCard(genCards[i]);
     /* —— ② 炮塔专属卡：按塔分组，每塔 4 张 —— */
-    /* filter 回调：有 elKey 的卡是某座塔专属，按 ELEMS 登记顺序分组、组内按稀有度排。 */
-    var expAll = BUFF_POOL.filter(function(b){ return b.elKey; });
+    var expAll = BUFF_POOL.filter(/* filter 回调：有 elKey 的卡是某座塔专属，按 ELEMS 登记顺序分组、组内按稀有度排。 */ function(b){ return b.elKey; });
     h += bTitle('🗼 炮塔专属强化卡', expAll.length);
     for (var ek in ELEMS){
-      /* 每座塔只筛 elKey 等于自身 key 的专属卡；没有专属卡的塔不显示空分组。 */
-      var myCards = expAll.filter(function(b){ return b.elKey === ek; }).sort(byRar);
+      var myCards = expAll.filter(/* 每座塔只筛 elKey 等于自身 key 的专属卡；没有专属卡的塔不显示空分组。 */ function(b){ return b.elKey === ek; }).sort(byRar);
       if (!myCards.length) continue;
       h += '<div style="font-size:11.5px;color:' + ELEMS[ek].color + ';text-align:left;margin:6px 0 3px;">'
          + ELEMS[ek].icon + ' ' + ELEMS[ek].name + '塔 <span style="color:#8f83b5;">（' + myCards.length + ' 张）</span></div>';
@@ -696,7 +681,7 @@ function bookRender(){
     h += '<div style="font-size:11.5px;color:#a894d8;text-align:left;margin-bottom:5px;">'
        + '前 3 波固定「平稳」当新手缓冲，<b style="color:#ffd76a;">第 4 波起每 3 波换一次</b>，'
        + '切换前一波会在顶部预告栏提示<br>'
-       + '顺序固定循环：' + WEATHER_KEYS.map(function(k){ return WEATHERS[k].icon + WEATHERS[k].name; }).join(' → ')
+       + '顺序固定循环：' + WEATHER_KEYS.map(/* 把天气 key 转成「图标+显示名」文本片段，供轮换顺序说明拼接 */ function(k){ return WEATHERS[k].icon + WEATHERS[k].name; }).join(' → ')
        + '<br>天气<b style="color:#7cf5c0;">同时影响你的塔与敌人</b> —— 有得有失，别一套阵容打到底</div>';
     var _wkeys = ['none'].concat(WEATHER_KEYS);
     for (i = 0; i < _wkeys.length; i++) h += bookWeatherCard(_wkeys[i], _wcur);
@@ -726,7 +711,7 @@ function bookRender(){
     bb.className = 'btn'; bb.id = 'bookBriefBtn';
     bb.style.cssText = 'padding:7px 12px;font-size:12px;margin-bottom:6px;border-color:rgba(180,160,255,.45);background:rgba(32,22,60,.9);color:#cfc4ff;';
     bb.innerHTML = UI_BRIEF ? '📖 显示完整说明' : '📄 收起说明';
-    bb.addEventListener('click', function(ev){ ev.stopPropagation(); toggleUiBrief(); });
+    bb.addEventListener('click', /* 点击说明收起/展开按钮：阻止冒泡并切换 UI_BRIEF 精简模式 */ function(ev){ ev.stopPropagation(); toggleUiBrief(); });
     if (_bt2.parentNode && _bt2.parentNode.insertBefore) _bt2.parentNode.insertBefore(bb, _bt2);
   }
   var sub = document.getElementById('bookSub');
@@ -788,9 +773,7 @@ function showLevels(){
   /* ===== 关卡地图（PVZ 风格）：可左右滑动的一串关卡节点，上下蜿蜒起伏，节点之间用连线串起来 ===== */
   var nodes = [];
   for (var i = 0; i < LEVELS.length; i++){
-    /* 立即执行函数把循环变量 i 按值捕获成每轮独立的参数：按钮点击是异步的，若闭包直接
-     * 引用 var i，所有节点都会拿到循环结束后的同一个索引。每个 IIFE 创建一个关卡节点并 push。 */
-    (function(i){
+    (/* 立即执行函数把循环变量 i 按值捕获成每轮独立的参数：按钮点击是异步的，若闭包直接 引用 var i，所有节点都会拿到循环结束后的同一个索引。每个 IIFE 创建一个关卡节点并 push。 */ function(i){
       var L = LEVELS[i], locked = i >= prog.unlocked;
       /* prog.unlocked 从 1 计数（已解锁的关卡数），关卡索引从 0 开始，所以 i >= unlocked
        * 是锁定；best/stars 缺失都按 0（旧档字段已由 17-flow.js 初始化）。 */
@@ -809,7 +792,7 @@ function showLevels(){
                     : 'border-color:rgba(140,240,180,.7);background:linear-gradient(180deg,rgba(22,86,64,.96),rgba(12,52,40,.96));color:#c8ffe4;'));
       b.textContent = locked ? '🔒' : String(i + 1);
       b.title = L.name + ' · ' + L.waves + ' 波 · 初始金币 ' + L.gold + (best ? ' · 最佳 ' + best + ' 波' : '');
-      /* 只有未锁节点可点：同样用 IIFE 捕获的 i 启动对应关卡并阻止冒泡；锁定按钮无监听。 */
+      // 点击回调：只有未锁节点可点，用 IIFE 捕获的 i 启动对应关卡并阻止冒泡；锁定按钮无监听。
       if (!locked) b.addEventListener('click', function(e){ e.stopPropagation(); startLevel(i); });
       node.appendChild(b);
       var sn = document.createElement('div');
@@ -829,9 +812,7 @@ function showLevels(){
     })(i);
   }
   /* 无尽模式作为地图末尾的「终局节点」 */
-  /* 无尽终局节点 IIFE：快照解锁状态 u、历史最高 eb、当前无尽存档 svNow 来定外观/事件。
-   * 已解锁且有存档→点击 resumeEndless 续玩；只解锁无存档→startEndless；未解锁无事件。 */
-  (function(){
+  (/* 无尽终局节点 IIFE：快照解锁状态 u、历史最高 eb、当前无尽存档 svNow 来定外观/事件。 已解锁且有存档→点击 resumeEndless 续玩；只解锁无存档→startEndless；未解锁无事件。 */ function(){
     var u = endlessUnlocked(), eb = endlessBest(), svNow = loadEndlessSave();
     var node = document.createElement('div');
     node.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:1px;width:92px;flex:0 0 auto;margin-top:52px;';
@@ -842,8 +823,8 @@ function showLevels(){
            : 'opacity:.42;background:rgba(48,40,70,.85);border-color:rgba(140,125,175,.4);');
     b.textContent = u ? '♾' : '🔒';
     b.title = '无尽模式：波次无上限' + (eb > 0 ? ' · 最高 ' + eb + ' 波' : '');
-    if (u && svNow) b.addEventListener('click', function(e){ e.stopPropagation(); resumeEndless(); });
-    else if (u) b.addEventListener('click', function(e){ e.stopPropagation(); startEndless(); });
+    if (u && svNow) b.addEventListener('click', /* 点击「继续无尽」节点：阻止冒泡并以现有存档续玩无尽模式 */ function(e){ e.stopPropagation(); resumeEndless(); });
+    else if (u) b.addEventListener('click', /* 点击「开始无尽」节点：阻止冒泡并新开一局无尽模式 */ function(e){ e.stopPropagation(); startEndless(); });
     node.appendChild(b);
     var sn = document.createElement('div');
     sn.style.cssText = 'font-size:10px;height:13px;color:#ffd76a;';
@@ -860,10 +841,7 @@ function showLevels(){
     nodes.push(node);
   })();
   /* 每日挑战节点（放在无尽之后，金色描边 + 今日种子） */
-  /* 每日节点 IIFE：todaySeed 生成今日确定性种子，buildDailyMods 取得今日规则（tooltip 用
-   * dailyDesc 摘要），dailyDoneToday 判断是否已通关。点击始终 startDaily(true) 进入今日挑战；
-   * 底部编号只取种子字符串后四位，是展示用短码，不参与每日判定。 */
-  (function(){
+  (/* 每日节点 IIFE：todaySeed 生成今日确定性种子，buildDailyMods 取得今日规则（tooltip 用 dailyDesc 摘要），dailyDoneToday 判断是否已通关。点击始终 startDaily(true) 进入今日挑战； 底部编号只取种子字符串后四位，是展示用短码，不参与每日判定。 */ function(){
     var ds = todaySeed(), dm = buildDailyMods(ds), done = dailyDoneToday();
     var node = document.createElement('div');
     node.style.cssText = 'display:flex;flex-direction:column;align-items:center;gap:1px;width:96px;flex:0 0 auto;margin-top:46px;';
@@ -873,7 +851,7 @@ function showLevels(){
       + 'border-color:rgba(255,140,200,.85);background:linear-gradient(180deg,rgba(120,24,86,.96),rgba(70,12,50,.96));color:#ffd0ee;';
     b.textContent = '📅';
     b.title = '每日挑战 #' + ds + '：' + dailyDesc(dm);
-    b.addEventListener('click', function(e){ e.stopPropagation(); startDaily(true); });
+    b.addEventListener('click', /* 点击每日挑战节点：阻止冒泡并开始今日每日挑战（daily=true） */ function(e){ e.stopPropagation(); startDaily(true); });
     node.appendChild(b);
     var sn = document.createElement('div');
     sn.style.cssText = 'font-size:10px;height:13px;color:#ffd0ee;';
@@ -906,22 +884,14 @@ function showLevels(){
     wrap.appendChild(nodes[n]);
   }
   /* 打开时自动滚到「当前进度」那一关（不用手动划半天） */
-  /* 延迟 40ms 等浏览器完成节点布局后再滚动：定时器无参回调，取 #lvMapWrap 滚动容器，
-   * target=unlocked-1 夹到有效关卡范围（不滚到无尽/每日），用 offsetLeft 把目标节点居中
-   * （减可视宽度一半再 +40 调整窄按钮中心），scrollLeft 不能为负。容器/节点不存在就跳过。 */
-  setTimeout(function(){
+  setTimeout(/* 延迟 40ms 等浏览器完成节点布局后再滚动：定时器无参回调，取 #lvMapWrap 滚动容器， target=unlocked-1 夹到有效关卡范围（不滚到无尽/每日），用 offsetLeft 把目标节点居中 （减可视宽度一半再 +40 调整窄按钮中心），scrollLeft 不能为负。容器/节点不存在就跳过。 */ function(){
     var w = document.getElementById('lvMapWrap');
     if (!w) return;
     var target = Math.min(Math.max(0, prog.unlocked - 1), LEVELS.length - 1);
     if (nodes[target]) w.scrollLeft = Math.max(0, nodes[target].offsetLeft - w.clientWidth / 2 + 40);
   }, 40);
   /* ♾ 无尽模式：至少通关过第 1 关才解锁（prog.unlocked >= 2 或 prog.best[0] 存在） */
-  /* 上方地图里已经有一个圆形节点使用 #endlessBtn，这里原先也给全宽按钮写同一个 id，
-   * 造成 DOM 里两个 #endlessBtn（getElementById 只会拿到第一个，CSS/无障碍关联也可能串）。
-   * 现在全宽按钮改用唯一 id #endlessQuickBtn；两处仍是各管各的文案和点击监听（同为继续/开始无尽），
-   * 只是 id 不再冲突。现有样式都按 .btn + 内联 style 写，没有 #endlessBtn 的 CSS 选择器；
-   * 测试与外部脚本若按 id 找入口，请认地图圆形节点 #endlessBtn，宽按钮是 #endlessQuickBtn。 */
-  (function(){
+  (/* 上方地图里已经有一个圆形节点使用 #endlessBtn，这里原先也给全宽按钮写同一个 id， 造成 DOM 里两个 #endlessBtn（getElementById 只会拿到第一个，CSS/无障碍关联也可能串）。 现在全宽按钮改用唯一 id #endlessQuickBtn；两处仍是各管各的文案和点击监听（同为继续/开始无尽）， 只是 id 不再冲突。现有样式都按 .btn + 内联 style 写，没有 #endlessBtn 的 CSS 选择器； 测试与外部脚本若按 id 找入口，请认地图圆形节点 #endlessBtn，宽按钮是 #endlessQuickBtn。 */ function(){
     var u = endlessUnlocked(), eb = endlessBest();
     var eb2 = document.createElement('button');
     eb2.className = 'btn';
@@ -934,10 +904,10 @@ function showLevels(){
       eb2.textContent = '💾 继续无尽 · 第 ' + svNow.wave + ' 波' + (eb > 0 ? '   （最高 ' + eb + ' 波）' : '');
       eb2.style.cssText = 'margin-top:8px;padding:13px 18px;font-size:15px;letter-spacing:2px;width:100%;'
         + 'border-color:rgba(120,255,190,.65);background:linear-gradient(180deg,rgba(20,110,80,.92),rgba(10,60,46,.92));color:#b6ffe0;';
-      eb2.addEventListener('click', function(e){ e.stopPropagation(); resumeEndless(); });
+      eb2.addEventListener('click', /* 无尽终局节点的继续按钮：阻止冒泡并恢复当前无尽存档 */ function(e){ e.stopPropagation(); resumeEndless(); });
     } else {
       eb2.textContent = '♾ 无尽模式' + (eb > 0 ? '   最高' + eb + '波' : (u ? '   波次无上限' : '')) + (u ? '' : '   🔒');
-      if (u) eb2.addEventListener('click', function(e){ e.stopPropagation(); startEndless(); });
+      if (u) eb2.addEventListener('click', /* 无尽终局节点的开始按钮：阻止冒泡并开新无尽局 */ function(e){ e.stopPropagation(); startEndless(); });
     }
     wrap.appendChild(eb2);
   })();
@@ -1027,9 +997,7 @@ function showHint(text, ms){
   hintEl.className = 'on';
   if (hintTimer) clearTimeout(hintTimer);
   var dur = (typeof ms === 'number' && ms > 0) ? ms : 4200;
-  /* 定时回调：若提示元素还在，清空 className 触发 CSS 淡出；元素复用不删除。
-   * 再次 showHint 会先 clearTimeout 旧定时器，避免旧回调提前关闭新提示。 */
-  hintTimer = setTimeout(function(){ if (hintEl) hintEl.className = ''; }, dur);
+  hintTimer = setTimeout(/* 定时回调：若提示元素还在，清空 className 触发 CSS 淡出；元素复用不删除。 再次 showHint 会先 clearTimeout 旧定时器，避免旧回调提前关闭新提示。 */ function(){ if (hintEl) hintEl.className = ''; }, dur);
 }
 /* 同一类弱提示只触发一次。
  * @param {string} key 内存去重键（调用方按提示类别命名）；@param {string} text 提示正文
@@ -1588,10 +1556,7 @@ function gameOver(){
   hideSel();
   SFX.gameover();
 }
-/* 窗口尺寸变化回调（浏览器传入 Event，本回调不使用参数，无返回值）：先 resize() 按新窗口
- * 重新计算画布尺寸/布局，再 draw() 立刻重画一帧，避免缩放到下一帧之间出现拉伸/空白。
- * 监听不解除，页面生命周期内常驻。 */
-window.addEventListener('resize', function(){ resize(); draw(); if (typeof positionHintLine === 'function') positionHintLine(); });
+window.addEventListener('resize', /* 窗口尺寸变化回调（浏览器传入 Event，本回调不使用参数，无返回值）：先 resize() 按新窗口 重新计算画布尺寸/布局，再 draw() 立刻重画一帧，避免缩放到下一帧之间出现拉伸/空白。 监听不解除，页面生命周期内常驻。 */ function(){ resize(); draw(); if (typeof positionHintLine === 'function') positionHintLine(); });
 /* 模块加载时先按当前窗口算一次尺寸；此时 12-draw.js 等已按序加载，保证首帧前画布不是
  * 默认尺寸。不启动主循环（22-boot.js 末尾才 requestAnimationFrame(frame)）。 */
 resize();

@@ -7,6 +7,8 @@
  * 改版注意：塔基础值、共鸣效果、星级/定位、网格或防重复命中接口变化时按真实设计更新；不要放宽精确倍率或删范围外/低伤等反例来避错。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 炮塔定位重构 + 新增 2 塔（狙击 / 榴弹）专项验证
 // 用法: node test/deep13_towers.js game.html（传构建后的单文件 HTML，参数仍是 argv[2]；旧用法里的 work/t_role.html 是开发期样例文件，仓库已不再提供）
 var fs = require('fs');
@@ -71,9 +73,12 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；不抛异常，脚本末尾只看 ❌ 数。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+// near(a, b, e)：判断 a 与 b 的绝对差是否 ≤ e，返回布尔值；伤害/倍率精确比较用 1e-6，比例类用 0.02 级容差。
 function near(a, b, e){ return Math.abs(a - b) <= e; }
 var CLK = 9e6;
+// step(n)：把帧时钟 CLK 每次 +16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值。
 function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 var CELLPX = T.cell();
 
@@ -98,6 +103,7 @@ function makeEnemy(type, x, y, hp){
   e.shieldT = 0; e.shieldBuffT = 0; e.spawnT = 0; e.slowT = 0; e.slowF = 1; e.dotT = 0; e.dotD = 0;
   return e;
 }
+// dmgTo(e, hp0)：返回 hp0 − e.hp，即本次命中的失血量；hp0 是命中前记录的血量，只读不修改敌人。
 function dmgTo(e, hp0){ return hp0 - e.hp; }
 
 // ① 字段/面板：KEYS 列旧八塔键；先断言 Object.keys(ELEMS).length===9（后来新增第 9 塔，消息仍沿用“八塔”）。ROLE 期望 fire 溅射/ice 控场/thunder 链式/poison 持续/phys 单体/support 光环/sniper 点杀/mortar 范围；STAR 给出每个旧八塔的 [soloStar,groupStar]。KEYS 循环检查 k 塔 d 的 role 非空字符串、solo/groupStar 为数字、fx 文案长度>4；再逐个比对 ROLE 精确值、STAR 精确对（sniper [5,1]、mortar [1,5] 等）；support 两项都为 0（不攻击不评级）。第 1 关补 99999 后 openBuild(2,2,100,100)，#sel.innerHTML 里 data-mk= 次数必须 9 且含狙击/榴弹。
@@ -256,6 +262,7 @@ ok(near(ratio2, expJump, 0.02), '第 2 跳再衰减 = ' + ratio2.toFixed(3) + '�
 
 // ⑦ 狙击高价值：snipeCase(vipType,vipDone,decoyDone) 用 oneTower('sniper',0,0) 建孤立狙击塔；诱饵 normal 放 (cx(2),cy(0))、VIP 指定类型放 (cx(0),cy(2))（都在射程内），设定 done 进度（越大越靠基地），记两者血后 step(1)，返回 {vipHit,decoyHit,vip,decoy}。对 healer/elite/boss 三种 vipType 都设 vipDone=0、decoyDone=5000（普通诱饵更靠基地），仍要求 vipHit>0 且 decoyHit===0——优先高价值目标。再建新 sniper，nA 在 (cx(2),cy(0)) done100、nB 在 (cx(0),cy(2)) done9000，step(1) 应打更靠基地的 nB（nB.hp<原值且 nA 未变）。最后对 (ELEMS.sniper.dmg/(1/(1/rate)))>0 的算术是恒等无用检查，真正的断言是 ELEMS.sniper.dmg===95（只核伤害，攻速 2.6 秒只在消息里说明）。
 console.log('=== ⑦ 狙击塔：优先医疗兵 / 精英队长 / BOSS，其余按原索敌规则 ===');
+// snipeCase(vipType, vipDone, decoyDone)：建孤立狙击塔，在射程内同时放指定类型的 VIP 与进度更靠近基地的普通诱饵，step(1) 开一炮后返回 {vipHit, decoyHit, vip, decoy}（两者失血量与对象引用），用于判断狙击优先打谁。
 function snipeCase(vipType, vipDone, decoyDone){
   var st2 = oneTower('sniper', 0, 0);
   var decoy = makeEnemy('normal', T.cx(2), T.cy(0), 100000);
@@ -296,12 +303,14 @@ ok(dM1 < 15, '对单体极低：直击仅 ' + dM1.toFixed(1) + ' 伤害（1.8 �
 
 // ⑨ 新共鸣：pairTags(a,b) 开普通第 1 关、停波补 99999 金币，在 (0,0) 放 a、(0,1) 放 b，返回两塔各自 res 对象 {a:首塔, b:次塔}；hasTag(r,tag) 判断 r.tags 含 tag。新组合：mortar+fire → r.a/r.b 都含“燃烧弹”，r.a.splashBurn 严格===8（溅射区附加 8/秒×3 秒燃烧）；mortar+poison → “毒气弹”且复用毒 dot（splashDot）；mortar+ice → “冰爆”且 splashSlow===0.5（溅射区减速 0.5/1.6 秒）；sniper+thunder → “电磁狙击”且 pierceFull===true、dmgMul≥1.6；sniper+phys → “破甲弹”且 pierceFull===true、armorBreak===1.4。
 console.log('=== ⑨ 5 组新共鸣：标签正确触发 + 既有 8 组回归 ===');
+// pairTags(a, b)：重开普通第 1 关、停自动波次并补足金币，在 (0,0) 放塔 a、(0,1) 放塔 b，返回两塔各自共鸣结果 {a:首塔, b:次塔}；用来核对相邻双塔的共鸣标签与字段。
 function pairTags(a, b){
   T.startLevel(0); T.stopWaves(); T.setGold(99999);
   T.addTower(0, 0, a); T.addTower(0, 1, b);
   var t0 = T.getS().towers[0], t1 = T.getS().towers[1];
   return { a: t0.res, b: t1.res };
 }
+// hasTag(r, tag)：判断共鸣结果 r 的 tags 数组里是否含 tag，返回布尔值；r 缺失时安全返回 false。
 function hasTag(r, tag){ return r && r.tags && r.tags.indexOf(tag) >= 0; }
 var r1 = pairTags('mortar', 'fire');
 ok(hasTag(r1.a, '燃烧弹') && hasTag(r1.b, '燃烧弹'), 'fire + mortar → 「燃烧弹」（双方都拿到标签 ' + r1.a.tags.join('/') + '）');

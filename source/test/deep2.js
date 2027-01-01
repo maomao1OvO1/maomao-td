@@ -6,6 +6,8 @@
  * 改版注意：地图数、等级上限、升级/出售价格公式、状态字段或流程变化时应复核场景和断言；不能为通过直接改注入的 upTower/sellTower 逻辑绕过真实经济。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -62,8 +64,10 @@ eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process
 var T = global.window.__T;
 // 固定步长模拟：run(frames) 循环调用 T.frame，参数 frames 为帧数，每帧时间戳 t0 加 16ms，无返回值。ok(c, msg) 打印 ✅/❌ 并在 c 为假时累计 fail（返回 undefined）。
 var t0 = 0;
+// run(frames)：固定步长推进，循环调用 T.frame 共 frames 帧，时间戳 t0 每帧 +16ms；无返回值。
 function run(frames){ for (var i=0;i<frames;i++){ t0 += 16; T.frame(t0); } }
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；脚本末尾始终 exit(0)，需人工看 ❌ 文本。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 
 // 地图加载检查：对索引 0..4 的前 5 关调用 startLevel，用实际 COLS/ROWS（缺省回退 16×10）遍历 WAYPOINTS，节点 [列,行] 越界计数必须为 0；随后跑 60 帧要求敌人数 >0。forEach 回调的 w 是一个网格航点，不是像素坐标。

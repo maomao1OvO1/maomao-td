@@ -123,9 +123,9 @@ function roleColorOf(k){
   var c = ROLE_COLORS[roleTagOf(k)];
   return c || '#bb9cff';
 }
-function roleBgOf(k){                           /* 由徽标色生成 16% 半透明底色 */
-  /* roleBgOf：@param {string} k 塔元素键；@returns {string} 由徽标色换算的 rgba(...,0.16) 淡底色；
-   * 只有标准 7 字符 '#rrggbb' 才拆分十六进制三通道，其它格式回退半透明紫。纯计算、无副作用。 */
+/* roleBgOf：@param {string} k 塔元素键；@returns {string} 由徽标色换算的 rgba(...,0.16) 淡底色；
+ * 只有标准 7 字符 '#rrggbb' 才拆分十六进制三通道，其它格式回退半透明紫。纯计算、无副作用。 */
+function roleBgOf(k){
   var c = roleColorOf(k);
   if (c.charAt(0) === '#' && c.length === 7){
     return 'rgba(' + parseInt(c.substr(1, 2), 16) + ',' + parseInt(c.substr(3, 2), 16)
@@ -133,18 +133,18 @@ function roleBgOf(k){                           /* 由徽标色生成 16% 半透
   }
   return 'rgba(150,130,220,.18)';
 }
-function starValOf(v){                          /* 仅 1..5 的有限数字有效，其余返回 -1（→ 显示「—」） */
-  /* starValOf：@param {*} v 原始星级值；@returns {number} 四舍五入并限制在 1~5 的整数，或 -1。
-   * 非 number、NaN/Infinity、以及取整后越界（含 0，代表暂不评星）都用 -1 表示无法显示；无副作用。 */
+/* starValOf：@param {*} v 原始星级值；@returns {number} 四舍五入并限制在 1~5 的整数，或 -1。
+ * 非 number、NaN/Infinity、以及取整后越界（含 0，代表暂不评星）都用 -1 表示无法显示；无副作用。 */
+function starValOf(v){
   if (typeof v !== 'number' || !isFinite(v)) return -1;
   v = Math.round(v);
   return (v < 1 || v > 5) ? -1 : v;
 }
-function starTxtOf(v, onColor){                 /* 5 格星级条：实心 ★ 用 onColor，空星 ☆ 用暗灰蓝 */
-  /* starTxtOf：把星级画成 5 个内联着色的星字符。
-   * @param {*} v 星级（按 starValOf 规则清洗）；@param {string} onColor 实心星的 CSS 颜色。
-   * @returns {string} 无效星级返回单个灰色「—」的 span；有效则固定 5 个 span（前 n 个 ★、其余 ☆）。
-   * 纯拼接 HTML 字符串，无 DOM 副作用；onColor 会原样写入 style，只应传可信颜色常量。 */
+/* starTxtOf：把星级画成 5 个内联着色的星字符。
+ * @param {*} v 星级（按 starValOf 规则清洗）；@param {string} onColor 实心星的 CSS 颜色。
+ * @returns {string} 无效星级返回单个灰色「—」的 span；有效则固定 5 个 span（前 n 个 ★、其余 ☆）。
+ * 纯拼接 HTML 字符串，无 DOM 副作用；onColor 会原样写入 style，只应传可信颜色常量。 */
+function starTxtOf(v, onColor){
   var n = starValOf(v), i, h = '';
   if (n < 0) return '<span style="color:rgba(180,170,215,.35);">' + ROLE_DASH + '</span>';
   for (i = 0; i < 5; i++){
@@ -153,11 +153,11 @@ function starTxtOf(v, onColor){                 /* 5 格星级条：实心 ★ �
   }
   return h;
 }
-function roleRowHTML(k){                        /* 面板用：徽标 + 对单/对群星级，强制单行不撑高 */
-  /* roleRowHTML：生成建塔卡/升级面板里的一行角色信息。
-   * @param {string} k 塔元素键；@returns {string} HTML：浅底色、彩色描边的定位徽标，后接「对单」
-   *   金色星级与「对群」蓝色星级。ELEMS 缺项时用空对象再由 starTxtOf 显示占位符。纯字符串拼接、
-   *   无副作用；对单/对群字段是 soloStar/groupStar，0 或缺失都显示「—」。内联样式保证单行不撑高卡片。 */
+/* roleRowHTML：生成建塔卡/升级面板里的一行角色信息。
+ * @param {string} k 塔元素键；@returns {string} HTML：浅底色、彩色描边的定位徽标，后接「对单」
+ *   金色星级与「对群」蓝色星级。ELEMS 缺项时用空对象再由 starTxtOf 显示占位符。纯字符串拼接、
+ *   无副作用；对单/对群字段是 soloStar/groupStar，0 或缺失都显示「—」。内联样式保证单行不撑高卡片。 */
+function roleRowHTML(k){
   var d = ELEMS[k] || {};
   /* class="cr" 只是语义钩子；全部样式内联，不依赖 style 段（卡片网格/字号由主线调整） */
   return '<div class="cr" style="display:flex;align-items:center;gap:4px;margin-top:2px;font-size:10.5px;'
@@ -169,10 +169,10 @@ function roleRowHTML(k){                        /* 面板用：徽标 + 对单/�
     + '对单 ' + starTxtOf(d.soloStar, '#ffd76a') + '\u3000对群 ' + starTxtOf(d.groupStar, '#8fe4ff')
     + '</span></div>';
 }
-function roleBookLineHTML(k){                   /* 图鉴用：与既有行同字号同配色的「角色」行 */
-  /* roleBookLineHTML：生成图鉴炮塔页的「角色：… · 对单 … · 对群 …」一行。
-   * @param {string} k 塔元素键；@returns {string} 沿用图鉴既有 12.5px 字号与紫色主文案的 HTML 字符串。
-   * 复用 roleTagOf/roleColorOf/starTxtOf，缺字段安全回退；纯字符串、无副作用。20-book.js 遍历炮塔时调用。 */
+/* roleBookLineHTML：生成图鉴炮塔页的「角色：… · 对单 … · 对群 …」一行。
+ * @param {string} k 塔元素键；@returns {string} 沿用图鉴既有 12.5px 字号与紫色主文案的 HTML 字符串。
+ * 复用 roleTagOf/roleColorOf/starTxtOf，缺字段安全回退；纯字符串、无副作用。20-book.js 遍历炮塔时调用。 */
+function roleBookLineHTML(k){
   var d = ELEMS[k] || {};
   return '<div style="font-size:12.5px;color:#bb9cff;">角色：'
     + '<b style="color:' + roleColorOf(k) + ';">' + roleTagOf(k) + '</b>'
@@ -335,17 +335,7 @@ function openTower(t, px, py){
   sel._refundShown = (t.fresh > 0);
   sel.style.display = 'block'; placeMenu(px, py);
 }
-/* #cv 的 pointerdown 处理器：触屏/鼠标/触控笔统一用 Pointer Events，收到按下即处理。
- * @param {PointerEvent} ev 浏览器指针事件，读取 clientX/clientY；@returns {undefined}。
- * 副作用：可能调 releaseSkill 释放技能（扣技能冷却）、showTip、hideSel、openTower/openBuild，
- * 后者会重写面板并冻结战场或设置预览；本回调自身不移动敌人也不改金币。
- * 步骤：① 非运行态（主界面、结算等）直接返回；② 用 #cv 的包围盒把视口坐标换算成 #cv 内逻辑像素
- * px/py；③ 若 skillMode 是 'mark' 或 'overload'，这是技能等待选目标，优先于建塔/查看：
- * mark 用 pickEnemyAt 在 52 像素容差内找最近的存活敌人，overload 按格号找已有塔，点到则 releaseSkill
- * 并返回，没点到只提示不关技能；④ 普通点击把 px/py 按 (px-OX)/CELL 向下取整成格号（与 cx/cy 的
- * 格子中心互为逆运算）；出界即藏面板，路径格提示不能建塔；⑤ 有塔读/升级面板，否则建塔面板。
- * 注意坐标未乘 DPR：resize() 已把 ctx 逻辑坐标缩放，canvas 的 CSS 尺寸也等于 W×H。 */
-cv.addEventListener('pointerdown', function(ev){
+cv.addEventListener('pointerdown', /* #cv 的 pointerdown 处理器：把视口坐标换算成画布逻辑像素，非运行态直接返回；按技能选目标（mark/overload）、点中有塔或空地分别调 releaseSkill、pickEnemyAt、openTower、openBuild 等，可能改技能冷却、重写面板、冻结战场或改预览。 */  function(ev){
   if (!running) return;
   var rect = cv.getBoundingClientRect();
   var px = ev.clientX - rect.left, py = ev.clientY - rect.top;
@@ -480,20 +470,16 @@ function shieldPanelFromTap(){
     window.removeEventListener('pointerup', release, true);
     window.removeEventListener('pointercancel', release, true);
     clearTimeout(fallback);
-    setTimeout(function(){ sel.style.pointerEvents = ''; }, 0);
+    setTimeout(/* 本事件循环结束后恢复 #sel 的 pointer-events，让面板重新可点（避开当前点击事件） */ function(){ sel.style.pointerEvents = ''; }, 0);
   }
   window.addEventListener('pointerup', release, true);
   window.addEventListener('pointercancel', release, true);
   fallback = setTimeout(release, 5000);
 }
+/* patchMenus：用包装后的 openBuild / openTower 替换同名全局，打开面板时暂停战场、预览射程并屏蔽触屏穿透。 */
 (function patchMenus(){
   var ob = openBuild, ot = openTower;
-  /* 包装后的 openBuild：在原始建房面板外补齐共享状态。
-   * @param {number} c 候选列；@param {number} r 候选行；@param {number} px/py 指针逻辑像素坐标。
-   * @returns {undefined}。副作用：写 sel.dataset.c/r；置 menuPause=true 冻结战场；pvAt(c,r,pvLastElem,null)
-   * 预览上次选择/默认 fire 的塔射程（pvLastElem 由建房成功或悬停卡牌更新）；再调原始 ob 填卡与显示，
-   * 最后再 placeMenu 一次确保位置正确。 */
-  openBuild = function(c, r, px, py){
+  openBuild = /* 包装后的 openBuild：在原始建房面板外补齐共享状态。 @param {number} c 候选列；@param {number} r 候选行；@param {number} px/py 指针逻辑像素坐标。 @returns {undefined}。副作用：写 sel.dataset.c/r；置 menuPause=true 冻结战场；pvAt(c,r,pvLastElem,null) 预览上次选择/默认 fire 的塔射程（pvLastElem 由建房成功或悬停卡牌更新）；再调原始 ob 填卡与显示， 最后再 placeMenu 一次确保位置正确。 */ function(c, r, px, py){
     if (typeof tutorial !== 'undefined' && tutorial) hintOnce('tutPause', '⏸ 打开面板时战场会自动暂停；顶部暂停按钮也能随时停下');
     sel.dataset.c = c; sel.dataset.r = r; menuPause = true;
     if (typeof hideHint === 'function') hideHint();   /* 提示条让位，别盖住选中格/射程圈 */
@@ -503,11 +489,7 @@ function shieldPanelFromTap(){
     ob(c, r, px, py); placeMenu(px, py);
     shieldPanelFromTap();                    // 挡住开面板这一下手指抬起补发的 click（否则会直接点到塔卡）
   };
-  /* 包装后的 openTower：为已有塔面板补状态。
-   * @param {object} t 被点中的塔对象；@param {number} px/py 指针逻辑像素坐标（重开面板时可能沿用旧值）。
-   * @returns {undefined}。副作用：sel._tower=t 供 click 分支读；menuPause=true 冻结；pvAt(t.c,t.r,t.elem,t)
-   * 用这座塔当前等级/共鸣计算真实射程圈；调用原始 ot 生成面板 HTML，再 placeMenu 定位。 */
-  openTower = function(t, px, py){
+  openTower = /* 包装后的 openTower：为已有塔面板补状态。 @param {object} t 被点中的塔对象；@param {number} px/py 指针逻辑像素坐标（重开面板时可能沿用旧值）。 @returns {undefined}。副作用：sel._tower=t 供 click 分支读；menuPause=true 冻结；pvAt(t.c,t.r,t.elem,t) 用这座塔当前等级/共鸣计算真实射程圈；调用原始 ot 生成面板 HTML，再 placeMenu 定位。 */ function(t, px, py){
     if (typeof tutorial !== 'undefined' && tutorial) hintOnce('tutPause', '⏸ 打开面板时战场会自动暂停；顶部暂停按钮也能随时停下');
     sel._tower = t; menuPause = true;
     if (typeof hideHint === 'function') hideHint();   /* 提示条让位，别盖住选中格/射程圈 */

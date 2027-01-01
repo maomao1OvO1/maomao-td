@@ -6,6 +6,8 @@
  * 改版注意：新增面板、动态按钮、技能或效果字段时补充钩子/白名单并复核断言；不要把警告直接当真实 bug，更不能为了清零计数而吞异常、删掉不变量或让随机操作不再执行。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 审计：① 静态体检（僵尸字段/死函数/重复 id）② 随机操作 fuzz（状态一致性 + 崩溃 + 数值越界）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -52,7 +54,9 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var A = global.window.__A;
 var issues = [], warns = [];
+// issue(t)：把一条确认问题记进 issues 数组，t 为问题文本，无返回值；汇总时按去重后的数量打印。
 function issue(t){ issues.push(t); }
+// warn(t)：把一条待人工确认的警告记进 warns 数组，t 为警告文本，无返回值；静态检查只作启发式提示，不当作确定 bug。
 function warn(t){ warns.push(t); }
 
 // ①-a 僵尸 BUFFS 字段：取 BUFFS() 的真实对象 b（含运行时补出的默认字段），遍历键 k，跳过复杂子表 tw/el/sets；用 /BUFFS\.k\b/g 在 SRC 里数引用，n<=1 视为可能只有定义没人读，记 warn；否则打印引用次数。只是以源码字符串计数作启发式，动态下标访问、别名访问会漏计。
@@ -96,13 +100,16 @@ Object.keys(missing).forEach(function(k){ warn('getElementById("' + k + '") 在 
 // ② fuzz 准备：SEED=12345 是确定性伪随机种子；rnd() 用线性同余 SEED=(SEED*1103515245+12345)&0x7fffffff 后除 0x7fffffff 返回 [0,1)，保证每次运行同一动作序列可复现。pick(arr) 用 rnd 取整随机选一个元素；elems=Object.keys(ELEMS)；ops 是操作总数、crashes 捕获的同步异常数、stateBad 状态不一致数、goldBoom 已定义但未用，startGold/maxGold 记录金币范围。
 console.log('\n===== ② 随机操作 fuzz（模拟玩家乱点）=====');
 var SEED = 12345;
+// rnd()：线性同余推进种子 SEED 并返回 [0,1) 浮点数；种子固定，保证每次运行生成同一动作序列便于复现。
 function rnd(){ SEED = (SEED * 1103515245 + 12345) & 0x7fffffff; return SEED / 0x7fffffff; }
+// pick(arr)：用 rnd() 从非空数组 arr 里随机取一个元素返回；数组为空时会取到 undefined，调用前须保证有元素。
 function pick(arr){ return arr[Math.floor(rnd() * arr.length)]; }
 var elems = Object.keys(A.ELEMS);
 var ops = 0, crashes = 0, stateBad = 0, goldBoom = 0;
 var startGold = 0, maxGold = 0;
 // snapshot() 返回 A.getState() 状态快照的引用（读取当前对象）；checkInvariants(tag) 在某个随机操作后检查状态不变量，参数 tag 仅用于拼问题标签，无返回值，发现问题调用 issue 并可能递增 stateBad。
 function snapshot(){ return A.getState(); }
+// checkInvariants(tag)：抽样检查状态不变量——可跳过与真选卡一致、金币/血量有限且在 0..MAXHP、塔≤200/敌≤600、特效不堆积、塔坐标与等级在界内；tag 拼进问题标签；异常调用 issue()，状态不一致同时递增 stateBad；无返回值。
 function checkInvariants(tag){
   var s = snapshot();
   /* 状态一致性：跳过按钮可用 ⇔ 正处于选卡状态 */

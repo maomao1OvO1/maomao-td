@@ -206,8 +206,7 @@ var ARCHETYPES = [
    * 塔海流：塔数÷6 向下取整（封顶 6）。
   */
   { name:'✨ 共鸣流', hint:'异元素相邻 + 套装联动',
-    // 匿名 score 回调：激活套装数×2 + 有共鸣/共振标签的塔数（封顶4）+ BUFFS.reso 已加成（+1）；只读全局。
-    score:function(){
+    score:/* 匿名 score 回调：激活套装数×2 + 有共鸣/共振标签的塔数（封顶4）+ BUFFS.reso 已加成（+1）；只读全局。 */ function(){
       var nSet = 0, k2;
       for (k2 in ELEM_SETS) if (setOn(k2)) nSet++;
       var nRes = 0;
@@ -218,28 +217,22 @@ var ARCHETYPES = [
       return nSet * 2 + Math.min(4, nRes) + ((BUFFS.reso || 1) > 1.0001 ? 1 : 0);
     } },
   { name:'🔥 灼烧流', hint:'火塔溅射 + 毒伤叠加',
-    // 匿名 score 回调：套装 fire/poison 数 + 毒伤加成每0.3计1(封顶3) + 溅射增伤每0.4计1(封顶3)；只读全局。
-    score:function(){ return (SET_COUNT.fire || 0) + (SET_COUNT.poison || 0)
+    score:/* 匿名 score 回调：套装 fire/poison 数 + 毒伤加成每0.3计1(封顶3) + 溅射增伤每0.4计1(封顶3)；只读全局。 */ function(){ return (SET_COUNT.fire || 0) + (SET_COUNT.poison || 0)
       + Math.min(3, Math.floor((BUFFS.dotAdd || 0) / 0.3)) + Math.min(3, Math.floor((BUFFS.splashDmg || 0) / 0.4)); } },
   { name:'⚡ 连锁流', hint:'雷塔链弹 + 攻速堆叠',
-    // 匿名 score 回调：thunder 套装数 + 场上雷电塔数(封顶3) + 全局攻速超1部分每0.2计1(封顶4)。
-    score:function(){ return (SET_COUNT.thunder || 0) + countTowersOf('thunder')
+    score:/* 匿名 score 回调：thunder 套装数 + 场上雷电塔数(封顶3) + 全局攻速超1部分每0.2计1(封顶4)。 */ function(){ return (SET_COUNT.thunder || 0) + countTowersOf('thunder')
       + Math.min(4, Math.floor((BUFFS.rate - 1) / 0.2)); } },
   { name:'❄️ 永冻流', hint:'减速控场 + 暴击收割',
-    // 匿名 score 回调：ice 套装数 + 场上冰霜塔数(封顶3) + 减速时长加成每0.3计1(封顶3)。
-    score:function(){ return (SET_COUNT.ice || 0) + countTowersOf('ice')
+    score:/* 匿名 score 回调：ice 套装数 + 场上冰霜塔数(封顶3) + 减速时长加成每0.3计1(封顶3)。 */ function(){ return (SET_COUNT.ice || 0) + countTowersOf('ice')
       + Math.min(3, Math.floor((BUFFS.slowAdd || 0) / 0.3)); } },
   { name:'🎯 暴击流', hint:'暴击率堆满 + 狙击点杀',
-    // 匿名 score 回调：暴击率每0.12计1(封顶4) + sniper 套装数 + 对 BOSS 增伤每0.4计1(封顶2)。
-    score:function(){ return Math.min(4, Math.floor((BUFFS.crit || 0) / 0.12)) + (SET_COUNT.sniper || 0)
+    score:/* 匿名 score 回调：暴击率每0.12计1(封顶4) + sniper 套装数 + 对 BOSS 增伤每0.4计1(封顶2)。 */ function(){ return Math.min(4, Math.floor((BUFFS.crit || 0) / 0.12)) + (SET_COUNT.sniper || 0)
       + Math.min(2, Math.floor((BUFFS.bossDmg || 0) / 0.4)); } },
   { name:'💰 经济流', hint:'利息滚雪球 + 塔位折扣',
-    // 匿名 score 回调：利息每0.08计1(封顶4) + 金币倍率超1部分每0.35计1(封顶2) + 建塔折扣每0.15计1(封顶2)。
-    score:function(){ return Math.min(4, Math.floor((BUFFS.interest || 0) / 0.08))
+    score:/* 匿名 score 回调：利息每0.08计1(封顶4) + 金币倍率超1部分每0.35计1(封顶2) + 建塔折扣每0.15计1(封顶2)。 */ function(){ return Math.min(4, Math.floor((BUFFS.interest || 0) / 0.08))
       + Math.min(2, Math.floor((BUFFS.gold - 1) / 0.35)) + Math.min(2, Math.floor((BUFFS.costCut || 0) / 0.15)); } },
   { name:'🏰 塔海流', hint:'铺满共鸣阵 + 体系加成',
-    // 匿名 score 回调：场上塔数÷6向下取整，最高6分；只读 towers.length，不改变对局。
-    score:function(){ return Math.min(6, Math.floor(towers.length / 6)); } }
+    score:/* 匿名 score 回调：场上塔数÷6向下取整，最高6分；只读 towers.length，不改变对局。 */ function(){ return Math.min(6, Math.floor(towers.length / 6)); } }
 ];
 /* 统计场上某元素的炮塔数量（封顶 3，与元素套装 SET_NEED 对齐），用于激活判定与流派强度评估 */
 // @param {string} elem 元素 key；@returns {number} 0~3。注意：当前 checkElemSets 的套装激活实际看
@@ -292,41 +285,29 @@ var ELEM_SETS = {
  * 状态来源是解锁持久化的 prog、当前局计数或跨局记录；改判定要留意存档旧数据与主循环 2 秒节流。
  */
 var ACHIEVEMENTS = [
-  // test 匿名回调（无参→bool）：tutorial 仅看 prog.tutorialDone，完成新手教学后为真。
   { key:'tutorial', icon:'🎓', name:'学以致用',  desc:'完成新手教学',
-    test:function(){ return !!prog.tutorialDone; } },
-  // test 匿名回调（无参→bool）：first 看 prog.unlocked>=2，即已解锁第 2 关（表示已经通过第 1 关）。
+    test:/* test 匿名回调（无参→bool）：tutorial 仅看 prog.tutorialDone，完成新手教学后为真。 */ function(){ return !!prog.tutorialDone; } },
   { key:'first',    icon:'🚩', name:'初次防御',  desc:'通关任意一关',
-    test:function(){ return (prog.unlocked || 1) >= 2; } },
-  // test 匿名回调（无参→bool）：three 遍历 prog.stars，任一关星数>=3 即真。
+    test:/* test 匿名回调（无参→bool）：first 看 prog.unlocked>=2，即已解锁第 2 关（表示已经通过第 1 关）。 */ function(){ return (prog.unlocked || 1) >= 2; } },
   { key:'three',    icon:'⭐', name:'三星指挥',  desc:'任意一关拿到 3 星',
-    test:function(){ var st = prog.stars || {}; for (var k in st) if (st[k] >= 3) return true; return false; } },
-  // test 匿名回调（无参→bool）：allstar 统计 prog.stars 中>=3 的关卡数是否达到 LEVELS.length。
+    test:/* test 匿名回调（无参→bool）：three 遍历 prog.stars，任一关星数>=3 即真。 */ function(){ var st = prog.stars || {}; for (var k in st) if (st[k] >= 3) return true; return false; } },
   { key:'allstar',  icon:'👑', name:'满星大师',  desc:'全部 ' + LEVELS.length + ' 关都拿 3 星',
-    test:function(){ var st = prog.stars || {}, n = 0; for (var k in st) if (st[k] >= 3) n++; return n >= LEVELS.length; } },
-  // test 匿名回调（无参→bool）：unlock 看 prog.unlocked > LEVELS.length（解锁到最后一关之后）。
+    test:/* test 匿名回调（无参→bool）：allstar 统计 prog.stars 中>=3 的关卡数是否达到 LEVELS.length。 */ function(){ var st = prog.stars || {}, n = 0; for (var k in st) if (st[k] >= 3) n++; return n >= LEVELS.length; } },
   { key:'unlock',   icon:'🗺', name:'地图全开',  desc:'解锁全部 ' + LEVELS.length + ' 关',
-    test:function(){ return (prog.unlocked || 1) > LEVELS.length; } },
+    test:/* test 匿名回调（无参→bool）：unlock 看 prog.unlocked > LEVELS.length（解锁到最后一关之后）。 */ function(){ return (prog.unlocked || 1) > LEVELS.length; } },
   // test 匿名回调（无参→false）：flawless 常规检查恒不触发，实际由通关结算直接解锁“毫发无伤”。
   { key:'flawless', icon:'🛡', name:'毫发无伤',  desc:'满血通关任意一关（基地一点血都没掉）',
     test:function(){ return false; } },          /* 只在通关那一刻由 levelClear 直接解锁 */
-  // test 匿名回调（无参→bool）：e30 看无尽最高波数 endlessBest() >= 30；只读跨局记录。
-  { key:'e30',      icon:'♾', name:'撑住 30 波', desc:'无尽模式打到第 30 波', test:function(){ return endlessBest() >= 30; } },
-  // test 匿名回调（无参→bool）：e50 看无尽最高波数 endlessBest() >= 50。
-  { key:'e50',      icon:'💪', name:'撑住 50 波', desc:'无尽模式打到第 50 波', test:function(){ return endlessBest() >= 50; } },
-  // test 匿名回调（无参→bool）：e100 看无尽最高波数 endlessBest() >= 100。
-  { key:'e100',     icon:'🔥', name:'撑住 100 波', desc:'无尽模式打到第 100 波', test:function(){ return endlessBest() >= 100; } },
+  { key:'e30',      icon:'♾', name:'撑住 30 波', desc:'无尽模式打到第 30 波', test:/* test 匿名回调（无参→bool）：e30 看无尽最高波数 endlessBest() >= 30；只读跨局记录。 */ function(){ return endlessBest() >= 30; } },
+  { key:'e50',      icon:'💪', name:'撑住 50 波', desc:'无尽模式打到第 50 波', test:/* test 匿名回调（无参→bool）：e50 看无尽最高波数 endlessBest() >= 50。 */ function(){ return endlessBest() >= 50; } },
+  { key:'e100',     icon:'🔥', name:'撑住 100 波', desc:'无尽模式打到第 100 波', test:/* test 匿名回调（无参→bool）：e100 看无尽最高波数 endlessBest() >= 100。 */ function(){ return endlessBest() >= 100; } },
   // test 匿名回调（无参→bool）：rebirth 看星核 starcore() > 0（首次转生拿到至少 1 颗）。
   { key:'rebirth',  icon:'🌟', name:'第一次转生', desc:'无尽转生拿到第 1 颗星核', test:function(){ return starcore() > 0; } },   /* 删掉 prog.starTotal 分支 —— 该字段全项目只读不写，恒为 false（死代码） */
-  // test 匿名回调（无参→bool）：sets3 遍历 ELEM_SETS 用 setOn(k) 数当前已激活套装，>=3 即真。
   { key:'sets3',    icon:'🧩', name:'套装大师',  desc:'一局同时激活 3 个元素套装',
-    test:function(){ var n = 0; for (var k in ELEM_SETS) if (setOn(k)) n++; return n >= 3; } },
-  // test 匿名回调（无参→bool）：tower40 看本局建塔计数 built >= 40。
-  { key:'tower40',  icon:'🏰', name:'塔海',      desc:'一局建满 40 座塔', test:function(){ return built >= 40; } },
-  // test 匿名回调（无参→bool）：slayer 看本局击杀计数 kills >= 1000。
-  { key:'slayer',   icon:'💀', name:'千军万马',  desc:'一局击杀 1000 个敌人', test:function(){ return kills >= 1000; } },
-  // test 匿名回调（无参→bool）：daily 看 prog.daily 是否记录过每日挑战完成（存档字段非空即真）。
-  { key:'daily',    icon:'📅', name:'每日打卡',  desc:'完成一次每日挑战', test:function(){ return !!prog.daily; } }
+    test:/* test 匿名回调（无参→bool）：sets3 遍历 ELEM_SETS 用 setOn(k) 数当前已激活套装，>=3 即真。 */ function(){ var n = 0; for (var k in ELEM_SETS) if (setOn(k)) n++; return n >= 3; } },
+  { key:'tower40',  icon:'🏰', name:'塔海',      desc:'一局建满 40 座塔', test:/* test 匿名回调（无参→bool）：tower40 看本局建塔计数 built >= 40。 */ function(){ return built >= 40; } },
+  { key:'slayer',   icon:'💀', name:'千军万马',  desc:'一局击杀 1000 个敌人', test:/* test 匿名回调（无参→bool）：slayer 看本局击杀计数 kills >= 1000。 */ function(){ return kills >= 1000; } },
+  { key:'daily',    icon:'📅', name:'每日打卡',  desc:'完成一次每日挑战', test:/* test 匿名回调（无参→bool）：daily 看 prog.daily 是否记录过每日挑战完成（存档字段非空即真）。 */ function(){ return !!prog.daily; } }
 ];
 /* 按 key 从 ACHIEVEMENTS 表里取出成就定义（解锁时取名称与图标用）*/
 // @param {string} k 成就 key；@returns {object|null} 找到的定义对象，否则 null；纯查询无副作用。
@@ -474,17 +455,14 @@ function renderSkillBar(){
     bar.innerHTML = '';
     skillBtns = [];
     for (var i = 0; i < SKILLS.length; i++){
-      // 匿名立即执行函数（IIFE）：每轮创建自己独立的作用域捕获当前 sk，避免 for 循环的 var 共享
-      // 导致所有技能按钮点击后都取到最后一个技能；它创建按钮、设置样式与标题并挂载到 #skillBar。
-      (function(sk){
+      (/* 匿名立即执行函数（IIFE）：每轮创建自己独立的作用域捕获当前 sk，避免 for 循环的 var 共享 导致所有技能按钮点击后都取到最后一个技能；它创建按钮、设置样式与标题并挂载到 #skillBar。 */ function(sk){
         var b = document.createElement('button');
         b.className = 'btn';
         b.id = 'sk_' + sk.key;
         b.style.cssText = 'padding:5px 9px;border-radius:9px;font-size:13px;font-weight:700;'
           + 'border:1px solid rgba(255,180,90,.45);background:rgba(70,45,20,.9);color:#ffd08a;';
         b.title = sk.name + '：' + sk.desc;
-        // 技能按钮点击回调：阻止事件冒泡到画布/父层，再按该按钮捕获的技能 key 交由 onSkillBtn 处理。
-        b.addEventListener('click', function(ev){ ev.stopPropagation(); onSkillBtn(sk.key); });
+        b.addEventListener('click', /* 技能按钮点击回调：阻止事件冒泡到画布/父层，再按该按钮捕获的技能 key 交由 onSkillBtn 处理。 */ function(ev){ ev.stopPropagation(); onSkillBtn(sk.key); });
         bar.appendChild(b);
         skillBtns.push(b);
       })(SKILLS[i]);
@@ -496,8 +474,7 @@ function renderSkillBar(){
       + 'border:1px solid rgba(180,160,255,.5);background:rgba(32,22,60,.9);color:#cfc4ff;';
     helpBtn.textContent = '?';
     helpBtn.title = '主动技能说明：怎么用 / 什么时候解锁';
-    // ? 按钮点击回调：阻止冒泡后打开技能说明面板（showSkillHelp 会暂停并管理弹层状态）。
-    helpBtn.addEventListener('click', function(ev){ ev.stopPropagation(); showSkillHelp(); });
+    helpBtn.addEventListener('click', /* ? 按钮点击回调：阻止冒泡后打开技能说明面板（showSkillHelp 会暂停并管理弹层状态）。 */ function(ev){ ev.stopPropagation(); showSkillHelp(); });
     bar.appendChild(helpBtn);
   }
   for (var k = 0; k < SKILLS.length; k++){
@@ -629,8 +606,7 @@ function appendBriefToggle(container){
   b.style.cssText = 'padding:9px 14px;font-size:12.5px;width:100%;margin-top:6px;'
     + 'border-color:rgba(180,160,255,.45);background:rgba(32,22,60,.9);color:#cfc4ff;';
   b.innerHTML = UI_BRIEF ? '📖 显示完整说明（切到详细模式）' : '📄 收起说明（切到简易模式）';
-  // 详略切换按钮点击回调：阻止冒泡并调用 toggleUiBrief() 翻转模式（本按钮随重绘更新文字），无返回值。
-  b.addEventListener('click', function(ev){ ev.stopPropagation(); toggleUiBrief(); });
+  b.addEventListener('click', /* 详略切换按钮点击回调：阻止冒泡并调用 toggleUiBrief() 翻转模式（本按钮随重绘更新文字），无返回值。 */ function(ev){ ev.stopPropagation(); toggleUiBrief(); });
   container.appendChild(b);
   return b;
 }
@@ -651,8 +627,7 @@ function showSkillHelp(brief){
     + '<div style="font-size:11px;color:#a894d8;text-align:center;margin-bottom:7px;">'
     + (endless ? '无尽模式：4 个技能全部可用' : '带 🔒 的技能要打到对应关卡才解锁') + '</div>';
   el.innerHTML = h;
-  // 匿名遍历回调：逐个 SKILLS 项创建说明卡片；un 决定卡片是否已解锁的样式/文案，brief 决定内容详略。
-  SKILLS.forEach(function(sk){
+  SKILLS.forEach(/* 匿名遍历回调：逐个 SKILLS 项创建说明卡片；un 决定卡片是否已解锁的样式/文案，brief 决定内容详略。 */ function(sk){
     var un = skillUnlocked(sk.key);
     var box = document.createElement('div');
     box.style.cssText = 'text-align:left;padding:' + (brief ? '7px 10px' : '9px 11px') + ';border-radius:11px;margin-bottom:' + (brief ? '4px' : '6px') + ';'
@@ -682,15 +657,13 @@ function showSkillHelp(brief){
   sw.style.cssText = 'padding:8px 14px;font-size:12.5px;width:100%;margin-top:6px;'
     + 'border-color:rgba(180,160,255,.5);background:rgba(32,22,60,.9);color:#cfc4ff;';
   sw.innerHTML = brief ? '📖 切换到「完整说明」（带效果与数值）' : '📄 切换到「简短说明」（只留用法）';
-  // 说明面板内的切换按钮点击回调：阻止冒泡，调用全局详略开关（会存档并自行重渲染当前面板）。
-  sw.addEventListener('click', function(ev){ ev.stopPropagation(); toggleUiBrief(); });
+  sw.addEventListener('click', /* 说明面板内的切换按钮点击回调：阻止冒泡，调用全局详略开关（会存档并自行重渲染当前面板）。 */ function(ev){ ev.stopPropagation(); toggleUiBrief(); });
   el.appendChild(sw);
   var close = document.createElement('button');
   close.className = 'btn';
   close.style.cssText = 'padding:10px 14px;font-size:13px;width:100%;margin-top:6px;';
   close.innerHTML = '✅ 知道了';
-  // 关闭按钮点击回调：清理选卡/弹层状态后恢复对局运行并清空上一帧时间戳 last，避免恢复瞬间 dt 跳变。
-  close.addEventListener('click', function(ev){
+  close.addEventListener('click', /* 关闭按钮点击回调：清理选卡/弹层状态后恢复对局运行并清空上一帧时间戳 last，避免恢复瞬间 dt 跳变。 */ function(ev){
     ev.stopPropagation();
     closeBuffPanel();
     running = true; paused = false; last = 0;
@@ -744,9 +717,7 @@ function showWeatherHelp(brief){
     + '<span style="color:#cfc4ff;">' + wxSwitchNote() + '</span></div>';
   el.innerHTML = h;
   /* 注意：必须把「平稳」也算上 —— 前 3 波 HUD 上就是它，只列 6 种真实天气会让玩家打开面板后发现「一条都没高亮」，反而更困惑。与图鉴天气页用同一口径。 */
-  // 匿名遍历回调：按固定顺序（先 none 再 WEATHER_KEYS）为每个天气 key 建卡片，on 决定当前项高亮；
-  // brief 为真只显示应对建议，否则显示效果 desc 与应对建议。
-  ['none'].concat(WEATHER_KEYS).forEach(function(k){
+  ['none'].concat(WEATHER_KEYS).forEach(/* 匿名遍历回调：按固定顺序（先 none 再 WEATHER_KEYS）为每个天气 key 建卡片，on 决定当前项高亮； brief 为真只显示应对建议，否则显示效果 desc 与应对建议。 */ function(k){
     var w = WEATHERS[k] || {};
     var on = (k === cur);
     var box = document.createElement('div');
@@ -775,8 +746,7 @@ function showWeatherHelp(brief){
   close.id = 'wxHelpClose';
   close.style.cssText = 'padding:10px 14px;font-size:13px;width:100%;margin-top:6px;';
   close.innerHTML = '知道了';
-  // 天气说明关闭按钮点击回调：同技能说明，closeBuffPanel() 清状态后恢复 running=true、paused=false、last=0。
-  close.addEventListener('click', function(ev){
+  close.addEventListener('click', /* 天气说明关闭按钮点击回调：同技能说明，closeBuffPanel() 清状态后恢复 running=true、paused=false、last=0。 */ function(ev){
     ev.stopPropagation();
     closeBuffPanel();
     running = true; paused = false; last = 0;
@@ -1133,8 +1103,7 @@ function renderTalents(){
     + (nextGap ? ('；下一档还差 <b style="color:#ffd76a">' + nextGap + '</b> 波（第 ' + ((wave | 0) + nextGap) + ' 波）') : '')
     + '<br>永久生效，每局开局自动应用</div>';
   el.innerHTML = h;
-  // 匿名遍历回调：为每项天赋创建按钮；内部按当前 talents 等级与 td.max/td.cost 渲染并注册购买点击回调。
-  TALENT_DEF.forEach(function(td){
+  TALENT_DEF.forEach(/* 匿名遍历回调：为每项天赋创建按钮；内部按当前 talents 等级与 td.max/td.cost 渲染并注册购买点击回调。 */ function(td){
     var lv = talents[td.id] | 0, maxed = lv >= td.max;
     var btn = document.createElement('button');
     btn.className = 'btn';
@@ -1143,9 +1112,7 @@ function renderTalents(){
     btn.innerHTML = '<b>' + td.name + '</b><span style="float:right;color:#ffd76a;">'
       + (maxed ? '已满级 Lv' + lv : ('Lv' + lv + '/' + td.max + '　升级 ' + td.cost + ' 星核')) + '</span>'
       + '<br><span class="udesc" style="font-size:12px;color:#FBF9FE">' + td.desc + '</span>';
-    // 天赋购买按钮点击回调：阻止冒泡；满级或星核不足时只提示并返回；否则扣星核、升级并保存、
-    // 播升级音效、就地重渲染面板，并提示提升要到下一局才生效（闭包里的 lv 是当次渲染时的旧等级）。
-    btn.addEventListener('click', function(ev){
+    btn.addEventListener('click', /* 天赋购买按钮点击回调：阻止冒泡；满级或星核不足时只提示并返回；否则扣星核、升级并保存、 播升级音效、就地重渲染面板，并提示提升要到下一局才生效（闭包里的 lv 是当次渲染时的旧等级）。 */ function(ev){
       ev.stopPropagation();
       if (lv >= td.max){ showTip('已满级'); return; }
       if (starcore() < td.cost){ showTip('星核不足（打无尽转生可获得）'); return; }
@@ -1160,8 +1127,7 @@ function renderTalents(){
   close.className = 'btn';
   close.style.cssText = 'padding:10px 14px;font-size:13px;width:100%;margin-top:6px;';
   close.innerHTML = '✅ 关闭';
-  // 天赋面板关闭按钮点击回调：阻止冒泡，关闭面板后按进入来源恢复失败页/首页。
-  close.addEventListener('click', function(ev){
+  close.addEventListener('click', /* 天赋面板关闭按钮点击回调：阻止冒泡，关闭面板后按进入来源恢复失败页/首页。 */ function(ev){
     ev.stopPropagation();
     closeBuffPanel();
     if (talentReturnOv){
@@ -1222,8 +1188,7 @@ var MECH_INTRO = [
 function levelNewMech(idx){
   var prevMax = idx > 0 ? LEVELS[idx - 1].waves : 0;
   var curMax = LEVELS[idx].waves;
-  // 匿名 filter 回调：保留波次严格大于上一关终点且不超过本关终点的机制里程碑。
-  return MECH_INTRO.filter(function(m){ return m.wave > prevMax && m.wave <= curMax; });
+  return MECH_INTRO.filter(/* 匿名 filter 回调：保留波次严格大于上一关终点且不超过本关终点的机制里程碑。 */ function(m){ return m.wave > prevMax && m.wave <= curMax; });
 }
 /* 返回「本关区间内首次登场、而上一关区间里没有」的敌人列表 */
 // @param {number} idx 关卡下标（0 起）；@returns {Array<{key:string,wave:number}>} 新登场敌人 key/波次，
@@ -1236,8 +1201,7 @@ function levelNewEnemies(idx){
     var k = ENEMY_INTRO_ORDER[i], w = ENEMY_INTRO_WAVE[k];
     if (w > prevMax && w <= curMax) out.push({ key:k, wave:w });
   }
-  // 匿名排序回调：按登场波次升序（a.wave - b.wave）；仅影响展示顺序。
-  out.sort(function(a, b){ return a.wave - b.wave; });
+  out.sort(/* 匿名排序回调：按登场波次升序（a.wave - b.wave）；仅影响展示顺序。 */ function(a, b){ return a.wave - b.wave; });
   return out;
 }
 /* ══════════════════════════════════════════════════════════════════════════
@@ -1339,26 +1303,16 @@ function showEndlessIntro(){
  *  毒素储备→BUFFS.dotAdd+0.25。除维修/护盾/档案外均可叠加；购买仍会在购买前检查金币并 goldSub 扣款。
  */
 var SHOP_POOL = [
-  // 紧急维修 apply（无参无返回）：hp=min(MAXHP,hp+3)，购买即回 3 点基地血，不超上限。
-  { name:'🔧 紧急维修',   desc:'基地立刻回 3 点血',              cost:80,  apply:function(){ hp = Math.min(MAXHP, hp + 3); } },
-  // 能量护盾 apply（无参无返回）：BUFFS.shieldHP 加 4 点，漏怪时先扣护盾。
-  { name:'🛡 能量护盾',   desc:'获得 4 点基地护盾',              cost:120, apply:function(){ BUFFS.shieldHP = (BUFFS.shieldHP || 0) + 4; } },
-  // 战术档案 apply（无参无返回）：随机取一张 BUFF_POOL 卡交给 grantCard()（计入所得卡且可触发套装）。
-  { name:'🎴 战术档案',   desc:'立刻随机获得 1 张强化卡',        cost:200, apply:function(){ grantCard(BUFF_POOL[Math.floor(Math.random() * BUFF_POOL.length)]); } },
-  // 军火补给 apply（无参无返回）：BUFFS.dmg += 0.08，全塔伤害倍率永久叠加 +8%。
-  { name:'🛒 军火补给',   desc:'全塔伤害 +8%（可叠加）',         cost:350, apply:function(){ BUFFS.dmg += 0.08; } },
-  // 超频模块 apply（无参无返回）：BUFFS.rate += 0.08，全塔攻速倍率永久叠加 +8%。
-  { name:'⚡ 超频模块',   desc:'全塔攻速 +8%（可叠加）',         cost:350, apply:function(){ BUFFS.rate += 0.08; } },
-  // 雷达组网 apply（无参无返回）：BUFFS.range += 0.08，全塔射程倍率永久叠加 +8%。
-  { name:'📡 雷达组网',   desc:'全塔射程 +8%（可叠加）',         cost:280, apply:function(){ BUFFS.range += 0.08; } },
-  // 腐蚀弹头 apply（无参无返回）：BUFFS.pierceAdd 加 0.15 并无视护甲比例封顶 1。
-  { name:'🧪 腐蚀弹头',   desc:'无视护甲 +15%（可叠加）',        cost:300, apply:function(){ BUFFS.pierceAdd = Math.min(1, (BUFFS.pierceAdd || 0) + 0.15); } },
-  // 投资合约 apply（无参无返回）：BUFFS.interest += 0.06，每波结束利息比例 +6%。
-  { name:'💰 投资合约',   desc:'每波利息 +6%（可叠加）',         cost:400, apply:function(){ BUFFS.interest += 0.06; } },
-  // 寒流预置 apply（无参无返回）：BUFFS.slowAdd += 0.20，减速持续时间比例 +20%。
-  { name:'❄ 寒流预置',    desc:'减速持续时间 +20%（可叠加）',    cost:260, apply:function(){ BUFFS.slowAdd += 0.20; } },
-  // 毒素储备 apply（无参无返回）：BUFFS.dotAdd += 0.25，毒伤乘区 +25%。
-  { name:'☣ 毒素储备',    desc:'中毒伤害 +25%（可叠加）',        cost:300, apply:function(){ BUFFS.dotAdd += 0.25; } }
+  { name:'🔧 紧急维修',   desc:'基地立刻回 3 点血',              cost:80,  apply:/* 紧急维修 apply（无参无返回）：hp=min(MAXHP,hp+3)，购买即回 3 点基地血，不超上限。 */ function(){ hp = Math.min(MAXHP, hp + 3); } },
+  { name:'🛡 能量护盾',   desc:'获得 4 点基地护盾',              cost:120, apply:/* 能量护盾 apply（无参无返回）：BUFFS.shieldHP 加 4 点，漏怪时先扣护盾。 */ function(){ BUFFS.shieldHP = (BUFFS.shieldHP || 0) + 4; } },
+  { name:'🎴 战术档案',   desc:'立刻随机获得 1 张强化卡',        cost:200, apply:/* 战术档案 apply（无参无返回）：随机取一张 BUFF_POOL 卡交给 grantCard()（计入所得卡且可触发套装）。 */ function(){ grantCard(BUFF_POOL[Math.floor(Math.random() * BUFF_POOL.length)]); } },
+  { name:'🛒 军火补给',   desc:'全塔伤害 +8%（可叠加）',         cost:350, apply:/* 军火补给 apply（无参无返回）：BUFFS.dmg += 0.08，全塔伤害倍率永久叠加 +8%。 */ function(){ BUFFS.dmg += 0.08; } },
+  { name:'⚡ 超频模块',   desc:'全塔攻速 +8%（可叠加）',         cost:350, apply:/* 超频模块 apply（无参无返回）：BUFFS.rate += 0.08，全塔攻速倍率永久叠加 +8%。 */ function(){ BUFFS.rate += 0.08; } },
+  { name:'📡 雷达组网',   desc:'全塔射程 +8%（可叠加）',         cost:280, apply:/* 雷达组网 apply（无参无返回）：BUFFS.range += 0.08，全塔射程倍率永久叠加 +8%。 */ function(){ BUFFS.range += 0.08; } },
+  { name:'🧪 腐蚀弹头',   desc:'无视护甲 +15%（可叠加）',        cost:300, apply:/* 腐蚀弹头 apply（无参无返回）：BUFFS.pierceAdd 加 0.15 并无视护甲比例封顶 1。 */ function(){ BUFFS.pierceAdd = Math.min(1, (BUFFS.pierceAdd || 0) + 0.15); } },
+  { name:'💰 投资合约',   desc:'每波利息 +6%（可叠加）',         cost:400, apply:/* 投资合约 apply（无参无返回）：BUFFS.interest += 0.06，每波结束利息比例 +6%。 */ function(){ BUFFS.interest += 0.06; } },
+  { name:'❄ 寒流预置',    desc:'减速持续时间 +20%（可叠加）',    cost:260, apply:/* 寒流预置 apply（无参无返回）：BUFFS.slowAdd += 0.20，减速持续时间比例 +20%。 */ function(){ BUFFS.slowAdd += 0.20; } },
+  { name:'☣ 毒素储备',    desc:'中毒伤害 +25%（可叠加）',        cost:300, apply:/* 毒素储备 apply（无参无返回）：BUFFS.dotAdd += 0.25，毒伤乘区 +25%。 */ function(){ BUFFS.dotAdd += 0.25; } }
 ];
 /* 当前商店的随机库存（最多 4 件，每件带 sold 标记，卖光后刷新）*/
 // rollShop() 逐项不放回抽取，每项是拷贝 {name,desc,cost,apply,sold}。
@@ -1387,9 +1341,7 @@ function renderShop(){
   var el = document.getElementById('buffList');
   el.innerHTML = '<div style="font-size:13.5px;font-weight:700;color:#8ff0ff;text-align:center;margin-bottom:4px;">🛒 波间商店 · 第 ' + wave + ' 波</div>'
     + '<div style="font-size:11px;color:#a894d8;text-align:center;margin-bottom:7px;">当前金币 ' + goldText() + '　（物价随波次上涨，囤钱没有额外收益）</div>';
-  // 匿名遍历回调：为每个库存商品生成一个按钮，price 按当前波次实时计算，can 只控制按钮视觉变淡；
-  // 内部 click 回调在真实购买时重新取价/查余额，避免界面停留期间价格或金币变化造成误扣。
-  shopStock.forEach(function(item){
+  shopStock.forEach(/* 匿名遍历回调：为每个库存商品生成一个按钮，price 按当前波次实时计算，can 只控制按钮视觉变淡； 内部 click 回调在真实购买时重新取价/查余额，避免界面停留期间价格或金币变化造成误扣。 */ function(item){
     var price = shopPrice(item.cost), can = (gold >= price) && !item.sold;
     var btn = document.createElement('button');
     btn.className = 'btn';
@@ -1398,9 +1350,7 @@ function renderShop(){
     btn.innerHTML = '<b>' + item.name + '</b><span style="float:right;color:#ffd76a;">'
       + (item.sold ? '已售罄' : (price + ' 金')) + '</span>'
       + '<br><span class="udesc" style="font-size:12px;color:#FBF9FE">' + item.desc + '</span>';
-    // 商品购买点击回调：阻止冒泡；已售直接返回；重新算价并比较金币；成功后扣款、立即应用效果并标已售，
-    // 重算共鸣/刷新 HUD/播金币音效、飘购买文字，再重绘商店（不自动补货，售罄后可刷新）。
-    btn.addEventListener('click', function(ev){
+    btn.addEventListener('click', /* 商品购买点击回调：阻止冒泡；已售直接返回；重新算价并比较金币；成功后扣款、立即应用效果并标已售， 重算共鸣/刷新 HUD/播金币音效、飘购买文字，再重绘商店（不自动补货，售罄后可刷新）。 */ function(ev){
       ev.stopPropagation();
       if (item.sold) return;
       var pr = shopPrice(item.cost);
@@ -1418,8 +1368,7 @@ function renderShop(){
   rf.className = 'btn';
   rf.style.cssText = 'flex:1;padding:10px;font-size:13px;';
   rf.innerHTML = '🔄 刷新商品<br><span style="color:#ffd76a">' + shopPrice(60) + ' 金</span>';
-  // 刷新按钮点击回调：金币不足只提示不回滚；足够时扣 shopPrice(60)、重新 rollShop()、重绘商店并播音效。
-  rf.addEventListener('click', function(ev){
+  rf.addEventListener('click', /* 刷新按钮点击回调：金币不足只提示不回滚；足够时扣 shopPrice(60)、重新 rollShop()、重绘商店并播音效。 */ function(ev){
     ev.stopPropagation();
     var pr = shopPrice(60);
     if (gold < pr){ showTip('金币不足'); return; }
@@ -1429,8 +1378,7 @@ function renderShop(){
   lv.className = 'btn';
   lv.style.cssText = 'flex:1;padding:10px;font-size:13px;';
   lv.innerHTML = '🚪 离开商店<br><span style="color:#FBF9FE">回去选强化卡</span>';
-  // 离开商店点击回调：关闭当前弹层后以 reuse=true 返回原来的三张强化卡（绝不重新抽卡，保留玩家已看到的选择）。
-  lv.addEventListener('click', function(ev){
+  lv.addEventListener('click', /* 离开商店点击回调：关闭当前弹层后以 reuse=true 返回原来的三张强化卡（绝不重新抽卡，保留玩家已看到的选择）。 */ function(ev){
     ev.stopPropagation();
     closeBuffPanel();
     showBuffChoices(undefined, true);   /* 回去看**原来那 3 张**，绝不重抽*/
@@ -1445,8 +1393,7 @@ function renderShop(){
 function openShop(){
   running = false; paused = true;
   setSkipBtnVisible(false);           /* 商店面板不算选卡状态（防止借此刷金币） */
-  // 匿名 every 回调：只要发现一件未售罄商品就返回 false，表示仍需保留库存；空库存/全售罄时才整轮补货。
-  if (!shopStock.length || shopStock.every(function(i2){ return i2.sold; })) rollShop();
+  if (!shopStock.length || shopStock.every(/* 匿名 every 回调：只要发现一件未售罄商品就返回 false，表示仍需保留库存；空库存/全售罄时才整轮补货。 */ function(i2){ return i2.sold; })) rollShop();
   renderShop();
   tdOvShow('buffOv');                 /* 商店（复用 #buffOv）淡入 */
 }
@@ -1460,31 +1407,23 @@ function openShop(){
  * 必选一张后累积；pactReset() 在无尽开局清零。改效果须同步 desc 与 manual.md。
  */
 var PACT_POOL = [
-  // 血祭契约 apply（无参无返回）：PACT.hp*=1.25（敌血+25%）且 PACT.gold+=0.30（金币+30%）。
   { name:'🩸 血祭契约', desc:'敌人血量 +25%　｜　你的击杀金币 +30%',
-    apply:function(){ PACT.hp *= 1.25; PACT.gold += 0.30; } },
-  // 钢铁契约 apply（无参无返回）：PACT.armor+=0.12（敌方加护甲）且 BUFFS.shieldHP+=3（立即得护盾）。
+    apply:/* 血祭契约 apply（无参无返回）：PACT.hp*=1.25（敌血+25%）且 PACT.gold+=0.30（金币+30%）。 */ function(){ PACT.hp *= 1.25; PACT.gold += 0.30; } },
   { name:'🛡 钢铁契约', desc:'敌人 +12% 护甲　｜　立即获得 3 点基地护盾',
-    apply:function(){ PACT.armor += 0.12; BUFFS.shieldHP = (BUFFS.shieldHP || 0) + 3; } },
-  // 疾风契约 apply（无参无返回）：PACT.speed*=1.10（敌人加速）且 BUFFS.rate+=0.10（全塔攻速）。
+    apply:/* 钢铁契约 apply（无参无返回）：PACT.armor+=0.12（敌方加护甲）且 BUFFS.shieldHP+=3（立即得护盾）。 */ function(){ PACT.armor += 0.12; BUFFS.shieldHP = (BUFFS.shieldHP || 0) + 3; } },
   { name:'💨 疾风契约', desc:'敌人速度 +10%　｜　全塔攻速 +10%',
-    apply:function(){ PACT.speed *= 1.10; BUFFS.rate += 0.10; } },
-  // 兽潮契约 apply（无参无返回）：PACT.count*=1.25（每波数量倍率）且 BUFFS.dmg+=0.18（全塔伤害）。
+    apply:/* 疾风契约 apply（无参无返回）：PACT.speed*=1.10（敌人加速）且 BUFFS.rate+=0.10（全塔攻速）。 */ function(){ PACT.speed *= 1.10; BUFFS.rate += 0.10; } },
   { name:'🐜 兽潮契约', desc:'敌人数量 +25%　｜　全塔伤害 +18%',
-    apply:function(){ PACT.count *= 1.25; BUFFS.dmg += 0.18; } },
-  // 悬赏契约 apply（无参无返回）：PACT.bossEvery=8（BOSS 间隔提前到 8 波）且 PACT.gold+=1.0（金币翻倍）。
+    apply:/* 兽潮契约 apply（无参无返回）：PACT.count*=1.25（每波数量倍率）且 BUFFS.dmg+=0.18（全塔伤害）。 */ function(){ PACT.count *= 1.25; BUFFS.dmg += 0.18; } },
   { name:'👑 悬赏契约', desc:'BOSS 改为每 8 波登场（提前）　｜　击杀金币翻倍',
-    apply:function(){ PACT.bossEvery = 8; PACT.gold += 1.0; } },
-  // 贪婪契约 apply（无参无返回）：PACT.gold+=0.80 且 PACT.hp*=1.20（金币收益更高但敌人更肉）。
+    apply:/* 悬赏契约 apply（无参无返回）：PACT.bossEvery=8（BOSS 间隔提前到 8 波）且 PACT.gold+=1.0（金币翻倍）。 */ function(){ PACT.bossEvery = 8; PACT.gold += 1.0; } },
   { name:'💰 贪婪契约', desc:'击杀金币 +80%　｜　敌人血量 +20%',
-    apply:function(){ PACT.gold += 0.80; PACT.hp *= 1.20; } },
-  // 苦行契约 apply（无参无返回）：PACT.gold=max(0.2,原值-0.30) 并调用 grantCard() 随机发两张强化卡。
+    apply:/* 贪婪契约 apply（无参无返回）：PACT.gold+=0.80 且 PACT.hp*=1.20（金币收益更高但敌人更肉）。 */ function(){ PACT.gold += 0.80; PACT.hp *= 1.20; } },
   { name:'⛓ 苦行契约', desc:'击杀金币 -30%　｜　立即获得 2 张随机强化卡',
-    apply:function(){ PACT.gold = Math.max(0.2, PACT.gold - 0.30);
+    apply:/* 苦行契约 apply（无参无返回）：PACT.gold=max(0.2,原值-0.30) 并调用 grantCard() 随机发两张强化卡。 */ function(){ PACT.gold = Math.max(0.2, PACT.gold - 0.30);
       for (var pi = 0; pi < 2; pi++) grantCard(BUFF_POOL[Math.floor(Math.random() * BUFF_POOL.length)]); } },
-  // 破军契约 apply（无参无返回）：PACT.hp*=1.15 且 BUFFS.crit+=0.12（敌血更高但全塔暴击率提高）。
   { name:'⚔ 破军契约', desc:'敌人血量 +15%　｜　你的暴击率 +12%',
-    apply:function(){ PACT.hp *= 1.15; BUFFS.crit += 0.12; } }
+    apply:/* 破军契约 apply（无参无返回）：PACT.hp*=1.15 且 BUFFS.crit+=0.12（敌血更高但全塔暴击率提高）。 */ function(){ PACT.hp *= 1.15; BUFFS.crit += 0.12; } }
 ];
 
 /* ================= 共鸣系统（核心原创机制）=================
@@ -1600,9 +1539,7 @@ function resonanceOf(t){
   }
   /* ===== 四元素共鸣（上限：一座塔最多连 4 座）=====
      中心塔的上下左右四座都存在、元素互不相同、且都不是辅助塔 → 触发四元素共鸣。 */
-  // 匿名立即执行函数（IIFE）：立即扫描并写 res，不对外暴露 q/list/seen 临时量；用 return 提前退出
-  // “缺邻座/含辅助/元素重复”的情况，成立时按排序后的四元素组合写入对应加成与标签。
-  (function(){
+  (/* 匿名立即执行函数（IIFE）：立即扫描并写 res，不对外暴露 q/list/seen 临时量；用 return 提前退出 “缺邻座/含辅助/元素重复”的情况，成立时按排序后的四元素组合写入对应加成与标签。 */ function(){
     var q = [towerAt(t.c - 1, t.r), towerAt(t.c + 1, t.r), towerAt(t.c, t.r - 1), towerAt(t.c, t.r + 1)];
     for (var qi = 0; qi < 4; qi++) if (!q[qi] || q[qi].elem === 'support') return;
     var list = [t.elem, q[0].elem, q[1].elem, q[2].elem, q[3].elem];
@@ -1629,8 +1566,7 @@ function resonanceOf(t){
       res.dmgMul += 0.75; res.rateMul += 0.20; res.tags.push('🌌四元素共鸣');   /* 其余组合的保底收益 */
     }
   })();
-  // 匿名去重回调：值 v 在当前数组 a 中第一次出现的位置等于自身索引 i 才保留；保持首次出现顺序。
-  res.tags = res.tags.filter(function(v, i, a){ return a.indexOf(v) === i; });
+  res.tags = res.tags.filter(/* 匿名去重回调：值 v 在当前数组 a 中第一次出现的位置等于自身索引 i 才保留；保持首次出现顺序。 */ function(v, i, a){ return a.indexOf(v) === i; });
   res.dmgMul = Math.round(res.dmgMul * 100) / 100;
   return res;
 }

@@ -7,6 +7,8 @@
  * 改版注意：加塔、改共鸣命名/保底或图鉴分组时，先更新真实期望；不要删掉“重复元素/含辅助不触发”或保底路径断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：四元素共鸣 + 共鸣组合全枚举 + 图鉴树状分组
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -49,7 +51,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var R = global.window.__R;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 枚举数量：调用 resoAllCombos(2/3/4) 得 c2/c3/c4，长度必须分别 21/35/35（7 种攻击塔取 2/3/4 的组合数；四元素为单塔最多四邻上限）。合计 c2+c3+c4+2 特殊（同元素共振、增幅场）=93。buildResoNamed() 后从 RESO_NAMED() 取表：c2 每项 list 排序后 join('+') 作键，21 种全部有专属名（缺项进 missTwo）；统计 c3/c4 具名数要求 ≥12≥8；resoNameOf 返回 [名称,说明]，火冰='热震'、火冰雷='元素风暴'、火冰物理狙击='绝对猎杀'，未具名 thunder/poison/mortar/phys 名称匹配 /四元素共鸣/ 且说明匹配 /伤害/（走保底）。
 console.log('=== ① 组合枚举：把「能组合出来的」全部列全 ===');
@@ -75,7 +77,7 @@ ok(/四元素共鸣/.test(nUn[0]) && /伤害/.test(nUn[1]), '未具名组合走�
 
 // ② 十字五塔：place(list) 重开第 1 关给 999999 金币，在中心 (8,5) 放 list[0]，四邻 (7,5)=list[1]、(9,5)=list[2]、(8,4)=list[3]、(8,6)=list[4]；从 getS().towers 按 c=8/r=5 找中心塔返回（参数 list 的五种元素顺序即四邻分配，找不到返回 null 会让后续抛错暴露建塔失败）。对 ['fire','ice','thunder','sniper','mortar'] 求得 res.tags 至少一项以开头且整串匹配 /元素洪流|灾厄领域|战争矩阵|四元素共鸣/（四元素效果已生效）。对照 place(['fire','fire','thunder','sniper','mortar']) 有重复邻元素、place(['fire','ice','thunder','sniper','support']) 四邻含辅助：两者的 resonanceOf 都不得出现标签（不误触发；辅助走增幅场）。
 console.log('=== ② 四元素共鸣（上限组合）真的能触发 ===');
-function place(list){
+/* place(list)：重开第 1 关并给足金币，在中心 (8,5) 与四邻按 list 顺序放塔，返回中心塔以便检查共鸣 */ function place(list){
   R.startLevel(0); R.setGold(999999);
   /* 中心塔放 (8,5)，四邻各放一种元素 */
   R.addTower(8, 5, list[0]);

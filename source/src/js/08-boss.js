@@ -85,8 +85,7 @@ function silenceNearestTowers(e, count, dur){
     if (!d || d.aura || !d.dmg) continue;            // 辅助塔不攻击，沉默它没有意义
     list.push({ t: t, d: Math.hypot(cx(t.c) - e.x, cy(t.r) - e.y) });
   }
-  list.sort(function(a, b){ return a.d - b.d; });
-  // 上面的匿名排序回调：按距离字段 d（像素）从小到大排；距离相等时保持原顺序（同值返回 0）。
+  list.sort(function(a, b){ return a.d - b.d; }); // 排序回调：按到施放源的距离 d 升序排好让后面取最近的塔，距离相等时保持原顺序
   var n = Math.min(count, list.length);
   for (var k = 0; k < n; k++){
     list[k].t.silencedT = dur;
@@ -423,4 +422,3 @@ function killEnemy(e, idx){
   }
   enemies.splice(idx, 1); updateHud();
 }
-

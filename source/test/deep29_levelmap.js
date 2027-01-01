@@ -6,6 +6,8 @@
  * 改版注意：增删关卡、改路径/波次/难度、重做选关地图时不要放宽路径合法性或直接删掉解锁/锁头显示断言；先确认新设计。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：15 关扩展 + PVZ 风格横滑关卡地图 + 关卡开幕提示（本关新增内容）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -46,7 +48,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 关卡数据：LEVELS.length===15。遍历每关 L（forEach 参数 L 与索引 i）：缺 name/waves/gold/diff/path 记 nameBad；逐路径点 pt（网格 [列,行]）必须在 x0..15、y0..9 内，相邻拐点必须共享同一行或同一列（只允许直角折线），最后一点必须是 (15,9) 基地。对 i>0 要求波数严格大于前一关（waveBad）。保留原 注释：第 9/12/15 关是双入口并下调难度，所以只看 i=6..14 中前后关都不是 path2 的相邻对，diff 必须递增。
 console.log('=== ① 关卡数量与数据完整性（5 → 15 关）===');

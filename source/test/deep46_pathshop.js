@@ -6,6 +6,8 @@
  * 改版注意：生成队列字段名、抽卡随机逻辑、路径数变化时需复核场景；不要固定 Math.random 或允许错误路线来让测试通过。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：① 召唤物/分裂幼体必须走父级那条路（不再乱跑）  ② 退出商店不重抽
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -49,7 +51,7 @@ eval(code);
 var T = global.window.__T;
 // fail 统计失败断言数，ok 会在 ❌ 时自增；最终按 fail 退出。ok(c, m) 的 c 是结果，m 是说明。
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 双入口分裂归属：startLevel(8) 是第 9 关，应有 WAYPOINTS2。手工 spawnEnemy('splitter')，取最后一只敌人 sp 摆到第二条路中点（c/r 是网格坐标）并把 pathIdx=1、wp 设为该路中点前一个航点；killEnemy(sp, index) 应产生 pendingSpawn 里的 spawn2 事件并携带父级 pi=1。
 console.log('=== ① 双入口：召唤物必须走父级那条路（毛毛报「打爆之后乱跑」）===');

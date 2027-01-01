@@ -6,6 +6,8 @@
  * 改版注意：若教学首只怪延迟、无尽存档时机或面板重开逻辑变化，应同步本测试的场景；不要放宽 save/restore 配平或“续玩不提前删档”的断言来掩盖回归。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -45,7 +47,7 @@ function mkEl(tag){
  * save 与 restore 总是成对出现才合法；栈深度为负说明某个 restore 弹掉了外层（例如敌人血条前多恢复一次）。
  * 注意：createElement('canvas').getContext('2d') 也返回同一个 ctx，静态背景缓存层与主画布共用计数器。 */
 var ctxDepth = 0, minCtxDepth = 0, ctxSaves = 0, ctxRestores = 0;
-function resetCtxStats(){ ctxDepth = 0; minCtxDepth = 0; ctxSaves = 0; ctxRestores = 0; }
+/* resetCtxStats()：把画布 save/restore 栈深与调用次数清零，供每个测例开始前重置统计 */ function resetCtxStats(){ ctxDepth = 0; minCtxDepth = 0; ctxSaves = 0; ctxRestores = 0; }
 var ctx = new Proxy({}, { get:function(t,k){
   if (k === 'save') return function(){ ctxDepth++; ctxSaves++; };
   if (k === 'restore') return function(){
@@ -85,9 +87,9 @@ process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e
 try { eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var t0 = 5e6;
-function step(n){ for (var i = 0; i < n; i++){ t0 += 16.7; T.frame(t0); } }
+/* step(n)：把帧时钟 t0 每次加 16.7ms 并调用 T.frame(t0) 推进 n 帧，无返回值 */ function step(n){ for (var i = 0; i < n; i++){ t0 += 16.7; T.frame(t0); } }
 // 模拟点击 #sel 面板按钮的真实 click 委托：ds 是按钮 dataset（如 {spec:'dmg'} / {up:'1'} / {sell:'1'}）。
 function fireSel(ds){
   var h = T.el('sel')._handlers['click'];
@@ -173,7 +175,7 @@ console.log('=== ⑤ 选关无尽入口 id 唯一 ===');
 T.showLevels();
 var wrap = T.el('lvList');
 var idCount = {};
-function walkIds(node){
+/* walkIds(node)：深度遍历假 DOM 子树，把每个节点的 id 出现次数累加到 idCount，用于检查重复 id */ function walkIds(node){
   if (!node) return;
   if (node.id) idCount[node.id] = (idCount[node.id] || 0) + 1;
   var kids = node.children || [];

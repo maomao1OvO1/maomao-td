@@ -9,9 +9,7 @@
  *   全局正则替换要注意 lastIndex；文件头必须保持块注释，build.js 会截掉第一个块注释结束符及之前的内容；
  *   删掉本文件并移除 index.html 中的引用即可关闭这一层，其余代码无需改动。
  */
-/* 整个像素层包在 IIFE（立即调用函数表达式：定义后立刻执行，只执行一次）里，避免把
- * SHAPES、缓存等内部名字漏到全局；仅通过末尾 window.PXI 对外公开指定接口。 */
-(function(){
+(/* 整个像素层包在 IIFE（立即调用函数表达式：定义后立刻执行，只执行一次）里，避免把 SHAPES、缓存等内部名字漏到全局；仅通过末尾 window.PXI 对外公开指定接口。 */ function(){
 'use strict';
 
 /* ── 图标几何：统一画在 24×24 坐标系里（中心 0,0，半径 ~11），下面再像素化 ── */
@@ -24,15 +22,13 @@
  *   别超出 20×20 像素网格，否则会被裁切。 */
 var SHAPES = {
   /* 九座塔 */
-  /* 火焰：顶部尖、底部圆的外焰轮廓，内部再画一枚小水滴状内焰。 */
-  fire: function(c){
+  fire: /* 火焰：顶部尖、底部圆的外焰轮廓，内部再画一枚小水滴状内焰。 */ function(c){
     c.moveTo(0,-11); c.quadraticCurveTo(6.5,-4, 6,2.5);
     c.quadraticCurveTo(5.5,8.5, 0,9.5); c.quadraticCurveTo(-5.5,8.5, -6,2.5);
     c.quadraticCurveTo(-6.5,-4, 0,-11); c.closePath();
     c.moveTo(0,-3); c.quadraticCurveTo(2.8,1.5, 0,6.2); c.quadraticCurveTo(-2.8,1.5, 0,-3); c.closePath();
   },
-  /* 冰：六辐雪花。循环 i=0..5、每 60° 画一条主轴，并在半径 4.5 与 8 处各画一对斜分叉。 */
-  ice: function(c){
+  ice: /* 冰：六辐雪花。循环 i=0..5、每 60° 画一条主轴，并在半径 4.5 与 8 处各画一对斜分叉。 */ function(c){
     for (var i=0;i<6;i++){ var a=i*Math.PI/3, dx=Math.cos(a), dy=Math.sin(a);
       c.moveTo(0,0); c.lineTo(dx*11,dy*11);
       c.moveTo(dx*4.5,dy*4.5); c.lineTo(dx*4.5-dy*3.2, dy*4.5+dx*3.2);
@@ -41,145 +37,109 @@ var SHAPES = {
       c.moveTo(dx*8,dy*8);   c.lineTo(dx*8+dy*2.4, dy*8-dx*2.4);
     }
   },
-  /* 闪电：上部宽、折向右再劈向左下的单个闭合闪电多边形。 */
-  bolt: function(c){
+  bolt: /* 闪电：上部宽、折向右再劈向左下的单个闭合闪电多边形。 */ function(c){
     c.moveTo(-2,-11); c.lineTo(7.5,-11); c.lineTo(2.5,-2.5);
     c.lineTo(8.5,-2.5); c.lineTo(-4.5,11); c.lineTo(0.5,1.5); c.lineTo(-6,1.5); c.closePath();
   },
-  /* 毒：圆顶骷髅/毒瓶轮廓加下齿，内部两个小圆像眼窝；用六个坐标组成主体。 */
-  poison: function(c){
+  poison: /* 毒：圆顶骷髅/毒瓶轮廓加下齿，内部两个小圆像眼窝；用六个坐标组成主体。 */ function(c){
     c.moveTo(-8,-2.5); c.quadraticCurveTo(-8,-11, 0,-11); c.quadraticCurveTo(8,-11, 8,-2.5);
     c.lineTo(8,3.5); c.lineTo(4.5,3.5); c.lineTo(4.5,7.5);
     c.lineTo(-4.5,7.5); c.lineTo(-4.5,3.5); c.lineTo(-8,3.5); c.closePath();
     c.moveTo(-1.2,-4.2); c.arc(-3.6,-4.2,2.4,0,6.284);
     c.moveTo(6,-4.2);    c.arc(3.6,-4.2,2.4,0,6.284);
   },
-  /* 物理：一把锤子，上面横向矩形锤头，下面窄竖矩形锤柄。 */
-  phys: function(c){ c.rect(-10,-9.5,20,7.5); c.rect(-2.5,-2,5,11.5); },
-  /* 辅助：盾形外轮廓，中间加号（十字两笔）表示增益光环。盾形与 shield 的轮廓相近。 */
-  aura: function(c){
+  phys: /* 物理：一把锤子，上面横向矩形锤头，下面窄竖矩形锤柄。 */ function(c){ c.rect(-10,-9.5,20,7.5); c.rect(-2.5,-2,5,11.5); },
+  aura: /* 辅助：盾形外轮廓，中间加号（十字两笔）表示增益光环。盾形与 shield 的轮廓相近。 */ function(c){
     c.moveTo(0,-11); c.lineTo(9,-7.5); c.lineTo(9,1);
     c.quadraticCurveTo(9,8, 0,11); c.quadraticCurveTo(-9,8, -9,1);
     c.lineTo(-9,-7.5); c.closePath();
     c.moveTo(-2.4,-1); c.lineTo(2.4,-1); c.moveTo(0,-3.4); c.lineTo(0,1.4);
   },
-  /* 狙击：瞄准准星——两个同心圆、中心一小圆点，以及穿过圆心向上下左右伸出的十字刻线。 */
-  snipe: function(c){
+  snipe: /* 狙击：瞄准准星——两个同心圆、中心一小圆点，以及穿过圆心向上下左右伸出的十字刻线。 */ function(c){
     c.moveTo(7.5,0); c.arc(0,0,7.5,0,6.284);
     c.moveTo(11,0);  c.arc(0,0,11,0,6.284);
     c.moveTo(-11.5,0); c.lineTo(-5,0); c.moveTo(5,0); c.lineTo(11.5,0);
     c.moveTo(0,-11.5); c.lineTo(0,-5); c.moveTo(0,5); c.lineTo(0,11.5);
     c.moveTo(1.6,0); c.arc(0,0,1.6,0,6.284);
   },
-  /* 迫击炮/炸弹：上半圆顶、下方直筒的弹体剪影，腰部一条横线代表引信分界。 */
-  bomb: function(c){
+  bomb: /* 迫击炮/炸弹：上半圆顶、下方直筒的弹体剪影，腰部一条横线代表引信分界。 */ function(c){
     c.moveTo(0,-11); c.quadraticCurveTo(5.2,-6.5, 5.2,2.5);
     c.lineTo(5.2,7.5); c.lineTo(-5.2,7.5); c.lineTo(-5.2,2.5);
     c.quadraticCurveTo(-5.2,-6.5, 0,-11); c.closePath();
     c.moveTo(-8.5,-3.5); c.lineTo(8.5,-3.5);
   },
-  /* 机枪：循环 i=-1、0、1 并排画三枚尖顶子弹/弹药条，每个宽约 4.8、高 17.5。 */
-  mg: function(c){
+  mg: /* 机枪：循环 i=-1、0、1 并排画三枚尖顶子弹/弹药条，每个宽约 4.8、高 17.5。 */ function(c){
     for (var i=-1;i<=1;i++){ var x=i*7;
       c.moveTo(x-2.4,-10); c.lineTo(x+2.4,-10); c.lineTo(x+2.4,1.5);
       c.lineTo(x,7.5); c.lineTo(x-2.4,1.5); c.closePath();
     }
   },
   /* 界面通用 */
-  /* 金币：两个同心圆，外圈像硬币边缘、内圈增加币面层次。 */
-  coin:  function(c){ c.moveTo(11,0); c.arc(0,0,11,0,6.284); c.moveTo(5,0); c.arc(0,0,5,0,6.284); },
-  /* 星：从圆心向外画 5 片尖芒（半径 0→11），起点从正上方并每次转 2.513 弧度，像五角星芒。 */
-  star:  function(c){ for(var i=0;i<5;i++){ var a=-Math.PI/2+i*2.513;
+  coin:  /* 金币：两个同心圆，外圈像硬币边缘、内圈增加币面层次。 */ function(c){ c.moveTo(11,0); c.arc(0,0,11,0,6.284); c.moveTo(5,0); c.arc(0,0,5,0,6.284); },
+  star:  /* 星：从圆心向外画 5 片尖芒（半径 0→11），起点从正上方并每次转 2.513 弧度，像五角星芒。 */ function(c){ for(var i=0;i<5;i++){ var a=-Math.PI/2+i*2.513;
              c.moveTo(0,0); c.lineTo(11*Math.cos(a),11*Math.sin(a));
              c.lineTo(11*Math.cos(a+1.257),11*Math.sin(a+1.257)); } },
-  /* 奖杯：上宽下窄的杯身、两侧弧形杯耳、竖直杯脚、底座横线。 */
-  trophy:function(c){ c.moveTo(-7,-10); c.lineTo(7,-10); c.lineTo(5,1); c.lineTo(-5,1); c.closePath();
+  trophy:/* 奖杯：上宽下窄的杯身、两侧弧形杯耳、竖直杯脚、底座横线。 */ function(c){ c.moveTo(-7,-10); c.lineTo(7,-10); c.lineTo(5,1); c.lineTo(-5,1); c.closePath();
              c.moveTo(-7,-8); c.quadraticCurveTo(-12,-6,-7,-1);
              c.moveTo(7,-8);  c.quadraticCurveTo(12,-6,7,-1);
              c.moveTo(0,1); c.lineTo(0,7); c.moveTo(-5,7); c.lineTo(5,7); c.moveTo(-6,10); c.lineTo(6,10); },
-  /* 锁：矩形锁体加向上拱起的 U 形锁梁（未锁图标也沿用此图，仅换颜色）。 */
-  lock:  function(c){ c.rect(-8,-1,16,11);
+  lock:  /* 锁：矩形锁体加向上拱起的 U 形锁梁（未锁图标也沿用此图，仅换颜色）。 */ function(c){ c.rect(-8,-1,16,11);
              c.moveTo(-5,-1); c.lineTo(-5,-6); c.quadraticCurveTo(-5,-11,0,-11);
              c.quadraticCurveTo(5,-11,5,-6); c.lineTo(5,-1); },
-  /* 对勾：三点的折线勾，用于已完成状态。 */
-  check: function(c){ c.moveTo(-10,1); c.lineTo(-3,8); c.lineTo(10,-8); },
-  /* 盾牌：顶部尖角、左右竖边、底部弧收拢的盾形。 */
-  shield:function(c){ c.moveTo(0,-11); c.lineTo(9,-7.5); c.lineTo(9,1);
+  check: /* 对勾：三点的折线勾，用于已完成状态。 */ function(c){ c.moveTo(-10,1); c.lineTo(-3,8); c.lineTo(10,-8); },
+  shield:/* 盾牌：顶部尖角、左右竖边、底部弧收拢的盾形。 */ function(c){ c.moveTo(0,-11); c.lineTo(9,-7.5); c.lineTo(9,1);
              c.quadraticCurveTo(9,8, 0,11); c.quadraticCurveTo(-9,8, -9,1); c.lineTo(-9,-7.5); c.closePath(); },
-  /* 书：展开书本的左右页外轮廓（下缘弧线）与中间竖直书脊。 */
-  book:  function(c){ c.moveTo(0,-8); c.quadraticCurveTo(-5,-10.5,-10,-8.5); c.lineTo(-10,8.5);
+  book:  /* 书：展开书本的左右页外轮廓（下缘弧线）与中间竖直书脊。 */ function(c){ c.moveTo(0,-8); c.quadraticCurveTo(-5,-10.5,-10,-8.5); c.lineTo(-10,8.5);
              c.quadraticCurveTo(-5,6.5,0,9); c.quadraticCurveTo(5,6.5,10,8.5); c.lineTo(10,-8.5);
              c.quadraticCurveTo(5,-10.5,0,-8); c.closePath(); c.moveTo(0,-8); c.lineTo(0,9); },
-  /* 文档：右上折角的矩形页，折角内线画出翻折三角，页身两条横线代表正文。 */
-  page:  function(c){ c.moveTo(-8,-11); c.lineTo(4,-11); c.lineTo(8,-7); c.lineTo(8,11); c.lineTo(-8,11); c.closePath();
+  page:  /* 文档：右上折角的矩形页，折角内线画出翻折三角，页身两条横线代表正文。 */ function(c){ c.moveTo(-8,-11); c.lineTo(4,-11); c.lineTo(8,-7); c.lineTo(8,11); c.lineTo(-8,11); c.closePath();
              c.moveTo(4,-11); c.lineTo(4,-7); c.lineTo(8,-7);
              c.moveTo(-4,-2); c.lineTo(4,-2); c.moveTo(-4,3); c.lineTo(4,3); },
-  /* 日历：矩形页框、顶部横分隔线、左右两个装订环，下面一条日期横线。 */
-  calendar:function(c){ c.rect(-9.5,-7.5,19,16); c.moveTo(-9.5,-2); c.lineTo(9.5,-2);
+  calendar:/* 日历：矩形页框、顶部横分隔线、左右两个装订环，下面一条日期横线。 */ function(c){ c.rect(-9.5,-7.5,19,16); c.moveTo(-9.5,-2); c.lineTo(9.5,-2);
              c.moveTo(-5.5,-11); c.lineTo(-5.5,-7.5); c.moveTo(5.5,-11); c.lineTo(5.5,-7.5);
              c.moveTo(-5,3); c.lineTo(5,3); },
-  /* 学士帽：上面菱形帽顶，下面一条 U 形帽围弧线。 */
-  grad:  function(c){ c.moveTo(0,-10); c.lineTo(11,-4); c.lineTo(0,2); c.lineTo(-11,-4); c.closePath();
+  grad:  /* 学士帽：上面菱形帽顶，下面一条 U 形帽围弧线。 */ function(c){ c.moveTo(0,-10); c.lineTo(11,-4); c.lineTo(0,2); c.lineTo(-11,-4); c.closePath();
              c.moveTo(-6,-0.5); c.lineTo(-6,6); c.quadraticCurveTo(0,9.5,6,6); c.lineTo(6,-0.5); },
-  /* 星图/星系：外圆内数段不规则连线，表示星座。 */
-  galax: function(c){ c.moveTo(11,0); c.arc(0,0,11,0,6.284);
+  galax: /* 星图/星系：外圆内数段不规则连线，表示星座。 */ function(c){ c.moveTo(11,0); c.arc(0,0,11,0,6.284);
              c.moveTo(1.5,-8); c.lineTo(4,4); c.moveTo(1.5,-8); c.lineTo(-4.5,2);
              c.moveTo(-8,-1); c.lineTo(-2,3); c.moveTo(8,6); c.lineTo(3,8); },
-  /* 无穷：左右并排两个半径 5 的圆，圆心分别在 (-5,0)、(5,0)，组成 ♾ 横八轮廓。 */
-  inf:   function(c){ c.moveTo(-1,0); c.arc(-5,0,5,0,6.284);
+  inf:   /* 无穷：左右并排两个半径 5 的圆，圆心分别在 (-5,0)、(5,0)，组成 ♾ 横八轮廓。 */ function(c){ c.moveTo(-1,0); c.arc(-5,0,5,0,6.284);
              c.moveTo(9,0); c.arc(5,0,5,0,6.284); },
-  /* 云/天气：两个不等大的圆弧云团加底部水平线。 */
-  cloud: function(c){ c.moveTo(-4,-1); c.arc(-4,-3,4.5,0,6.284);
+  cloud: /* 云/天气：两个不等大的圆弧云团加底部水平线。 */ function(c){ c.moveTo(-4,-1); c.arc(-4,-3,4.5,0,6.284);
              c.moveTo(2,-2); c.arc(2,-3,5.5,0,6.284);
              c.moveTo(-11,3); c.lineTo(9,3); },
-  /* 保存/存储：软盘外框、下方标签面板和上方缺口的滑片轮廓。 */
-  disk:  function(c){ c.rect(-11,-11,22,22); c.rect(-5,-2,10,11);
+  disk:  /* 保存/存储：软盘外框、下方标签面板和上方缺口的滑片轮廓。 */ function(c){ c.rect(-11,-11,22,22); c.rect(-5,-2,10,11);
              c.moveTo(-6,-11); c.lineTo(-6,-5); c.lineTo(6,-5); c.lineTo(6,-11); },
-  /* 购物车：左边把手折到车斗，右开口的车篮线条与两个小圆轮。 */
-  cart:  function(c){ c.moveTo(-11,-8); c.lineTo(-7,-8); c.lineTo(-3,4); c.lineTo(8,4);
+  cart:  /* 购物车：左边把手折到车斗，右开口的车篮线条与两个小圆轮。 */ function(c){ c.moveTo(-11,-8); c.lineTo(-7,-8); c.lineTo(-3,4); c.lineTo(8,4);
              c.lineTo(11,-4); c.lineTo(-6,-4);
              c.moveTo(1.6,8); c.arc(0,8,1.6,0,6.284); c.moveTo(7.6,8); c.arc(6,8,1.6,0,6.284); },
-  /* 地图：矩形地图内的折线路线，以及左上方伸出框外的图钉杆。 */
-  map:   function(c){ c.rect(-10,-8,20,16); c.moveTo(-10,-2.5); c.lineTo(-3.5,-2.5); c.lineTo(-3.5,2.5);
+  map:   /* 地图：矩形地图内的折线路线，以及左上方伸出框外的图钉杆。 */ function(c){ c.rect(-10,-8,20,16); c.moveTo(-10,-2.5); c.lineTo(-3.5,-2.5); c.lineTo(-3.5,2.5);
              c.lineTo(3.5,2.5); c.lineTo(3.5,-2.5); c.lineTo(10,-2.5); c.moveTo(-6,-8); c.lineTo(-6,-11.5); },
-  /* 刷新：一段约 292° 的环形弧线，配左上角折线箭头，表示重新检查/换一批。 */
-  refresh:function(c){ c.moveTo(7,-7); c.arc(0,0,10,-0.9,4.2);
+  refresh:/* 刷新：一段约 292° 的环形弧线，配左上角折线箭头，表示重新检查/换一批。 */ function(c){ c.moveTo(7,-7); c.arc(0,0,10,-0.9,4.2);
              c.moveTo(-8,-7.5); c.lineTo(-7.5,-2.5); c.lineTo(-2.8,-3.6); },
-  /* 设置齿轮：六条向外放射的齿线、外圆轮廓与中心小圆孔。 */
-  gear:  function(c){ for(var i=0;i<6;i++){ var a=i*Math.PI/3+0.26;
+  gear:  /* 设置齿轮：六条向外放射的齿线、外圆轮廓与中心小圆孔。 */ function(c){ for(var i=0;i<6;i++){ var a=i*Math.PI/3+0.26;
              c.moveTo(5.6*Math.cos(a),5.6*Math.sin(a)); c.lineTo(10*Math.cos(a),10*Math.sin(a)); }
              c.moveTo(7.5,0); c.arc(0,0,7.5,0,6.284); c.moveTo(3,0); c.arc(0,0,3,0,6.284); },
-  /* 播放：向右指的三角形，用于继续/开始。 */
-  play:  function(c){ c.moveTo(-6,-9.5); c.lineTo(8.5,0); c.lineTo(-6,9.5); c.closePath(); },
-  /* 暂停：左右两条等高的竖矩形。 */
-  pause: function(c){ c.rect(-7,-9,5,18); c.rect(2,-9,5,18); },
-  /* 帮助：问号的弯钩与竖尾，下方另一点；整体是问号轮廓。 */
-  help:  function(c){ c.moveTo(-4.5,-4.5); c.quadraticCurveTo(-4.5,-9,0,-9);
+  play:  /* 播放：向右指的三角形，用于继续/开始。 */ function(c){ c.moveTo(-6,-9.5); c.lineTo(8.5,0); c.lineTo(-6,9.5); c.closePath(); },
+  pause: /* 暂停：左右两条等高的竖矩形。 */ function(c){ c.rect(-7,-9,5,18); c.rect(2,-9,5,18); },
+  help:  /* 帮助：问号的弯钩与竖尾，下方另一点；整体是问号轮廓。 */ function(c){ c.moveTo(-4.5,-4.5); c.quadraticCurveTo(-4.5,-9,0,-9);
              c.quadraticCurveTo(5,-9,5,-4); c.quadraticCurveTo(5,0.5,0,1.5); c.lineTo(0,5);
              c.moveTo(1.7,8.5); c.arc(0,8.5,1.7,0,6.284); },
-  /* 心：左右对称的爱心双瓣与底部收尖，用于支持作者等正向入口。 */
-  heart: function(c){ c.moveTo(0,9); c.quadraticCurveTo(-11,1,-11,-4);
+  heart: /* 心：左右对称的爱心双瓣与底部收尖，用于支持作者等正向入口。 */ function(c){ c.moveTo(0,9); c.quadraticCurveTo(-11,1,-11,-4);
              c.quadraticCurveTo(-11,-10,-5.5,-10); c.quadraticCurveTo(-1.5,-10,0,-5);
              c.quadraticCurveTo(1.5,-10,5.5,-10); c.quadraticCurveTo(11,-10,11,-4);
              c.quadraticCurveTo(11,1,0,9); },
-  /* 波次：上方水滴/浪花状弧线，下方一根底线横线。 */
-  wave:  function(c){ c.moveTo(0,-9); c.quadraticCurveTo(6,-2,0,5); c.quadraticCurveTo(-6,-2,0,-9);
+  wave:  /* 波次：上方水滴/浪花状弧线，下方一根底线横线。 */ function(c){ c.moveTo(0,-9); c.quadraticCurveTo(6,-2,0,5); c.quadraticCurveTo(-6,-2,0,-9);
              c.moveTo(0,5); c.lineTo(0,11); c.moveTo(-6,11); c.lineTo(6,11); },
-  /* 主动技能：四方向短光芒（上下左右各一短线）加一个圆环，表示可释放的技能脉冲。 */
-  skill: function(c){ for(var i=0;i<4;i++){ var a=i*Math.PI/2;
+  skill: /* 主动技能：四方向短光芒（上下左右各一短线）加一个圆环，表示可释放的技能脉冲。 */ function(c){ for(var i=0;i<4;i++){ var a=i*Math.PI/2;
              c.moveTo(9*Math.cos(a),9*Math.sin(a)); c.lineTo(11.5*Math.cos(a),11.5*Math.sin(a)); }
              c.moveTo(7,0); c.arc(0,0,7,0,6.284); },
-  /* 卡牌：竖直矩形卡片边框，内部三条横线（最后一条略短）代表卡面说明。 */
-  card:  function(c){ c.rect(-8,-11,16,22); c.moveTo(-4,-5); c.lineTo(4,-5); c.moveTo(-4,0); c.lineTo(4,0); c.moveTo(-4,5); c.lineTo(2,5); },
-  /* 骰子/随机：方框内两个点（左上与右下）表示随机选项或换牌。 */
-  dice:  function(c){ c.rect(-9,-9,18,18); c.moveTo(-3.5,-3.5); c.arc(-3.5,-3.5,1.8,0,6.284);
+  card:  /* 卡牌：竖直矩形卡片边框，内部三条横线（最后一条略短）代表卡面说明。 */ function(c){ c.rect(-8,-11,16,22); c.moveTo(-4,-5); c.lineTo(4,-5); c.moveTo(-4,0); c.lineTo(4,0); c.moveTo(-4,5); c.lineTo(2,5); },
+  dice:  /* 骰子/随机：方框内两个点（左上与右下）表示随机选项或换牌。 */ function(c){ c.rect(-9,-9,18,18); c.moveTo(-3.5,-3.5); c.arc(-3.5,-3.5,1.8,0,6.284);
              c.moveTo(5.3,3.5); c.arc(3.5,3.5,1.8,0,6.284); },
-  /* 加号：横竖两条等长交叉线，用于获得/增益。 */
-  plus:  function(c){ c.moveTo(-9,0); c.lineTo(9,0); c.moveTo(0,-9); c.lineTo(0,9); },
-  /* 上升：尖端向上的实心三角。 */
-  up:    function(c){ c.moveTo(0,-9); c.lineTo(8,2); c.lineTo(-8,2); c.closePath(); },
-  /* 下降：尖端向下的实心倒三角，警示用。 */
-  down:  function(c){ c.moveTo(0,9); c.lineTo(8,-2); c.lineTo(-8,-2); c.closePath(); }
+  plus:  /* 加号：横竖两条等长交叉线，用于获得/增益。 */ function(c){ c.moveTo(-9,0); c.lineTo(9,0); c.moveTo(0,-9); c.lineTo(0,9); },
+  up:    /* 上升：尖端向上的实心三角。 */ function(c){ c.moveTo(0,-9); c.lineTo(8,2); c.lineTo(-8,2); c.closePath(); },
+  down:  /* 下降：尖端向下的实心倒三角，警示用。 */ function(c){ c.moveTo(0,9); c.lineTo(8,-2); c.lineTo(-8,-2); c.closePath(); }
 };
 
 /* ── emoji → 图标名（覆盖游戏里实际用到的全部）── */
@@ -282,13 +242,8 @@ var COLOR = {
 function colorOf(name){ return COLOR[name] || '#bb9cff'; }
 
 /* ── DOM 替换 ── */
-/* KEYS/RE 是预编译的 emoji 匹配器：KEYS 把 MAP 的键按长度从长到短排，保证带变体选择符的
- * 长序列先匹配，不被它的短前缀截胡；构建 RE 时逐字符转义正则元字符。RE 带 g 标志供 test/
- * split 复用，二者都会改动 lastIndex，所以每次 test 前和整批处理结束都要手动归零，否则
- * 会从错误位置继续匹配、漏图标。匿名排序/转义回调分别负责长度降序和转义；KEYS 和 RE
- * 都在加载时确定，改 MAP 后需重新加载页面。 */
-var KEYS = Object.keys(MAP).sort(function(a,b){ return b.length - a.length; });
-var RE = new RegExp('(' + KEYS.map(function(k){ return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }).join('|') + ')', 'g');
+var KEYS = Object.keys(MAP).sort(/* KEYS/RE 是预编译的 emoji 匹配器：KEYS 把 MAP 的键按长度从长到短排，保证带变体选择符的 长序列先匹配，不被它的短前缀截胡；构建 RE 时逐字符转义正则元字符。RE 带 g 标志供 test/ split 复用，二者都会改动 lastIndex，所以每次 test 前和整批处理结束都要手动归零，否则 会从错误位置继续匹配、漏图标。匿名排序/转义回调分别负责长度降序和转义；KEYS 和 RE 都在加载时确定，改 MAP 后需重新加载页面。 */ function(a,b){ return b.length - a.length; });
+var RE = new RegExp('(' + KEYS.map(/* 转义正则元字符：把 k 中的 . * + ? 等特殊字符前加反斜杠，供动态 RegExp 匹配使用 */ function(k){ return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }).join('|') + ')', 'g');
 
 /* 把一段 DOM 子树里文本节点的 emoji 替换为像素图标。
  * @param {Node} root 扫描根节点（通常是 body 或当次新插入的节点）；为空则直接返回
@@ -371,9 +326,7 @@ function pxSchedule(root){
 function boot(){
   try { pxify(document.body); } catch(e){}
   if (typeof MutationObserver === 'undefined') return;
-  /* MutationObserver 的回调：参数 muts 是本批 DOM 变更记录数组；只处理 childList 新增节点，
-   * 每个节点独立 try/catch 立即 pxify，避免等下一帧露出 emoji。无返回值。 */
-  var mo = new MutationObserver(function(muts){
+  var mo = new MutationObserver(/* MutationObserver 的回调：参数 muts 是本批 DOM 变更记录数组；只处理 childList 新增节点， 每个节点独立 try/catch 立即 pxify，避免等下一帧露出 emoji。无返回值。 */ function(muts){
     /* 同步替换：如果攒到下一帧再替换，游戏卡顿（帧率掉到 10fps）时 emoji 会明显露出 100ms 以上，看起来像「卡一下美术就没了」。同步只处理当次新增的节点，量很小。 */
     for (var i=0;i<muts.length;i++){
       var m = muts[i];

@@ -11,7 +11,7 @@
 // window.onerror 回调（参数：msg 错误信息、src 出错脚本地址、line/col 行列号、err 错误对象）：
 // 在页面顶部创建或复用固定定位的 #__err 红色浮层并写入错误正文与最多 3 行栈；
 // 自身出错全部吞掉，返回 false 表示不吞浏览器默认报错。src 参数当前未使用。
-window.onerror = function(msg, src, line, col, err){
+window.onerror = function(msg, src, line, col, err){ // 全局错误回调：创建或复用 #__err 浮层写入错误与栈，返回 false 不吞浏览器默认报错
   try {
     var d = document.getElementById('__err');
     if (!d){

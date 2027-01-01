@@ -6,6 +6,8 @@
  * 改版注意：词缀效果概率/阈值、速度/爆炸/反伤数值改动要按设计同步；不要删去隐身无法被锁定、远塔不误伤等对照断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：敌人词缀（狂暴/硬化/死亡爆炸/隐匿/反伤/自愈）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -48,10 +50,10 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
-function affByKey(k){ var r = null; T.ENEMY_AFFIXES.forEach(function(a){ if (a.key === k) r = a; }); return r; }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* affByKey(k)：在 ENEMY_AFFIXES 里按 key 查找并返回对应词缀对象，找不到返回 null */ function affByKey(k){ var r = null; T.ENEMY_AFFIXES.forEach(function(a){ if (a.key === k) r = a; }); return r; }
 var REAL_RANDOM = Math.random;
-function noCrit(){ Math.random = function(){ return 0.999; }; }
+/* noCrit()：把 Math.random 固定返回 0.999，让后续测试不走暴击随机分支；覆盖全局随机源 */ function noCrit(){ Math.random = function(){ return 0.999; }; }
 // 手工敌人构造器 mkE(x,y,over)：像素坐标、默认 normal/10 万血/速度 100/无甲/不可清/未减速，补上词缀相关字段 auraF:1、chargingT:0、sprinting:false、totalPath:10000、aff:null、hidden:false、stealthT:4.5，over 为要覆盖的字段对象。它不经过 spawnEnemy 随机词缀，让每个行为测试用确定输入；缺字段会让某些词缀逻辑读 undefined，字段保持与实怪一致。
 function mkE(x, y, over){
   var e = { type:'normal', x:x, y:y, hp:100000, maxhp:100000, speed:100, gold:10, color:'#FBF9FE', r:11,
@@ -90,7 +92,7 @@ ok(T.getS().enemies[0].aff === null, '分裂幼体不带词缀（避免叠加过
 
 // ③ 狂暴移动：moveDist(aff,hpFrac) 重开无尽设第 20 波、清敌，在 cx(1),cy(1) 手工 push 满/低血敌（maxhp 100000、hp=100000×hpFrac、aff 指定），记录起点后调用 updateEnemies(0.5) 推进半秒，返回欧氏位移像素。rage 满血位移 dFull 与 30% 血位移 dLow 比较：dLow>dFull×1.4（提速后在半秒内跑更远；注释提速 60%，留容差验 1.4 下限）；满血带 rage 的 dFull 与无词缀低血 dNoAff 的位移差绝对值 <1（满血时不影响速度）。
 console.log('=== ③ 狂暴：半血后提速 60% ===');
-function moveDist(aff, hpFrac){
+/* moveDist(aff, hpFrac)：指定词缀与血量比例放置一只手工敌，推进 0.5 秒后返回它的欧氏位移像素 */ function moveDist(aff, hpFrac){
   T.startEndless(); T.setWave(20); T.clearE();
   var e = T.pushE(mkE(T.cx(1), T.cy(1), { aff:aff, hp:100000 * hpFrac, maxhp:100000 }));
   var x0 = e.x, y0 = e.y;
@@ -125,7 +127,7 @@ ok(hid.hp < hp0, '现身之后立刻可以被打（掉血 ' + Math.round(hp0 - h
 // ⑤ 硬化概率减伤：先 noCrit（外面不需要暴击随机），dmgOnce(aff,n) 第一步恢复 Math.random=REAL_RANDOM（保留原注释：硬化靠概率触发，必须用真实随机），清敌并 push 10 万血、shieldT=0 的手工敌 e，用无词条物理塔对象和固定 {dmg:1000,range:1,rate:1} 调用 hitEnemy n 次，每次累计失血后把 e.hp 回满 100000 再打下一次，返回总失血/n 平均值。普通敌 avgNo 与 tough 敌 avgTough 各 200 次，要求 avgTough < avgNo×0.95（平均减伤>5%，样本波动可能影响边界）。
 console.log('=== ⑤ 硬化：概率减伤 ===');
 noCrit();
-function dmgOnce(aff, n){
+/* dmgOnce(aff, n)：用真实随机数对带词缀的手工敌连续做 n 次 1000 基础伤害命中，每次回满血，返回平均伤害 */ function dmgOnce(aff, n){
   Math.random = REAL_RANDOM;          /* 「硬化」是靠概率触发的词缀，必须用真实随机数 */
   T.clearE();
   var e = T.pushE(mkE(300, 300, { aff:aff }));

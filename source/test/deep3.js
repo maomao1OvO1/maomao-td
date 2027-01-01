@@ -6,6 +6,8 @@
  * 改动塔数/波数/卡池/数值平衡时，通关结果与选卡次数可能变化；先确认真实玩法，不许把门槛降低/删掉自动选卡来使测试通过。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -62,8 +64,8 @@ eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process
 var T = global.window.__T;
 // t0 是累积帧时钟，fail 计失败断言；ok(c,msg) 打印结果，c 为假时 fail++；run1() 让时钟 +16ms 并推进一帧 T.frame(t0)。
 var t0 = 0, fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
-function run1(){ t0 += 16; T.frame(t0); }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* run1()：把帧时钟 t0 加 16ms 并调用 T.frame(t0) 推进一帧，无返回值 */ function run1(){ t0 += 16; T.frame(t0); }
 
 // 通关场景：第 1 关给 99999 金币，从 c<9、r<14 的格子按 (c+r)%4 轮换四元素，添到 30 座即停。金币与塔造价随版本变化，补足金币是为了让塔的输出足以推进完整流程，而不是验证经济。
 console.log('=== 第三遍：完整通关（自动选卡，跑满 10 波）===');

@@ -287,7 +287,7 @@ function updateSideBar(){
      * 最后给 #swStrip 设 title '点一下收起' 作悬停提示；折叠状态不设置该提示（由原有文案负责）。 */
     body.innerHTML = swBodyHtml();
     var more = document.getElementById('swWxMore');
-    if (more) more.addEventListener('click', function(ev){ ev.stopPropagation(); showWeatherHelp(); });
+    if (more) more.addEventListener('click', /* 点「更多」打开天气说明：阻止冒泡（不触发外层收起），调用 showWeatherHelp() */ function(ev){ ev.stopPropagation(); showWeatherHelp(); });
     var inner = document.getElementById('swStrip');
     if (inner) inner.title = '点一下收起';
   }
@@ -665,16 +665,15 @@ function bgmDeckEl(i){
     bgmDeck[i] = el;
     if (!el.__bgmHooked){
       el.__bgmHooked = true;
-      el.addEventListener('playing', function(){
+      el.addEventListener('playing', /* BGM 真的开始播放时：当前曲目就是 el 才标记 bgmOK=true 并预热下一首 */ function(){
         if (bgmDeckEl(bgmCur) === el){ bgmOK = true; bgmWarmUp(); }
       });
-      el.addEventListener('error', function(){ if (bgmDeckEl(bgmCur) === el) bgmOK = false; });
-      /* 兜底：真播到曲尾还没轮到淡出（比如拿不到 duration）→ 立刻从头接上，不让音乐停 */
-      el.addEventListener('ended', function(){
+      el.addEventListener('error', /* BGM 元素加载失败时：若是当前曲目就把 bgmOK 置 false，等待兜底换源 */ function(){ if (bgmDeckEl(bgmCur) === el) bgmOK = false; });
+      el.addEventListener('ended', /* 兜底：真播到曲尾还没轮到淡出（比如拿不到 duration）→ 立刻从头接上，不让音乐停 */ function(){
         if (bgmDeckEl(bgmCur) !== el) return;
         try {
           el.currentTime = 0; el.volume = bgmVol;
-          var p0 = el.play(); if (p0 && p0.catch) p0.catch(function(){});
+          var p0 = el.play(); if (p0 && p0.catch) p0.catch(/* 播放被拒绝（如未解锁自动播放）时静默吞掉，等待首次用户手势后再播 */ function(){});
         } catch (e) {}
       });
     }
@@ -802,20 +801,12 @@ function bgmXfadeTick(rawDt){
   }
 }
 /* 页面进入后台（切 App、锁屏、切页签）时立刻停音乐；回到前台且游戏在跑就接着放 */
-/* visibilitychange 的匿名监听器（无参数/不关心事件对象）：document.hidden 为真说明页面进后台，立刻
- * bgmPause(true) 硬停旧音频（不能等 1.2 秒渐出，避免锁屏后还响）；否则回到前台，只在 running 且 !paused
- * 时调用 bgmPlay() 续播旧音频。当前无外部音频时两者都快速空转；合成 BGM 不归这里直接控制，它靠 musicTick
- * 在运行且未暂停/未开面板时调度，后台由浏览器对 rAF 的节流自然停住，回前台继续。 */
-document.addEventListener('visibilitychange', function(){
+document.addEventListener('visibilitychange', /* visibilitychange 的匿名监听器（无参数/不关心事件对象）：document.hidden 为真说明页面进后台，立刻 bgmPause(true) 硬停旧音频（不能等 1.2 秒渐出，避免锁屏后还响）；否则回到前台，只在 running 且 !paused 时调用 bgmPlay() 续播旧音频。当前无外部音频时两者都快速空转；合成 BGM 不归这里直接控制，它靠 musicTick 在运行且未暂停/未开面板时调度，后台由浏览器对 rAF 的节流自然停住，回前台继续。 */ function(){
   if (document.hidden) bgmPause(true);          /* 切后台立刻静音，不渐出 */
   else if (running && !paused) bgmPlay();
 });
-/* pagehide 匿名监听器：页面被卸载/放进 bfcache（往返缓存）时立刻硬停旧音频，无参数、无返回值；
- * 防止用户离开页面后音乐还挂在后台。与 visibilitychange 一样只作用于旧 <audio> 兼容层。 */
-window.addEventListener('pagehide', function(){ bgmPause(true); });
-/* blur 匿名监听器：窗口失焦并不等于用户切走（可能只是系统弹窗/输入法），所以用 setTimeout 等 200ms，
- * 到时仍 document.hidden 才调用 bgmPause() 渐出暂停，否则什么也不做；无参数、无返回值、定时器不保存句柄。 */
-window.addEventListener('blur', function(){ setTimeout(function(){ if (document.hidden) bgmPause(); }, 200); });
+window.addEventListener('pagehide', /* pagehide 匿名监听器：页面被卸载/放进 bfcache（往返缓存）时立刻硬停旧音频，无参数、无返回值； 防止用户离开页面后音乐还挂在后台。与 visibilitychange 一样只作用于旧 <audio> 兼容层。 */ function(){ bgmPause(true); });
+window.addEventListener('blur', /* blur 匿名监听器：窗口失焦并不等于用户切走（可能只是系统弹窗/输入法），所以用 setTimeout 等 200ms， 到时仍 document.hidden 才调用 bgmPause() 渐出暂停，否则什么也不做；无参数、无返回值、定时器不保存句柄。 */ function(){ setTimeout(function(){ if (document.hidden) bgmPause(); }, 200); });
 /* 播放背景音乐（当前主声道），音乐开关关闭时不动作 */
 /* bgmPlay：启动/恢复旧外部音频主声道播放（由 20-book 开局、22-boot 音乐设置开关、回到前台时调用）。
  * 无参数、@returns {undefined}。副作用（有 <audio> 时）：MUSIC_ON 为假直接返回；取 bgmDeckEl(bgmCur)，不存在
@@ -835,7 +826,7 @@ function bgmPlay(){
     el.volume = bgmV();
     try { el.playbackRate = bgmRate; } catch (er) {}
     var p = el.play();
-    if (p && p.catch) p.catch(function(){ bgmOK = false; });
+    if (p && p.catch) p.catch(/* 远端音频 play() 被拒绝时把 bgmOK 置 false，避免后续误以为在播 */ function(){ bgmOK = false; });
   } catch (e) { bgmOK = false; }
 }
 /* 暂停背景音乐并清掉淡化状态（暂停/切后台时调用）*/
@@ -859,7 +850,7 @@ function bgmPause(immediate){
   }
   /* 渐出：结束/暂停/回主界面时让音乐自己淡下去，1.2 秒后再真正暂停 */
   bgmFadeTo(0, 1.2);
-  bgmPauseT = setTimeout(function(){
+  bgmPauseT = setTimeout(/* 淡出 1.2 秒到期后的定时回调：清空 bgmPauseT 并真正 pause 两路旧音频 */ function(){
     bgmPauseT = null;
     for (var i = 0; i < 2; i++){
       var e = bgmDeckEl(i);
@@ -969,77 +960,30 @@ function musicTick(rawDt){
  * 下文频率单位为 Hz（越高越尖）、dur 单位为秒、vol 为峰值音量、delay 为延迟起音；数值是为听感设计的音色，
  * 不是平衡数值。 */
 var SFX = {
-  /* shoot：通用轻枪声。0.05 秒高截止(2600Hz)的短噪声模拟气爆，再叠方波从 560~680Hz 随机起音扫到 260Hz
-   * （时长 0.06、音量 0.045）；随机初频让连续射击不机械重复。无参数/返回值，受 SFX_ON 控制。 */
-  shoot:   function(){ noiseSfx(0.05, 0.05, 2600); tone({ freq:560 + Math.random()*120, freq2:260, dur:0.06, vol:0.045, type:'square' }); },
-  /* hit：普通命中的轻响。1150~1500Hz 随机频率的三角波 0.045 秒、音量 0.038，高而短，随机初频避免密集命中
-   * 听成单调蜂鸣。无参数/返回值，失败静默（SFX_ON 关闭或 AC 不可用）。 */
-  hit:     function(){ tone({ freq:1150 + Math.random()*350, dur:0.045, vol:0.038, type:'triangle' }); },
-  /* kill：击杀提示音（独立于实战的 enemyDie）。@param {number} c 连杀计数，用于把基准频率抬高
-   * f=620+min(c,25)×42（超过 25 连不再升，防刺耳）；三角波从 f 上扫到 2.1f、0.1 秒、音量 0.055。
-   * 无返回值，副作用仅排入音频节点；若传非数字，f 会变 NaN 而静默无声，调用方应传数字。 */
-  kill:    function(c){ var f = 620 + Math.min(c, 25) * 42; tone({ freq:f, freq2:f*2.1, dur:0.1, vol:0.055, type:'triangle' }); },
-  /* bossKill：BOSS 阵亡的大爆炸尾音。三层叠加：0.6 秒/音量 0.16/低通 500Hz 的低频噪声模拟轰隆，80→34Hz
-   * 锯齿波 0.6 秒/0.12 做下坠的厚重低频，G3-C4-E4(196/262/330Hz) 三角波和弦 0.5 秒/0.05 留余韵。
-   * 无参数/返回值；仅创建并调度音频，不改战斗状态。 */
-  bossKill:function(){ noiseSfx(0.6, 0.16, 500); tone({ freq:80, freq2:34, dur:0.6, vol:0.12, type:'sawtooth' }); chord([196,262,330], 0.5, 0.05, 'triangle'); },
-  /* build：建塔完成的上行双音。392Hz(G4) 三角波 0.07 秒在前，587Hz(D5) 0.09 秒延后 0.06 秒起音，像“叮—咚”
-   * 的搭建完成确认；无参数/返回值，音量均为 0.05。 */
-  build:   function(){ tone({ freq:392, dur:0.07, vol:0.05 }); tone({ freq:587, dur:0.09, vol:0.05, delay:0.06 }); },
-  /* upgrade：升级/解锁类正反馈。C5-E5-G5(523/659/784Hz) 正弦大三和弦 0.3 秒/音量 0.045，叠极短 0.08 秒/
-   * 0.03/截止 3000Hz 噪声作亮闪尾；无参数/返回值，只发声不改数值。 */
-  upgrade: function(){ chord([523, 659, 784], 0.3, 0.045, 'sine'); noiseSfx(0.08, 0.03, 3000); },
-  /* coin：金币到账/消费的双音“叮当”。1660Hz 正弦波 0.045 秒/音量 0.032，紧接延后 0.035 秒的 2217Hz 0.07 秒/
-   * 0.028；高频纯音短促清脆，音量刻意压小避免怪海刷金币时刺耳。无参数/返回值。 */
-  coin:    function(){ tone({ freq:1660, dur:0.045, vol:0.032, type:'sine' }); tone({ freq:2217, dur:0.07, vol:0.028, type:'sine', delay:0.035 }); },
-  /* wave：新一波号角感。D3-G3-B3(147/196/247Hz) 低音三角和弦 0.55 秒/音量 0.055，配 0.25 秒/0.04/低通 400Hz
-   * 的低频噪声作鼓风。无参数/返回值；在 10-waves.startWave 等波次变化处调用。 */
-  wave:    function(){ chord([147, 196, 247], 0.55, 0.055, 'triangle'); noiseSfx(0.25, 0.04, 400); },
-  /* combo：连杀里程碑提示音。@param {number} n 当前连杀数；基准 f=880+min(n,20)×55，20 连后不再升调；
-   * 用 f 与上方纯五度 1.5f 组成的方波双音和弦（0.13 秒/音量 0.05）。无返回值；传非数字会无声，调用方传数字。 */
-  combo:   function(n){ var f = 880 + Math.min(n, 20) * 55; chord([f, f * 1.5], 0.13, 0.05, 'square'); },
-  /* crit：暴击反馈。正弦波 2400→3800Hz 上扫 0.07 秒、音量 0.05，越升越亮的尖锐“叮”声与普通 hit 区分。
-   * 无参数/返回值，异常静默。 */
-  crit:    function(){ tone({ freq:2400, freq2:3800, dur:0.07, vol:0.05, type:'sine' }); },
-  /* freeze：全屏冻结技能。正弦波 2100→280Hz 大跨度下扫 0.55 秒/音量 0.07，像冷气迅速结冰；叠 0.45 秒/
-   * 0.05/高截止 5200Hz 的噪声作霜雾高频嘶声。无参数/返回值，只发声不改敌人状态。 */
-  freeze:  function(){ tone({ freq:2100, freq2:280, dur:0.55, vol:0.07, type:'sine' }); noiseSfx(0.45, 0.05, 5200); },
-  /* hurt：基地被漏怪打中时的警报闷响。锯齿波 240→104Hz 下扫 0.24 秒/音量 0.09，配 0.12 秒/0.06/低通 700Hz
-   * 的噪声撞击；低而粗糙，带警示但不盖过战斗。无参数/返回值。 */
-  hurt:    function(){ tone({ freq:240, freq2:104, dur:0.24, vol:0.09, type:'sawtooth' }); noiseSfx(0.12, 0.06, 700); },
-  /* clear：通关的小号式上行琶音。C5-E5-G5-C6(523/659/784/1047Hz) 四个三角波音各 0.24 秒/0.055。无参数/
-   * 返回值；行内 [freqs].forEach(function(f,i){…}) 是遍历每个音的匿名回调——f=该音频率、i=0..3 的序号，
-   * delay=i×0.11 秒依次错开，所以在 0.33 秒内逐步升高成庆祝音型；不需额外状态。 */
-  clear:   function(){ [523, 659, 784, 1047].forEach(function(f, i){ tone({ freq:f, dur:0.24, vol:0.055, type:'triangle', delay:i * 0.11 }); }); },
-  /* gameover：失败结算的下降哀鸣。330→262→196→147Hz 四个锯齿波依次下行，各 0.4 秒/音量 0.07。无参数/
-   * 返回值；行内 forEach 的匿名回调 (f,i) 中 f 为该音频率、i=0..3 序号，delay=i×0.18 秒逐步下行；
-   * 另叠一段延后 0.10 秒的 0.8 秒/0.06/低通 380Hz 长噪声，像低沉震尾。i 越后频率越低形成遗憾感。 */
-  gameover:function(){ [330, 262, 196, 147].forEach(function(f, i){ tone({ freq:f, dur:0.4, vol:0.07, type:'sawtooth', delay:i * 0.18 }); }); noiseSfx(0.8, 0.06, 380, 0.1); },
-  /* click：通用界面点击。880Hz 方波 0.035 秒/音量 0.035，短促清晰的机械“嗒”；无参数/返回值。 */
-  click:   function(){ tone({ freq:880, dur:0.035, vol:0.035, type:'square' }); },
-  /* panelOpen：开面板的轻快上扬扫音。三角波 520→880Hz、0.09 秒、音量 0.026；无参数/返回值。 */
-  panelOpen:  function(){ tone({ freq:520, freq2:880, dur:0.09, vol:0.026, type:'triangle' }); },
-  /* panelClose：收面板的短促下滑扫音。三角波 760→420Hz、0.08 秒、音量 0.022，与 panelOpen 互为上下行；
-   * 无参数/返回值。 */
-  panelClose: function(){ tone({ freq:760, freq2:420, dur:0.08, vol:0.022, type:'triangle' }); },
-  /* bookTab：图鉴切换页签的细轻提示。正弦波 1040→1320Hz、0.07 秒、音量 0.026，短而清澈不打扰阅读；
-   * 无参数/返回值。 */
-  bookTab:    function(){ tone({ freq:1040, freq2:1320, dur:0.07, vol:0.026, type:'sine' }); },
-  /* error：操作不合法/资源不足的低音拒绝。196Hz 方波 0.18 秒/音量 0.07，低沉“呜”；无参数/返回值。 */
-  error:   function(){ tone({ freq:196, dur:0.18, vol:0.07, type:'square' }); },
-  /* rage：BOSS 暴怒/阶段变化的低吼。0.4 秒/0.10/低通 300Hz 噪声作沙哑底，锯齿波 150→60Hz 0.5 秒/0.09
-   * 做主下坠，再以 A2-E3(110/165Hz) 方波双音和弦 0.4 秒/0.05 增加粗粝的威胁感；无参数/返回值。 */
-  rage:    function(){ noiseSfx(0.4, 0.10, 300); tone({ freq:150, freq2:60, dur:0.5, vol:0.09, type:'sawtooth' }); chord([110, 165], 0.4, 0.05, 'square'); },
-  /* summon：BOSS 召唤援兵的号角式双音。三角波 330→660Hz（E4→E5 上行八度）0.22 秒/音量 0.05，再延后 0.10 秒
-   * 叠 494Hz(B4) 正弦波 0.16 秒/0.04，听感像呼叫随后应答；无参数/返回值。 */
-  summon:  function(){ tone({ freq:330, freq2:660, dur:0.22, vol:0.05, type:'triangle' }); tone({ freq:494, dur:0.16, vol:0.04, type:'sine', delay:0.10 }); },
-  /* silence：BOSS 沉默塔时的下坠“失声”音。正弦波 880→180Hz 0.35 秒/音量 0.05 做快速下坠，叠 0.2 秒/0.03/
-   * 低通 1600Hz 噪声；无参数/返回值，只表现被沉默事件，不在这里改塔的 silencedT。 */
-  silence: function(){ tone({ freq:880, freq2:180, dur:0.35, vol:0.05, type:'sine' }); noiseSfx(0.2, 0.03, 1600); },
+  shoot:   /* shoot：通用轻枪声。0.05 秒高截止(2600Hz)的短噪声模拟气爆，再叠方波从 560~680Hz 随机起音扫到 260Hz （时长 0.06、音量 0.045）；随机初频让连续射击不机械重复。无参数/返回值，受 SFX_ON 控制。 */ function(){ noiseSfx(0.05, 0.05, 2600); tone({ freq:560 + Math.random()*120, freq2:260, dur:0.06, vol:0.045, type:'square' }); },
+  hit:     /* hit：普通命中的轻响。1150~1500Hz 随机频率的三角波 0.045 秒、音量 0.038，高而短，随机初频避免密集命中 听成单调蜂鸣。无参数/返回值，失败静默（SFX_ON 关闭或 AC 不可用）。 */ function(){ tone({ freq:1150 + Math.random()*350, dur:0.045, vol:0.038, type:'triangle' }); },
+  kill:    /* kill：击杀提示音（独立于实战的 enemyDie）。@param {number} c 连杀计数，用于把基准频率抬高 f=620+min(c,25)×42（超过 25 连不再升，防刺耳）；三角波从 f 上扫到 2.1f、0.1 秒、音量 0.055。 无返回值，副作用仅排入音频节点；若传非数字，f 会变 NaN 而静默无声，调用方应传数字。 */ function(c){ var f = 620 + Math.min(c, 25) * 42; tone({ freq:f, freq2:f*2.1, dur:0.1, vol:0.055, type:'triangle' }); },
+  bossKill:/* bossKill：BOSS 阵亡的大爆炸尾音。三层叠加：0.6 秒/音量 0.16/低通 500Hz 的低频噪声模拟轰隆，80→34Hz 锯齿波 0.6 秒/0.12 做下坠的厚重低频，G3-C4-E4(196/262/330Hz) 三角波和弦 0.5 秒/0.05 留余韵。 无参数/返回值；仅创建并调度音频，不改战斗状态。 */ function(){ noiseSfx(0.6, 0.16, 500); tone({ freq:80, freq2:34, dur:0.6, vol:0.12, type:'sawtooth' }); chord([196,262,330], 0.5, 0.05, 'triangle'); },
+  build:   /* build：建塔完成的上行双音。392Hz(G4) 三角波 0.07 秒在前，587Hz(D5) 0.09 秒延后 0.06 秒起音，像“叮—咚” 的搭建完成确认；无参数/返回值，音量均为 0.05。 */ function(){ tone({ freq:392, dur:0.07, vol:0.05 }); tone({ freq:587, dur:0.09, vol:0.05, delay:0.06 }); },
+  upgrade: /* upgrade：升级/解锁类正反馈。C5-E5-G5(523/659/784Hz) 正弦大三和弦 0.3 秒/音量 0.045，叠极短 0.08 秒/ 0.03/截止 3000Hz 噪声作亮闪尾；无参数/返回值，只发声不改数值。 */ function(){ chord([523, 659, 784], 0.3, 0.045, 'sine'); noiseSfx(0.08, 0.03, 3000); },
+  coin:    /* coin：金币到账/消费的双音“叮当”。1660Hz 正弦波 0.045 秒/音量 0.032，紧接延后 0.035 秒的 2217Hz 0.07 秒/ 0.028；高频纯音短促清脆，音量刻意压小避免怪海刷金币时刺耳。无参数/返回值。 */ function(){ tone({ freq:1660, dur:0.045, vol:0.032, type:'sine' }); tone({ freq:2217, dur:0.07, vol:0.028, type:'sine', delay:0.035 }); },
+  wave:    /* wave：新一波号角感。D3-G3-B3(147/196/247Hz) 低音三角和弦 0.55 秒/音量 0.055，配 0.25 秒/0.04/低通 400Hz 的低频噪声作鼓风。无参数/返回值；在 10-waves.startWave 等波次变化处调用。 */ function(){ chord([147, 196, 247], 0.55, 0.055, 'triangle'); noiseSfx(0.25, 0.04, 400); },
+  combo:   /* combo：连杀里程碑提示音。@param {number} n 当前连杀数；基准 f=880+min(n,20)×55，20 连后不再升调； 用 f 与上方纯五度 1.5f 组成的方波双音和弦（0.13 秒/音量 0.05）。无返回值；传非数字会无声，调用方传数字。 */ function(n){ var f = 880 + Math.min(n, 20) * 55; chord([f, f * 1.5], 0.13, 0.05, 'square'); },
+  crit:    /* crit：暴击反馈。正弦波 2400→3800Hz 上扫 0.07 秒、音量 0.05，越升越亮的尖锐“叮”声与普通 hit 区分。 无参数/返回值，异常静默。 */ function(){ tone({ freq:2400, freq2:3800, dur:0.07, vol:0.05, type:'sine' }); },
+  freeze:  /* freeze：全屏冻结技能。正弦波 2100→280Hz 大跨度下扫 0.55 秒/音量 0.07，像冷气迅速结冰；叠 0.45 秒/ 0.05/高截止 5200Hz 的噪声作霜雾高频嘶声。无参数/返回值，只发声不改敌人状态。 */ function(){ tone({ freq:2100, freq2:280, dur:0.55, vol:0.07, type:'sine' }); noiseSfx(0.45, 0.05, 5200); },
+  hurt:    /* hurt：基地被漏怪打中时的警报闷响。锯齿波 240→104Hz 下扫 0.24 秒/音量 0.09，配 0.12 秒/0.06/低通 700Hz 的噪声撞击；低而粗糙，带警示但不盖过战斗。无参数/返回值。 */ function(){ tone({ freq:240, freq2:104, dur:0.24, vol:0.09, type:'sawtooth' }); noiseSfx(0.12, 0.06, 700); },
+  clear:   /* clear：通关的小号式上行琶音。C5-E5-G5-C6(523/659/784/1047Hz) 四个三角波音各 0.24 秒/0.055。无参数/ 返回值；行内 [freqs].forEach(function(f,i){…}) 是遍历每个音的匿名回调——f=该音频率、i=0..3 的序号， delay=i×0.11 秒依次错开，所以在 0.33 秒内逐步升高成庆祝音型；不需额外状态。 */ function(){ [523, 659, 784, 1047].forEach(function(f, i){ tone({ freq:f, dur:0.24, vol:0.055, type:'triangle', delay:i * 0.11 }); }); },
+  gameover:/* gameover：失败结算的下降哀鸣。330→262→196→147Hz 四个锯齿波依次下行，各 0.4 秒/音量 0.07。无参数/ 返回值；行内 forEach 的匿名回调 (f,i) 中 f 为该音频率、i=0..3 序号，delay=i×0.18 秒逐步下行； 另叠一段延后 0.10 秒的 0.8 秒/0.06/低通 380Hz 长噪声，像低沉震尾。i 越后频率越低形成遗憾感。 */ function(){ [330, 262, 196, 147].forEach(function(f, i){ tone({ freq:f, dur:0.4, vol:0.07, type:'sawtooth', delay:i * 0.18 }); }); noiseSfx(0.8, 0.06, 380, 0.1); },
+  click:   /* click：通用界面点击。880Hz 方波 0.035 秒/音量 0.035，短促清晰的机械“嗒”；无参数/返回值。 */ function(){ tone({ freq:880, dur:0.035, vol:0.035, type:'square' }); },
+  panelOpen:  /* panelOpen：开面板的轻快上扬扫音。三角波 520→880Hz、0.09 秒、音量 0.026；无参数/返回值。 */ function(){ tone({ freq:520, freq2:880, dur:0.09, vol:0.026, type:'triangle' }); },
+  panelClose: /* panelClose：收面板的短促下滑扫音。三角波 760→420Hz、0.08 秒、音量 0.022，与 panelOpen 互为上下行； 无参数/返回值。 */ function(){ tone({ freq:760, freq2:420, dur:0.08, vol:0.022, type:'triangle' }); },
+  bookTab:    /* bookTab：图鉴切换页签的细轻提示。正弦波 1040→1320Hz、0.07 秒、音量 0.026，短而清澈不打扰阅读； 无参数/返回值。 */ function(){ tone({ freq:1040, freq2:1320, dur:0.07, vol:0.026, type:'sine' }); },
+  error:   /* error：操作不合法/资源不足的低音拒绝。196Hz 方波 0.18 秒/音量 0.07，低沉“呜”；无参数/返回值。 */ function(){ tone({ freq:196, dur:0.18, vol:0.07, type:'square' }); },
+  rage:    /* rage：BOSS 暴怒/阶段变化的低吼。0.4 秒/0.10/低通 300Hz 噪声作沙哑底，锯齿波 150→60Hz 0.5 秒/0.09 做主下坠，再以 A2-E3(110/165Hz) 方波双音和弦 0.4 秒/0.05 增加粗粝的威胁感；无参数/返回值。 */ function(){ noiseSfx(0.4, 0.10, 300); tone({ freq:150, freq2:60, dur:0.5, vol:0.09, type:'sawtooth' }); chord([110, 165], 0.4, 0.05, 'square'); },
+  summon:  /* summon：BOSS 召唤援兵的号角式双音。三角波 330→660Hz（E4→E5 上行八度）0.22 秒/音量 0.05，再延后 0.10 秒 叠 494Hz(B4) 正弦波 0.16 秒/0.04，听感像呼叫随后应答；无参数/返回值。 */ function(){ tone({ freq:330, freq2:660, dur:0.22, vol:0.05, type:'triangle' }); tone({ freq:494, dur:0.16, vol:0.04, type:'sine', delay:0.10 }); },
+  silence: /* silence：BOSS 沉默塔时的下坠“失声”音。正弦波 880→180Hz 0.35 秒/音量 0.05 做快速下坠，叠 0.2 秒/0.03/ 低通 1600Hz 噪声；无参数/返回值，只表现被沉默事件，不在这里改塔的 silencedT。 */ function(){ tone({ freq:880, freq2:180, dur:0.35, vol:0.05, type:'sine' }); noiseSfx(0.2, 0.03, 1600); },
   /* TUTORIAL_PATCH_V1：教学完成/反馈的轻快音（不覆盖任何既有音效方法）*/
-  /* tutOk：新手教学完成/提示反馈的轻快确认。G5-C6-E6(784/1047/1319Hz) 三角波大三和弦 0.18 秒/音量 0.038，延后
-   * 0.1 秒补一个 G6(1568Hz) 正弦波 0.08 秒/0.024。无参数/返回值；与其他方法并存，不覆盖既有音效。 */
-  tutOk:   function(){ chord([784, 1047, 1319], 0.18, 0.038, 'triangle'); tone({ freq:1568, dur:0.08, vol:0.024, type:'sine', delay:0.1 }); }
+  tutOk:   /* tutOk：新手教学完成/提示反馈的轻快确认。G5-C6-E6(784/1047/1319Hz) 三角波大三和弦 0.18 秒/音量 0.038，延后 0.1 秒补一个 G6(1568Hz) 正弦波 0.08 秒/0.024。无参数/返回值；与其他方法并存，不覆盖既有音效。 */ function(){ chord([784, 1047, 1319], 0.18, 0.038, 'triangle'); tone({ freq:1568, dur:0.08, vol:0.024, type:'sine', delay:0.1 }); }
 };
 /* 最简提示音（固定音高与时长）：按钮反馈与提示用 */
 /* beep：单音快捷封装（不扫频、不设声像）。

@@ -22,22 +22,8 @@
 # 脚本只处理这一份 HTML，不是对当前 src/ 的构建工具。它先确认目标存在、按特征拒绝重复应用，
 # 再在内存中依次替换，全部命中后才以 UTF-8 写回（默认换行转换，可能把 CRLF 归一化）。
 # 下面的 OLD/NEW 是待写入旧版 HTML 的 JS 文本；本文件自身只做字符串替换，不会执行其中的 JS。
-# 【2026-12-27 公开教程级留档说明】
-# 版本 / 用途：A1 路补丁（《共鸣之塔》早期单文件版本；正文头部已列出三件事：射程预览、低画质开关、高刷动画修正）。
-# 改了什么（按代码实际可见的全部替换归纳）：
-#   ① GLOBALS：在 cy() 后插入全局开关 LOWFX、setLowFX(v)、glow(color, blur)、frameDt 与预览状态 pvOn/pvC/pvR/pvElem/pvTower/pvLastElem/pvT；
-#   ② HIDESEL：hideSel() 末尾调用 pvClear()，关闭建塔/升级面板时收起射程圈；
-#   ③ DRAW：draw() 里「基地」文字与「共鸣连线」之间插入射程圈绘制（主圈、建塔时候选 5 种塔的细虚线、候选格高亮、射程数字）；
-#   ④ GLOWS：11 处成对的 ctx.shadowBlur/shadowColor 改成 glow(颜色, 半径)；
-#   ⑤ FRAMEDT：塔 buildT/flash、敌人 spawnT 三处减去 0.016 改成减去 frameDt，并在 frame() 写入 frameDt = dt；
-#   ⑤b PVT：主循环里在 shakeT 衰减后追加 pvT += dt；⑥ MENUS：包装 openBuild/openTower 登记预览目标，并给 #sel 绑定 pointerover/pointermove；
-#   ⑦ BUILD：建塔成功分支里记住 pvLastElem（下一次建塔预览默认沿用该塔型）。
-# 怎么使用（历史留档）：默认 GAME 是旧安卓手机上的单文件游戏路径；可用环境变量 TD_PATCH_TARGET 指向仓库外的一份旧版 HTML 副本做验证。
-#   当前仓库源码已拆到 src/ 多文件，单文件 game.html 是 src/build.js 的生成物；不要对当前 checkout 运行本脚本，也不要靠它改生成物。
-# 依赖：Python 3 标准库 io / os / sys；无第三方包、无网络；脚本只做字符串替换，替换文本里的 JS 仅作为文字写入，不会在本进程执行。
-# 风险与副作用：整份 UTF-8 读入内存，全部锚点命中后才 open(TARGET, 'w') 覆盖目标（文本模式写出，CRLF 可能被归一化为 LF），没有自动备份；
-#   若检测到 'function pvRing(' 或 'function glow(' 会认为已打过并以 exit(1) 退出。失败时均未写盘，不会留下半套改动。
-# 改版注意：OLD/NEW 是旧版 JS 的逐字符快照，不要随当前 src/ 源码同步改写；如需把射程预览/低画质带到现版本，请修改 src/ 源文件后重建并跑测试。
+# 历史补丁留档：针对旧版单文件 game.html 的文本替换脚本，不参与当前运行、构建与测试，不要对当前 source/src/ 运行。
+# 做法与风险：先在内存中做唯一命中替换，全部成功后整文件写回；命中数不符即退出且不落盘，写回会覆盖目标文件且无备份。
 import io
 import os
 import sys

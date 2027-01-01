@@ -10,6 +10,8 @@
  * 依赖：仅 Node 内置模块 + 自带假 DOM/Canvas/内存 localStorage；在内存里注入 window.__T 导出被闭包包住的函数，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 退出 1。随机性用固定 LCG 种子，单火首波断言稳定。
  */
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 process.env.TZ = 'UTC';   /* 故意把进程时区设为 UTC，验证 todaySeed 仍按 Asia/Shanghai 出日期 */
 const fs = require('fs');
 const path = require('path');
@@ -48,7 +50,7 @@ const ctx = new Proxy({}, { get:function(t,k){
   if (k === 'measureText') return function(){ return { width:10 }; };
   return function(){};
 }, set:function(){ return true; } });
-function mkEl(tag){
+/* mkEl(tag)：构造最小假 DOM 元素（含 style/dataset/children/文本与尺寸属性及常用方法），供页面模块在无浏览器环境执行 */ function mkEl(tag){
   const el = { tagName: tag || 'div', style:{}, dataset:{}, children:[], textContent:'', _html:'', value:'',
     width:800, height:600, offsetWidth:100, offsetHeight:100, clientWidth:800, clientHeight:600,
     _hidden:false, _handlers:{}, onclick:null,
@@ -82,11 +84,11 @@ Math.random = function(){ _rs = (_rs * 1103515245 + 12345) & 0x7fffffff; return 
 let T;
 try { eval(code); T = global.window.__T; } catch (e) { console.error('LOAD FAIL', e); process.exit(1); }
 let fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 let t0 = 1e7;
-function tick(){ t0 += 16.7; T.frame(t0); }
-function runFrames(n){ for (let i = 0; i < n; i++) tick(); }
-function overlay(id){ const e = T.el(id); return e && !e.classList.contains('hidden'); }
+/* tick()：把帧时钟 t0 加 16.7ms 并调用 T.frame(t0) 推进一帧，无返回值 */ function tick(){ t0 += 16.7; T.frame(t0); }
+/* runFrames(n)：循环调用 tick() 推进 n 帧，无返回值 */ function runFrames(n){ for (let i = 0; i < n; i++) tick(); }
+/* overlay(id)：取假 DOM 元素并返回它是否显示（不含 hidden class 为真）；找不到元素返回假值 */ function overlay(id){ const e = T.el(id); return e && !e.classList.contains('hidden'); }
 
 console.log('=== P1-01 首局提示 / 教学 / 失败归因 / 旧文案 ===');
 T.el('startBtn').fire('click');
@@ -195,7 +197,7 @@ function flat(o, p, out){
   for (const k in o) if (Object.prototype.hasOwnProperty.call(o, k)) flat(o[k], p ? p + '.' + k : k, out);
   return out;
 }
-function vecOf(card){
+/* vecOf(card)：应用一张强化卡前后对比金币、血量与 BUFFS 扁平表，返回发生变化的增量向量（检查每张卡都有可观测收益） */ function vecOf(card){
   T.startLevel(0); T.setGold(1000); T.setHp(10);
   const g0 = T.getS().gold, h0 = T.getS().hp, b0 = flat(T.getS().BUFFS, '', {});
   card.apply();

@@ -6,6 +6,8 @@
  * 改版注意：共鸣倍率、护甲公式、BOSS 时序/距离、塔攻速与卡池变化都会影响这些断言，需按实际设计维护；不能放宽容差/删掉 enemy shields 清零来“修复”测试，那是为了隔离 出生护盾的减伤。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // deep6_a3.js —— 新功能自测（临时脚本，可保留）：新共鸣组合 / BOSS 三技能
 // 用法: node test/deep6_a3.js <被测html>
 var fs = require('fs');
@@ -71,8 +73,8 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
-function near(a, b, tol){ return Math.abs(a - b) <= tol; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* near(a, b, tol)：判断 a 与 b 的绝对差不超过 tol，返回布尔值 */ function near(a, b, tol){ return Math.abs(a - b) <= tol; }
 
 /* ---------- 工具：搭一对相邻塔，返回 (3,3) 那座的 res ---------- */
 // pairRes(a,b)：重开第 1 关、补 99999 金币，在 (3,3) 放元素 a、(3,4) 放 b 两个相邻塔，返回首座（(3,3)）的共鸣结果 res；每次重开保证不叠加上一场共鸣/强化。freshTower(elem,c,r) 同样开新局在指定格建单塔并返回它，bigEnemy(type) 刷出敌人后把 hp/maxhp 设 1e6，并清零 shieldT/shieldBuffT——保留注释说明 的 3 秒出生护盾减伤 85%，不关掉会只看到预期 15% 伤害，干扰规则验证。
@@ -81,12 +83,12 @@ function pairRes(a, b){
   T.addTower(3, 3, a); T.addTower(3, 4, b);
   return T.getS().towers[0].res;
 }
-function freshTower(elem, c, r){
+/* freshTower(elem, c, r)：重开第 1 关并给足金币，在 (c||5, r||5) 建一座 elem 塔并返回该塔对象 */ function freshTower(elem, c, r){
   T.startLevel(0); T.setGold(99999);
   T.addTower(c || 5, r || 5, elem);
   return T.getS().towers[0];
 }
-function bigEnemy(type){
+/* bigEnemy(type)：生成一只高血量测试敌人（默认 armor 类型）并返回它，供受控伤害对比 */ function bigEnemy(type){
   T.spawnEnemy(type || 'armor');
   var es = T.getS().enemies, e = es[es.length - 1];
   e.hp = 1e6; e.maxhp = 1e6;
@@ -126,7 +128,7 @@ ok(html.indexOf('🔨+⚡ <i>电磁炮</i>') >= 0, '开场说明已补新组合�
 // ② 伤害结算实测：hitOnce(t,e) 先 noCrit，记录 e.hp 后调用 T.hitEnemy(t,e,{dmg:100},T.ELEMS[t.elem])，返回失血量；固定 100 基础伤害隔离塔基础数值，只比较规则。
 console.log('=== ② hitEnemy 真正生效（用固定 st.dmg=100 隔离）===');
 var e1 = null;
-function hitOnce(t, e){ noCrit(); var h0 = e.hp; T.hitEnemy(t, e, { dmg: 100 }, T.ELEMS[t.elem]); return h0 - e.hp; }
+/* hitOnce(t, e)：关闭暴击后用固定 100 基础伤害对 e 调用一次 hitEnemy，返回目标失血量 */ function hitOnce(t, e){ noCrit(); var h0 = e.hp; T.hitEnemy(t, e, { dmg: 100 }, T.ELEMS[t.elem]); return h0 - e.hp; }
 // 对照：孤立 phys 在 (5,5) 打 armor 怪，失血应 >0 且 <100（受护甲减免，物理塔仍有护甲加成）；注释给出穿甲 60%、护甲 0.35 → 系数 0.86。随后 (5,6) 加雷建出电磁炮，用 towers[0] 重打新刷的大血 armor，要求 dmgEM > dmgPlain+5（无视护甲）。再做熔铁（(4,5) 加火）对 armor 要求 >对照+5；同一熔铁塔打清掉出生护盾的 shield 怪 dmgNoArmor>0，只验无甲正常结算。
 var tPlain = freshTower('phys', 5, 5);          // 孤立物理塔：穿甲 60%，护甲 0.35 → 系数 0.86
 e1 = bigEnemy('armor');

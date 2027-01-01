@@ -6,6 +6,8 @@
  * 改版注意：说明文字标记、面板重渲染或设置字段变化要按真实行为加强/更新断言；不要删 udesc/核心信息保留检查，也不要让简易模式藏掉关键数值。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：全局「文字详略」——所有文本面板都有简易模式
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -55,7 +57,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var B = global.window.__B;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 开关：默认 getBrief()===true（简易）；CSS 去空白后必须出现 body.brief.udesc{display:none!important;}（保留原 注释：CSS 已多行化，不能依赖原排版），同时 HTML 有 id="setBriefBtn"。applyUiBrief 后 document.body.classList.contains('brief')===true；toggle 一次变 false 且 brief 类移除，再 toggle 回 true 并恢复类；saveSettings 后 localStorage 的 td_settings 文本匹配 /brief/；再 toggle 并用 loadSettings 读回，当前 getBrief 为 boolean 且存档含 brief（此处未断言读回值严格等于写入值，只做较弱的有效性检查）。
 console.log('=== ① 全局开关 ===');

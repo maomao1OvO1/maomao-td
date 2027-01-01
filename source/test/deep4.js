@@ -6,6 +6,8 @@
  * 改版注意：塔伤害/波次/卡池概率/专属卡放置变化会影响自动通关，先确认真实平衡与流程，不要靠降低断言或删掉 tw 检查让它变绿。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -63,7 +65,7 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var t0 = 0, fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 
 // 通关场景：第 1 关补 99999 金币，按列/行扫描添火冰雷毒塔到 30 座（实际循环范围 c<9、r<14，c+r 轮换元素）。接下来最多跑 300000 帧，心跳每帧 16ms。
 console.log('=== 第四遍（修正测试脚本后）：完整通关 + 强化叠加 ===');

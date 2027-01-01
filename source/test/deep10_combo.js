@@ -6,6 +6,8 @@
  * 改版注意：连杀绘制顺序、textAlign 窗口标记、色板或每档动画公式变化可能要让记录方式和采样阈值随真实设计复盘；不要为了测试变绿就修改记录桩、统一颜色或放松动画断言。第 ② 段的期望色与 fills 统一按小写比较（游戏色板确为 '#FBF9FE'）；旧版曾把期望色写成大写又对 fills[4] 做 toLowerCase()，永远比较失败。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 /* deep10_combo.js —— A 路「连杀提示重做」专项验证断言：① 连杀块不再用 W/2 作为 x（改右侧右对齐）
         ② comboCount = 3/5/10/20/40 五档绘制颜色互不相同、且不抛异常
         ③ comboT 归零后 comboCount 归零
@@ -54,6 +56,7 @@ function mkEl(tag){
 /* 连杀绘制窗口：drawComboBadge 在 ctx.save() 后立刻设 textAlign='right'，直到 ctx.restore() 关窗。只有窗口内的 ctx.arc / ctx.rotate 才算「光环 / 旋转」——draw() 其余部分（塔 29 处 arc、炮塔 rotate）都被排除在外，避免误判。 */
 var LOG = [], ARMED = false, ARCS = 0, ROTS = 0;
 var TX = 0, TY = 0, TSTACK = [], ST = {};
+// resetRec()：清空文本记录 LOG 并把连杀窗口内的 ARCS、ROTS 计数归零；不动 ST 属性与平移量 TX/TY（由 restore 维护）。
 function resetRec(){ LOG.length = 0; ARCS = 0; ROTS = 0; }
 // 记录型假 2D 上下文（Proxy）：get 拦截读取，set 拦截属性赋值存到 ST；普通 API 默认空函数，关键绘制/变换 API 由下面分支单独实现。t 为目标对象，k 为属性名，v 为写入值。
 var ctx = new Proxy({}, {
@@ -99,17 +102,22 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；不抛异常，由末尾汇总统一决定退出码。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+// uniq(a)：把数组 a 的元素转成字符串去重并保持首次出现顺序，返回去重后的字符串数组；用来数各档字号/颜色/位置有几种取值。
 function uniq(a){ var o = {}, r = []; for (var i=0;i<a.length;i++){ var k=String(a[i]); if(!o[k]){ o[k]=1; r.push(k); } } return r; }
 function badgeRecs(){                                   // 连杀提示（右对齐那条）
   return LOG.filter(function(r){ return r.op==='fillText' && /连杀 ×\d+/.test(r.txt) && r.align==='right'; });
 }
+// anyComboRecs()：从 LOG 筛出所有含「连杀 ×数字」文案的 fillText/strokeText 记录（不限对齐方式），返回记录数组。
 function anyComboRecs(){
   return LOG.filter(function(r){ return (r.op==='fillText'||r.op==='strokeText') && /连杀 ×\d+/.test(r.txt); });
 }
 // 帧时钟 CLK 从 5e6ms 起；step(n) 每帧 +16.7ms 调 T.frame(CLK)（无返回值）。drawAt(n,t) 把连杀数设 n、持续时间设 2.4 秒，清空记录后同步 T.draw()，返回当次右对齐徽章记录数组；参数 t 当前未被内部使用（时长固定 2.4）。
 var CLK = 5e6;
+// step(n)：把帧时钟 CLK 每次 +16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值。
 function step(n){ for (var i=0;i<n;i++){ CLK += 16.7; T.frame(CLK); } }
+// drawAt(n, t)：把连杀数设为 n、持续时间固定 2.4 秒，清空记录后同步调一次 T.draw()，返回当次右对齐的连杀徽章记录数组；参数 t 当前未使用。
 function drawAt(n, t){
   T.setCombo(n, 2.4); resetRec(); T.draw();
   return badgeRecs();
@@ -201,6 +209,7 @@ ok(T.getCombo().n > 0 && T.getCombo().t > 0, '60 帧内连杀提示持续存活�
 
 // ⑤ 分级动画采样：samples(n,steps) 先 setCombo(n,2.4) 并 T.draw 一次走完弹入，然后在每次迭代把游戏时钟设 900+i×0.06、重置连杀时长 2.4、清记录并 draw；收集主徽章 x/y/font 的独特值个数和 ARCS/ROTS 累计，返回 {x,y,f:去重字号数组,rot,arc}。固定时间网格让结果可重复；n 是连杀数决定档位，steps 是采样帧数。popSamples(n) 类似但用时钟 100+i×0.04 采样 10 次，从 font 文本抽出数字字号数组，用来观察弹入缩放曲线（仅解析字号，不关心其它样式）。
 console.log('=== ⑤ 分级动画差异（浮动 / 抖动 / 脉冲 / 旋转 / 光环）===');
+// samples(n, steps)：按连杀数 n 在时钟 900+i×0.06 的固定网格上采样 steps 次绘制；返回 {x,y,f,rot,arc}，x/y 为取两位小数的去重值，f 为去重字号数组，rot/arc 为采样期间旋转与弧线调用累计，不改变游戏业务状态。
 function samples(n, steps){
   T.setCombo(n, 2.4); resetRec(); T.draw();          // 先把弹入走完
   var xs = [], ys = [], fz = [], rot = 0, arc = 0;

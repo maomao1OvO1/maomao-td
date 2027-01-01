@@ -6,6 +6,8 @@
  * 改版注意：教学波数/配置、选关地图节点布局或奖励逻辑/文案变化需按真实设计同步；不要放宽奖励只发一次或进度不污染的断言。循环按 62 帧≈1 秒换算打印时间，仅用于日志。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // deep16_tutorial.js —— 新手教学关专项验证（补丁 patches/p_h_tutorial.py）
 // 覆盖：入口 #tutBtn / 独立配置 TUTORIAL / 教学弱指引流程（只用真实建塔、共鸣、升级、打完首波选卡等动作走完）/ 教学通关与奖励只发一次 /
 //       非教学模式下 #tutBar 不显示 / 教学关内暂停·重开·返回选关 / 存档旧版本兜底 / 0 运行时报错
@@ -70,9 +72,12 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；不抛异常，由末尾汇总统一决定退出码。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var t0 = 5e6;
+// step(n)：把帧时钟 t0 每次 +16.7ms 并调用 T.frame(t0) 推进 n 帧，无返回值。
 function step(n){ for (var i = 0; i < n; i++){ t0 += 16.7; T.frame(t0); } }
+// hasFloat(txt)：遍历 getS().floats 飘字数组，只要某项的 txt 含子串 txt 就返回 true，否则 false；本版弱指引已不用它做断言。
 function hasFloat(txt){
   var f = T.getS().floats || [];
   for (var i = 0; i < f.length; i++){ if (String(f[i].txt).indexOf(txt) >= 0) return true; }
@@ -233,6 +238,7 @@ ok(T.getS().tutorial === true, '再次进入教学关');
 T.el('pauseBtn').fire('click');
 ok(T.el('pauseOv')._hidden === false, '教学关内暂停面板正常弹出');
 ok(String(T.el('pauseInfo').textContent).indexOf(tutorName()) >= 0, '暂停信息显示教学关名：' + T.el('pauseInfo').textContent);
+// tutorName()：返回 TUTORIAL.name 教学关名称字符串，仅用于核对暂停面板显示的关卡名；函数声明提升，可在定义前调用。
 function tutorName(){ return T.TUTORIAL.name; }
 T.el('restartBtn').fire('click');
 var s4 = T.getS();

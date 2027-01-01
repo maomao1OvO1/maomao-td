@@ -6,7 +6,7 @@
  *   elemArtKey / beamKey / ringVariant / statusRing / particleRow。
  * 约束：不写存储、不改数值；不引入外部图片请求；新增素材时同步 03-art-data.js 与 12-draw.js。
  */
-var TDArt = (function(){
+var TDArt = (function(){ // 美术模块：按 key 惰性创建 <img> 并缓存加载状态，图片未就绪时各接口返回 null 让绘制回退程序绘制
   'use strict';
   var DATA = (typeof TD_ART !== 'undefined') ? TD_ART : (window.TD_ART || { icons: {}, img: {} });
   var CACHE = {}, TINT = {};
@@ -36,7 +36,7 @@ var TDArt = (function(){
     if (typeof enemyTex !== 'undefined') enemyTex = {};
     if (REDRAW_SCHEDULED) return;
     REDRAW_SCHEDULED = true;
-    var run = function(){
+    var run = function(){ // 延迟重绘回调：清掉调度标记，draw 可用时补画一帧；异常被吞掉，不影响加载流程
       REDRAW_SCHEDULED = false;
       if (typeof draw === 'function'){
         try { draw(); } catch (e) {}
@@ -56,8 +56,8 @@ var TDArt = (function(){
     var im = document.createElement('img');
     var e = { el: im, ready: false };
     CACHE[key] = e;
-    im.onload = function(){ e.ready = true; invalidate(); };
-    im.onerror = function(){ e.ready = false; };
+    im.onload = function(){ e.ready = true; invalidate(); }; // 加载成功回调：标记就绪，作废旧敌人贴图缓存并合并一次重绘
+    im.onerror = function(){ e.ready = false; }; // 加载失败回调：保持未就绪，调用方继续走程序绘制回退
     im.src = src;
     return e;
   }
@@ -125,7 +125,7 @@ var TDArt = (function(){
       '#cfd8e8':'beam.phys', '#b98cff':'beam.aura', '#9fe8ff':'beam.snipe', '#ffb04a':'beam.bomb',
       '#d8cff0':'beam.mg'
     };
-    return map[s] || 'beam.' + (function(){ var p = particleRow(color); return ['fire','ice','bolt','poison','phys','aura','heal','mg'][p] || 'phys'; })();
+    return map[s] || 'beam.' + (function(){ var p = particleRow(color); return ['fire','ice','bolt','poison','phys','aura','heal','mg'][p] || 'phys'; })(); // 查表未命中时按颜色归类行号取光束后缀，越界回退 phys
   }
   /* 范围环/候选格素材只有火/冰/辅助三色；其他塔的预览圈用同一份线稿派生单色版，只是运行时派生特效（不是多色图标染色），缓存在内存。 */
   function tinted(key, color){

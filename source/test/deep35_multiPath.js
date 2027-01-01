@@ -7,6 +7,8 @@
  * 改版注意：增加双入口地图/改路径时，先让数据合法再更新总数与断言；不要靠修改 isPath 或容差来盖住串路/误建塔 bug。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：多入口（双路径）关卡
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -61,7 +63,7 @@ function distToPolyline(x, y, wps){
   return best;
 }
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 双入口表：遍历 LEVELS（回调参数 L、索引 i），有 L.path2 的关把 i+1 收进 dual，必须恰好 6 张（目前包含第 6/7/8 关，具体名单打印在消息）。再遍历每条 path2：每个点列0..15、行0..9，相邻点必须同行或同列，最后一点是 (15,9)；起点检查为 f[0]!==0 && f[1]!==0 && f[1]!==9 && f[0]!==15 就记坏——这个条件较宽，只粗略接受位于左边界/上下边/右边界（且布尔含义为四项同时不满足才报错），不保证起点语义精确。
 console.log('=== ① 哪些关卡是双入口 ===');

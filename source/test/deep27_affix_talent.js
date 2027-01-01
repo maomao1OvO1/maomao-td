@@ -6,6 +6,8 @@
  * 改版注意：池数量/词条字段、精通倍率、星核换算或天赋数值改动时需按设计更新；不要删掉二选一互斥、满级/余额不足防误扣与手牌保护断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：随机词条 + 互斥精通分支 + 转生/巅峰天赋
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -46,7 +48,9 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+// panel(t)：以固定坐标 (20,20) 调 T.openTower 打开塔详情，返回假节点 #sel 的 innerHTML 字符串；只读展示，重复打开覆盖同一节点。
 function panel(t){ T.openTower(t, 20, 20); return String(T.el('sel').innerHTML); }
 
 // ① 建塔自动词条：第 1 关补 99999，在 (0,0)..(0,11) 建 12 座火塔；遍历 getS().towers 统计 t.affix.name 种类，要求至少 3 种不同词条（随机抽样、未固定种子，极小概率波动可能误报）；首塔 t0 必须有 affix 与 desc，panel(t0) 含 /✨ 词条/。
@@ -78,6 +82,7 @@ T.AFFIX_POOL.forEach(function(af){
 // 穿透/猎王实测：重开普通关给 99999，(0,0) 建 phys 塔 pt 并保存 ptRes=pt.res（可能为 null）后临时设 pt.res=null 去掉共鸣干扰。hitArmored(affix) 设 pt.affix 后构造手工 armor0.5、1e7 血、shieldT=0 的 arm 敌，调用 hitEnemy(pt,e,T.statAt(pt,1),ELEMS.phys)，返回失血；从 AFFIX_POOL 找带 pierce 的词条，要求 dmgPierce>dmgPlain×1.05。hitBoss(affix) 同理用 boss:true、无护甲桩敌，要求带 boss 词条伤害 >无词条×1.05。手工敌对象不带堆叠/冻结字段需按原声明为准，之后 pt.affix = ptRes ? null : pt.affix 在 ptRes 为 null 时实际上是赋回自身（无清理效果），保留不改。
 T.startLevel(0); T.setGold(99999); T.addTower(0, 0, 'phys');
 var pt = T.getS().towers[0], ptRes = pt.res; pt.res = null;
+// hitArmored(affix)：把词条 affix 挂到外层物理塔 pt（传 null 表示无词条）后，用一只 50% 护甲、1e7 血的手工桩敌调 hitEnemy 命中一次，返回失血；用于比较「穿透」词条与对照的伤害。
 function hitArmored(affix){
   pt.affix = affix;
   var e = { x:0, y:0, hp:1e7, maxhp:1e7, armor:0.5, r:10, slowT:0, slowF:1, dotT:0, dotD:0,
@@ -93,6 +98,7 @@ ok(dmgPierce > dmgPlain * 1.05,
    '词条「穿透」端到端生效：打 50% 护甲目标 ' + Math.round(dmgPlain) + ' → ' + Math.round(dmgPierce) + ' 伤害');
 var bossAffix = null;
 T.AFFIX_POOL.forEach(function(a){ if (a.boss) bossAffix = a; });
+// hitBoss(affix)：把词条 affix 挂到外层物理塔 pt（传 null 表示无词条）后，用一只 boss:true、无护甲、1e7 血的手工桩敌调 hitEnemy 命中一次，返回失血；用于核对「猎王」词条对 BOSS 的增伤。
 function hitBoss(affix){
   pt.affix = affix;
   var e = { x:0, y:0, hp:1e7, maxhp:1e7, armor:0, r:16, slowT:0, slowF:1, dotT:0, dotD:0,

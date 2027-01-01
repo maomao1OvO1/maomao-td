@@ -6,6 +6,8 @@
  * 改版注意：存档格式、校验算法或分享文案变化时，合法的固定样例/预期值可能要随版本更新，但不得删除坏输入拒绝用例或放宽比较；导入里写成 progress 的字段解锁数为 unlocked。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：① 存档码导入能识别「带中文前后缀的整段文本」 ② 分享文案含网站推广与感谢
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -46,7 +48,7 @@ eval(code);
 var T = global.window.__T;
 // fail 是失败断言计数；ok(c, m) 中 c 为判断结果、m 为消息，❌ 时 fail++，全部跑完退出非零若失败。
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 /* 含中文前缀的整段分享文本*/
 // 固定测试向量说明：CODE 是 MTD1- 前缀、Base64URL 风格正文加 -校验和的存档码；FULL 模拟用户从分享消息复制来的“中文说明 + 换行 + 码”的整段文本（保留原注释）。这些是常量输入，不是运行时生成的用户数据，也不要为让断言通过去改预期解码结果。

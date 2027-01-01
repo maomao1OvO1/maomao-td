@@ -6,6 +6,8 @@
  * 改版注意：塔外观、卡池、经济/平衡数值、提示栏规则或面板 DOM 变了时，应确认真实新设计后更新期望，不要取消辅助塔不攻击/面板冻结等行为断言来掩盖回归。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项验证：外观数据/面板数值/提示栏/新塔/难度/局部强化
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -67,7 +69,7 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 
 // ① 塔外观：want 给四种元素期望色值（火 #ff5a2a 红、冰 #7fe4ff 浅蓝、雷 #ffd21a 黄、毒 #4fe060 绿），forEach 回调 k 为元素名并核对 T.ELEMS[k].color；再按源码字符串验证 drawTowerBody 已接入与火/冰/雷/毒专属造型、毒气泡的绘制片段存在。缺元素会让访问直接抛错，是硬前置。
 console.log('=== ① 塔的视觉区分（配色 / 造型数据）===');
@@ -119,7 +121,7 @@ ok(e0.hp >= e0.maxhp - 0.001, '辅助塔自身不攻击（敌人未掉血 ' + e0
 console.log('=== ④ 难度调整 ===');
 // 波次组成辅助：cnt(c) 把波次分组数组每组的数量 g.n 求和并返回总数；has(c,t) 用 some 判断是否存在 type===t 的分组。它们是检查 waveComp 的只读工具，不修改波次。
 function cnt(c){ var s = 0; c.forEach(function(g){ s += g.n; }); return s; }
-function has(c, t){ return c.some(function(g){ return g.type === t; }); }
+/* has(c, t)：判断波次分组数组 c 中是否存在 type 等于 t 的分组，返回布尔值（只读） */ function has(c, t){ return c.some(function(g){ return g.type === t; }); }
 ok(cnt(T.waveComp(1)) === 4, '第 1 波敌人数 = ' + cnt(T.waveComp(1)) + '（P1-06 调为 4，保证单火塔首波不漏）');
 ok(cnt(T.waveComp(5)) >= cnt(T.waveComp(1)) * 2, '第 5 波数量明显增长 = ' + cnt(T.waveComp(5)));
 ok(has(T.waveComp(2), 'fast'), '第 2 波就出现快速怪（原第 3 波）');
@@ -190,7 +192,7 @@ if (errors.length) errors.forEach(function(x){ console.log('     ' + x); });
 // ⑧ 面板冻结：CLK 从 1e6 每步加 16.7ms，step(n) 推进 n 帧。新开第 1 关刷 normal，先跑 30 帧记录坐标 mx0/my0；openBuild 后要求 #sel 文案含「已暂停」，再跑 300 帧坐标严格不变；hideSel 后 30 帧必须恢复移动。随后建火塔打开升级面板，同样验证 300 帧不动、关闭后恢复；再 openBuild 后跑 600 帧，wave 不变，证明暂停期间波次也不偷跑。
 console.log('=== ⑧ 打开面板时战场冻结（怪不动）===');
 var CLK = 1e6;
-function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
+/* step(n)：把帧时钟 CLK 每次加 16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值 */ function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 T.startLevel(0); T.setGold(9999);
 T.spawnEnemy('normal');
 var eM = T.getS().enemies[0];

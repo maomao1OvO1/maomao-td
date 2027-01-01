@@ -6,6 +6,8 @@
  * 改版注意：初始血量、开局函数名、建塔签名、卡牌触发状态或技能字段变化时按真实设计更新场景/期望；不要靠删掉错误打印或修改桩来掩盖失败。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);

@@ -6,6 +6,8 @@
  * 改版注意：金币 API 改名/类型变化、存档序列化方式或 HUD 字号策略变了要同步测试；不要用 Number 比较宽松替代字符串精确校验，否则正事就是防的精度 bug 会漏过。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 金币精确记账专项：无尽后期大额金币下，小额收支不被浮点精度吃掉
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -45,6 +47,7 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
+// ok(c, m)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // BIG 是用户截图反馈时的真实大额金币，作为回归向量固定下来；以字符串保存避免 JS 数字字面量自身先丢精度。

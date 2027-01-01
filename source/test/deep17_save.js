@@ -6,6 +6,8 @@
  * 改版注意：存档字段、金币类型、无尽功能入口或自动存档触发点变化需同步钩子和场景；不要放宽金币一致性或绕过真实 localStorage 桩来让测试通过。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 无尽存档验证：自动存 / 手动存 / 续玩恢复 / 非无尽不存
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -67,6 +69,7 @@ eval(code);
 var T = global.window.__T;
 // fail 计失败断言，ok(c,msg) 打印并累计；CLK 为初始 3e7 的帧时钟（自动存档循环每帧 +16.7ms）。
 var fail = 0;
+// ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail；只在 fail>0 时以退出码 1 结束。
 function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 3e7;
 

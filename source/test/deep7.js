@@ -6,6 +6,8 @@
  * 改版注意：设置字段、速度档位、预期退回金额/跳过奖励、选卡 UI 或全局变量改名（typeof 保护会变 null 导致失败）时按新设计同步；不能通过放宽 1.7 倍阈值或跳过行为检查来掩盖合并回归。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 合并后综合验证：五路补丁同时生效、互不干扰
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -75,9 +77,9 @@ try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 5e6;
-function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
+/* step(n)：把帧时钟 CLK 每次加 16.7ms 并调用 T.frame(CLK) 推进 n 帧，无返回值 */ function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 
 // ① 合并静态体检：pairs 的 [id,说明] 依次用 html.indexOf 查 #speedBtn/#waveInfo/#skipBuffBtn/#setBtn1/#setBtn2/#setOv/#refundBtn/#clearStars 存在；再查 endlessBtn（showLevels 动态创建）、glow/setLowFX 接口函数、电磁炮/增幅场文字、updateBossSkills、flushPendingSpawn 是否出现在源码。只看源码包含，不证明每项运行时正确。
 console.log('=== ① 五路补丁均已并入（HTML 结构 + 接口）===');

@@ -6,6 +6,8 @@
  * 改版注意：每日奖励改回星核/换公式、修正在意精确范围、入口 DOM 变化时按新策划同步；不要放宽“不重复发”或“普通关不污染”断言。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：每日挑战（固定种子 / 固定天气 + 修正 / 首次通关发下一局开局金币 dailyBonus（≥300）并记录 prog.daily / 不污染普通局；通关不再给星核，星核只从无尽模式按波次获得，断言见第 ③ 段）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -48,7 +50,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // ① 种子与规则：P1-05 起 todaySeed() 固定按 Asia/Shanghai（UTC+8）取年月日，不再受设备本地时区影响。同 seed 两次 buildDailyMods 的 weather/hp/gold/lv 完全相同；天气键在 WEATHER_KEYS；hp 在 [1,1.4]、gold 在 [1,1.45]、lv 是 0..LEVELS.length−1 的有效索引；dailyDesc(m1) 须含 /天气锁定/ 与 /敌人血量/。另对 20260913–20260920 八个固定日期计算 mods，用 weather+'/'+hp.toFixed(2) 去重，至少 4 种组合，说明不是每天都一样（有被当前算法命中的可能）。
 console.log('=== ① 种子与挑战规则：同一天完全一致 ===');

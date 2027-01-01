@@ -6,6 +6,8 @@
  * 改版注意：存档字段/金币类型/续玩入口或 isDaily 清理路径变化时同步钩子和期望；修复 endlessNow 钩子或移动错误断言属于代码改动，保持不改，不能为了让输出全绿隐藏异常。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 无尽存档验证：自动存 / 手动存 / 续玩恢复 / 非无尽不存
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -65,7 +67,7 @@ global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
+/* 断言辅助 ok(c, msg)：打印单条断言结果（通过 ✅ / 失败 ❌），c 为假时递增 fail，由末尾汇总决定退出 */ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail++; }
 var CLK = 3e7;
 
 // ① 普通关隔离：startLevel(0)、setGold(9999)、建火塔 (2,2) 后调 saveEndless；loadEndlessSave() 必须 null（普通局不能产生无尽续玩档）。

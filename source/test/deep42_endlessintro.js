@@ -6,6 +6,8 @@
  * 改版注意：无尽开场文案/波次规则、每日挑战逻辑及 NO_INTRO 行为改动时按新设计同步；不要为了让某天通过而放宽“标题不含第 1 关”或直接屏蔽每日挑战分支。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：进入无尽模式时不弹第 1 关的开幕提示
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -46,10 +48,10 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
-function title(){ return String(T.el('introTitle').textContent || ''); }
-function body(){ return String(T.el('introBody')._html || ''); }
-function shown(){ return T.el('introOv')._hidden === false; }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* title()：读取开场标题元素 introTitle 的 textContent 并返回字符串 */ function title(){ return String(T.el('introTitle').textContent || ''); }
+/* body()：读取开场正文元素 introBody 的 _html（假 DOM 记录的 HTML 串）并返回字符串 */ function body(){ return String(T.el('introBody')._html || ''); }
+/* shown()：判断开场层 introOv 是否显示（假 DOM 的 _hidden === false），返回布尔值 */ function shown(){ return T.el('introOv')._hidden === false; }
 
 // ① 直接进无尽：startEndless 后 shown() 应为 true，title() 严格等于 '♾ 无尽模式'；标题不含 '第 1 关' 和 '第1关'（修复的正是误弹第 1 关开场）。sub=#introSub.textContent 必须含“波次无上限”，且不含 String(LEVELS[0].waves)+' 波'（不借用普通第 1 关波数）。
 console.log('=== ① 复现毛毛的场景：直接进无尽 ===');

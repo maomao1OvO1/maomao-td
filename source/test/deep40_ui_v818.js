@@ -6,6 +6,8 @@
  * 改版注意：天气数值/文案、首页网格样式、侧栏结构与缓存策略、稀有度色值改变时需按新设计同步；不要删去“无跳过按钮防刷钱”“无变化不重建”等回归检查。
  */
 
+// 本文件的匿名测试桩（假 DOM 节点/事件记录器）只记录调用或返回固定值，其作用随所属 helper 或测例的说明，不再逐个标注。
+
 // 专项：① 天气介绍（HUD 弹层 + 图鉴天气页）③ 主界面 UI 重做 ④⑤ 左侧常驻信息栏
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -54,7 +56,7 @@ var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); 
 eval(code);
 var T = global.window.__T;
 var fail = 0;
-function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
+/* 断言辅助 ok(c, m)：c 为真打印「✅ 消息」，为假打印「❌ 消息」并递增 fail；不抛异常、无返回值 */ function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 // txt(el) 递归收集假节点子树文本，参数 el 是起始元素，返回字符串；原注释解释：天气面板每条天气由 appendChild 放进子弹层，内容在其子节点自己的 innerHTML/textContent 上，只看父节点会漏，因此把本节点 _html/textContent 与每个 child 的递归结果拼接返回。el 为空返回空串，不修改 DOM。
 function txt(el){
   /* 天气面板的每条天气是 appendChild 进去的（内容挂在子节点自己的 innerHTML 上），所以收集文本必须递归子树，只看父节点会漏掉整块内容 */
