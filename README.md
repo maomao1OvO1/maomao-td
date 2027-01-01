@@ -134,12 +134,12 @@ GitHub Releases（**当前标签 `td-v9.22`**；旧 `td-v9.19`、`td-v9.20`、`t
 
 ## 许可
 
-- 本仓库原创游戏源码、构建/测试脚本、文档、自绘像素美术与 Web Audio 合成音效：**MIT**，见 [LICENSE](LICENSE) 与 [NOTICE.md](NOTICE.md)。
+- 本仓库原创部分（游戏源码、构建/测试脚本、文档、自绘像素美术与 Web Audio 合成音效）：**MIT** 许可证，见 [LICENSE](LICENSE)；许可适用范围、第三方与外部内容声明见 [NOTICE.md](NOTICE.md)。
 - 支持页仅提供作者 GitHub 主页入口（<https://github.com/maomao1OvO1>），不发起访问计数请求。
 - 无第三方代码/模型/字体/图片/音频随仓库分发；页面运行时会请求外部服务（主站共享外壳、可选的更新检查/分享），这些服务不随仓库分发，受各自条款约束。历史补丁/旧快照里出现的主站路径仅作留档。
 
 ## 维护者
 
-- 作者/维护者：**maomao1OvO1**（毛毛）
+- 作者/维护者：**[maomao1OvO1](https://github.com/maomao1OvO1)**（GitHub）
 - 主站：<https://maomaowang.top/> · 主站源码：<https://github.com/maomao1OvO1/maomao1OvO1.github.io>
 - 问题/建议：欢迎在 GitHub 提 Issue 或 PR。
