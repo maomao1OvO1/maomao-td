@@ -57,7 +57,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(m){ console.log('    [alert] ' + m); };
 process.on('uncaughtException', function(e){ errors.push(e.message); console.log('  !!! 未捕获异常: ' + e.message); });
 // 置 NO_INTRO 跳过开场弹层后 eval 源码；加载失败直接 exit(1)，否则取 window.__T。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 // t0 是累积帧时钟，fail 计失败断言；ok(c,msg) 打印结果，c 为假时 fail++；run1() 让时钟 +16ms 并推进一帧 T.frame(t0)。
@@ -75,13 +75,13 @@ for (var c = 0; c < 9 && placed < 30; c++)
     if (T.addTower(c, r, elems[(c+r)%4])) placed++;
 console.log('  自动布置 ' + placed + ' 座塔');
 
-// 主模拟循环：最多 300000 帧；血量归零则打印阵亡并退出循环；以 clearOv 可见作为通关证据（v7.8 起不再依赖弹窗时机）；若处于暂停且未运行，就 fire('click') 第一个 buffList 子项自动选卡并计数，continue 继续下一帧；没有可选卡则退出。
+// 主模拟循环：最多 300000 帧；血量归零则打印阵亡并退出循环；以 clearOv 可见作为通关证据（目前不再依赖弹窗时机）；若处于暂停且未运行，就 fire('click') 第一个 buffList 子项自动选卡并计数，continue 继续下一帧；没有可选卡则退出。
 var cards = 0, guard = 0, cleared = false;
 while (guard < 300000){
   run1(); guard++;
   var s = T.getS();
   if (s.hp <= 0){ console.log('  ⚠️ 中途中阵亡（第 ' + s.wave + ' 波）'); break; }
-  if (T.el('clearOv')._hidden === false){ cleared = true; break; }   /* v7.8：不依赖选卡弹窗时机 */
+  if (T.el('clearOv')._hidden === false){ cleared = true; break; }   /* 不依赖选卡弹窗时机 */
   if (s.paused && !s.running){
     var list = T.el('buffList');
     if (list.children.length > 0){

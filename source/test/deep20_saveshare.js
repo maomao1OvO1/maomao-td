@@ -1,12 +1,12 @@
 /*
- * v6.8 存档分享验证：saveEncode 输出 MTD1- 开头、长度 <220 的可粘贴码；解码往返应还原解锁数/各关最佳波次/星数/无尽与最高记录；空串、乱码、少一字符、改一个校验和字符必须拒绝；saveImport 只增不减（解锁/各关 best/stars/无尽取最大或补齐，不降级）；坏码导入返回非成功提示且不改当前 prog；无异步异常。
+ * 存档分享验证：saveEncode 输出 MTD1- 开头、长度 <220 的可粘贴码；解码往返应还原解锁数/各关最佳波次/星数/无尽与最高记录；空串、乱码、少一字符、改一个校验和字符必须拒绝；saveImport 只增不减（解锁/各关 best/stars/无尽取最大或补齐，不降级）；坏码导入返回非成功提示且不改当前 prog；无异步异常。
  * 运行：node test/deep20_saveshare.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas、内存 localStorage 字典 LS；内存注入 window.__T 导出 saveEncode/saveDecode/saveImport、getProg/setProg 替换当前进度对象、saveProg 与 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 时 exit(1)。解码对象字段 p.u/p.b/p.s 以及外层 e（无尽最高）/m（最高波次）是内部压缩格式，测试直接核对这些字段；示例输入 unlocked=3、best[0]=10/best[1]=12、stars[0]=3/stars[1]=2、LS td_best='12'/td_endless_best='23'。
  * 改版注意：存档码格式/压缩字段/校验算法或合并规则变了要同步更新编解码期望；绝不能为让测试变绿而接受被截断/篡改的码或让导入覆盖高进度。
  */
 
-// v6.8 存档分享验证：编解码往返 / 校验和 / 格式拒绝 / 导入只增不减
+// 存档分享验证：编解码往返 / 校验和 / 格式拒绝 / 导入只增不减
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -39,7 +39,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常；置 NO_INTRO 跳过开场，eval 源码后取 window.__T，ok(c,m) 在 c 假时累计 fail。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -100,5 +100,5 @@ if (errs.length) errs.slice(0,3).forEach(function(x){ console.log('     ' + x); 
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v6.8 存档分享验证全部通过（0 失败）' : '  ❌ v6.8 存档分享 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

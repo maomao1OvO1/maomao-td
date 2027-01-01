@@ -1,34 +1,19 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 07-enemies.js —— 敌人：ENEMIES 数据表与词缀
- *
- * 来源：game.html 第 3135-3253 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】敌人总表 ENEMIES（15 种：含 spawnOnly 的分裂幼体）、敌人/波次运行状态，以及两个基础函数：
- *         waypointPx()（路径拐点的像素坐标换算）和 spawnEnemy()（敌人唯一生成入口，负责把波次、
- *         关卡难度、数量补偿、契约、天气、词缀、机制开关装配成 runtime 对象并加入 enemies）。
- * 【加载顺序 / 被谁调用】第 7 个加载（06 之后、08-boss.js 之前）。spawnEnemy() 由 16-loop.js 的
- *         stepSim() 按波次间隔调用，也被 08-boss.js 的 spawnEnemyAt()（分裂/召唤/空投落点）间接调用；
- *         waypointPx() 被 08-boss.js 的移动/路径累计/落点、本文件 spawnEnemy() 等调用。ENEMIES 被
- *         04-towers.js 的图鉴提示、10-waves.js 的预告、12-draw.js 的绘制、13-hud.js 等读取。
- * 【依赖】LEVELS/lvIndex/wave/WAYPOINTS/WAYPOINTS2、CELL/cx/cy（01/02/03/全局对局）、packMul/PACT/
- *         wxEff（04/10 与全局对局）、rollEnemyAffix（04）、pathLenToWp（08-boss.js，运行时已加载）；
- *         敌人运行时字段被 08-boss.js 的 updateMobSkills/updateEnemies/killEnemy 与 09-fire.js hitEnemy 消费。
- *         不直接访问 DOM/localStorage。
- * 【主要流程】定义 ENEMIES → 声明 enemies/spawnQueue/spawnTimer/waveActive/waveBreak → waypointPx() →
- *         spawnEnemy()：算难度血量倍率 → 分配主/副入口与出生像素 → push 完整敌人对象 → 空降兵把落点
- *         推到路径 45% 处。真正的每帧移动/技能/死亡在 08/09/16-loop。
- * 【修改注意点】敌人 hp/speed/gold/护甲与特性阈值会联动图鉴与提示文案、10-waves.js waveComp 的登场波次、
- *         04-towers.js ENEMY_INTRO_WAVE、图鉴 fx/tip、docs/manual.md 与 test/；改完重新构建 `node src/build.js`
- *         并跑 `test/` 测试（测试读 `game.html`）。只改源码，不要直接编辑 game.html，也不要碰外部音频。
- *         spawnEnemy() 无返回值，依赖“最后一个元素是刚生成的敌人”的调用约定（08-boss spawnEnemyAt）。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 07-enemies.js —— 敌人总表 ENEMIES 与敌人生成入口。
+ * 加载：第 7 个模块（06 之后、08-boss.js 之前）。
+ * 内容：ENEMIES（含 spawnOnly 的分裂幼体，共 15 种）、敌人/波次运行状态数组，以及 waypointPx()（路径拐点像素坐标）
+ *   和 spawnEnemy()（唯一生成入口：按波次、关卡难度、数量补偿、契约、天气、词缀和机制开关装配敌人）。
+ * 调用：16-loop.js 的 stepSim() 按间隔调 spawnEnemy()；08-boss.js 的 spawnEnemyAt() 通过它生成分裂/召唤物；
+ *   04-towers.js 图鉴、10-waves.js 预告、12-draw.js 绘制、13-hud.js 等读取 ENEMIES。
+ * 依赖：LEVELS/lvIndex/wave、WAYPOINTS/WAYPOINTS2、CELL/cx/cy、packMul、PACT、wxEff、rollEnemyAffix、
+ *   pathLenToWp()（08-boss.js）；不直接访问 DOM 或 localStorage。
+ * 注意：敌人 hp/speed/gold/护甲与特性阈值联动图鉴、提示文案、10-waves.js 登场波次、ENEMY_INTRO_WAVE 与测试；
+ *   spawnEnemy() 无返回值，调用方通过 enemies 最后一个元素取新生成的敌人。
+ */
 
 /* ================= 敌人 ================= */
 /* ===== 敌人总表：每种怪的基础数值与特性开关（波次强度另由 waveComp/难度曲线叠加）=====
    通用字段：name 中文名 · hp 基础血 · speed 基础速度(格/秒) · gold 击杀金币 · color 主色 · r 半径(像素)
-            fx 机制说明（图鉴展示）· tip 应对建议（图鉴展示）
-   特性开关：armor 护甲减伤 · immuneSlow 免疫减速 · boss BOSS · heal 治疗 · split 分裂 · bomb 自爆 ·
+            fx 机制说明（图鉴展示）· tip 应对建议（图鉴展示）特性开关：armor 护甲减伤 · immuneSlow 免疫减速 · boss BOSS · heal 治疗 · split 分裂 · bomb 自爆 ·
             aura 指挥光环 · charge 冲锋 · absorb 吸收 · phase 相位 · airdrop 空降 · steal 偷金 */
 /* ENEMIES 字段成组说明（键名被 spawnEnemy/waypoint/图鉴/波次预告引用；数值为已校准的基础口径）：
  * 基础：name 中文名；hp 基础血量（点，经波次成长×关卡 diff×packMul×PACT.hp 后才是初始/最大血量）；
@@ -54,8 +39,8 @@ var ENEMIES = {
   armor:  { name:'装甲',   hp:195, speed:0.74, gold:18, color:'#c8a24a', r:13, armor:0.35 , fx:'护甲减伤 35%，走得慢但非常耐打', tip:'物理塔穿甲 / 电磁炮无视护甲' },
   shield: { name:'护盾',   hp:138, speed:1.02, gold:20, color:'#b48cff', r:12, immuneSlow:true , fx:'免疫减速，冰霜塔对它完全无效', tip:'别只堆冰霜，改用火/雷/物理硬输出' },
   boss:   { name:'BOSS',   hp:1050, speed:0.60, gold:90, color:'#ff4d6d', r:18, boss:true, armor:0.2 , fx:'超高血量 + 20% 减伤，每 10 波登场；会【狂暴】提速、【召唤】步兵、【沉默】最近的 2 座塔', tip:'别把主力塔堆在它旁边（会被沉默）；全屏冻结 + 集火' },
-  /* ===== v5.5 MOB PACK ===== */
-  /* —— v5.5 新增怪物：所有关卡按波次登场（第 1-4 波完全不变）——
+  /* ===== MOB PACK ===== */
+  /* —— 新增怪物：所有关卡按波次登场（第 1-4 波完全不变）——
      统一字段：name(中文名) / hp(基础血) / speed(基础速度) / gold(基础掉落) / color(主色) / r(半径)
      特性字段（图鉴可据此显示特性）：
        heal:true    —— 医疗兵：周期性治疗半径 2 格内其他怪
@@ -72,7 +57,7 @@ var ENEMIES = {
   bomber:  { name:'自爆兵',   hp:80,  speed:1.10, gold:14, color:'#ff7a2f', r:11, bomb:true , fx:'走过路径 70% 后进入冲刺（速度 ×2.2），抵达基地直接扣 2 点血', tip:'必须在中前段拦下，别放它过半程' },
   elite:   { name:'精英队长', hp:460, speed:0.90, gold:20, color:'#ffd24a', r:15, aura:true, dblGold:true , fx:'指挥光环：半径 2.5 格内友军 +30% 速度；击杀掉落双倍金币', tip:'优先点掉它，光环一散整波都会慢下来' },
   charger: { name:'重装冲锋', hp:360, speed:0.62, gold:26, color:'#9aa7b8', r:15, armor:0.5, charge:true, fx:'50% 护甲；每 5 秒冲锋 1.5 秒（冲锋期间提速 80% 且免疫减速）', tip:'物理塔穿甲；趁它冲锋结束的间隙集火' },
-  /* ===== v8.1 机制轮换：让「露头就秒」不再万能，逼玩家混搭与留后手 ===== */
+  /* ===== 机制轮换：让「露头就秒」不再万能，逼玩家混搭与留后手 ===== */
   bulwark: { name:'壁垒兵', hp:430, speed:0.70, gold:30, color:'#8a7cb0', r:15, armor:0.15, absorb:true,
              fx:'单次伤害超过自身血量 25% 时，该次伤害减免 65%（专克一波爆发秒杀）',
              tip:'别用单发高伤硬砸 —— 用持续输出磨它（毒 / 链式 / 溅射 / 多段）' },
@@ -82,7 +67,7 @@ var ENEMIES = {
   airdrop: { name:'空降兵', hp:210, speed:1.20, gold:24, color:'#ff9a6a', r:12, airdrop:true,
              fx:'直接空降到路径 45% 处，跳过前半段防线（抵达基地扣 1 血）',
              tip:'后半段也要留火力，别把塔全堆在入口' },
-  /* ===== v8.0 无尽经济压力：盗金贼 ===== */
+  /* ===== 无尽经济压力：盗金贼 ===== */
   thief:  { name:'盗金贼', hp:180, speed:1.45, gold:8, color:'#ffd24a', r:12, steal:true,
             fx:'每 2 秒偷走你 2% 金币（单次上限 120），被击杀时连本带利吐回来；跑到底就真被偷走了',
             tip:'优先点它 —— 它身上带着你的钱，击杀全额归还并额外掉落' },
@@ -99,7 +84,7 @@ var enemies = [], spawnQueue = [], spawnTimer = 0, waveActive = false, waveBreak
 // @returns {{x:number,y:number}|null} 该拐点中心逻辑像素坐标（cx/cy 换算）；路径不存在或下标越界返回 null。
 // 纯查询、无副作用；不校验负数下标（数组取不到同样 null）。
 function waypointPx(i, pi){
-  var list = (pi === 1) ? WAYPOINTS2 : WAYPOINTS;      /* v8.10：pi=1 走第二入口 */
+  var list = (pi === 1) ? WAYPOINTS2 : WAYPOINTS;      /* pi=1 走第二入口 */
   var w = list ? list[i] : null;
   return w ? { x: cx(w[0]), y: cy(w[1]) } : null;
 }
@@ -118,7 +103,7 @@ function waypointPx(i, pi){
 //    状态：slowF 是乘在速度上的倍率，越小越慢）；dotT=0/dotD=0；hitFlash=0、dir=0、spawnT=0.36 秒（入场动画）、
 //    walk=random×6.28（绘制步态相位）；shieldT=出生护盾秒数（boss 1.5，其余 3.0；存在时 hitEnemy 伤害×0.15）；
 //    healAuraT=0.6 秒、healGlow=0、shieldBuffT=0；BOSS 专用 enraged=false、skill1T=5.0/skill2T=8.0（普通怪为0）。
-//    v5.5 机制：heal/healT=3秒；split；bomb/sprinting=false；aura/auraF=1；dblGold；charge/chargeCd=5秒(仅charge)/
+//    机制：heal/healT=3秒；split；bomb/sprinting=false；aura/auraF=1；dblGold；charge/chargeCd=5秒(仅charge)/
 //    chargingT=0；steal/stealT=2秒(仅steal)/stolen=0；aff=词缀（boss 或 spawnOnly 为 null）；hidden=false/
 //    stealthT=4.5；absorb；phase/phaseElem=0/phaseT=5.0；airdrop；pathIdx=pi；totalPath=该入口整条路径长度（像素）或1。
 //    ④ 空降兵特例：取所在入口路径，累计长度首次达到总长45%的拐点下标 wpi2（for 从1起），把最后 push 的敌对象的
@@ -128,17 +113,13 @@ function spawnEnemy(type){
   var lvDiff = (LEVELS[lvIndex] && LEVELS[lvIndex].diff) || 1;
   /* 难度曲线：① 线性成长（前期友好）② 第 8 波后二次项加速（专治后期挂机，塔再多也顶不住） */
   var late = Math.max(0, wave - 7);
-  var lateK = Math.min(32, late * late * 0.026);        // v7.6 无尽：二次项封顶，避免后期血量指数爆炸
+  var lateK = Math.min(32, late * late * 0.026);        // 无尽：二次项封顶，避免后期血量指数爆炸
   var hpRaw = 1 + (wave - 1) * 0.27 + lateK;
-  /* ===== v8.0 无尽改造（毛毛选「缓慢不封顶」）=====
-     旧版在第 105 波把血量硬封顶 61 倍 → 敌人再也不长，而玩家每波三选一强化永远在涨，
-     实测第 60 波起玩家就反超（199 波时强 11.8 万倍）→ 必然挂机。
-     现在越过 61 倍后改为每波 ×1.09 的缓慢复合增长、不封顶 → 敌人最终会超过玩家，
-     「尽量多撑一波」重新成立；前 100 波体感与旧版几乎一致（不会突然打不动）。
-     正式关卡最多 38 波（第 15 关；现行 LEVELS 共 15 关），永远走不到这条分支，15 关的平衡不受影响。 */
+  /* ===== 无尽血量曲线（缓慢不封顶）=====
+     血量倍率越过 61 倍后仍每波 ×1.09 复合增长、不封顶 → 敌人最终会超过玩家，「尽量多撑一波」重新成立；前 100 波与早期曲线接近（不会突然打不动）。若在第 105 波把血量硬封顶 61 倍，玩家每波三选一强化持续叠加，后期必然挂机。正式关卡最多 38 波（第 15 关；现行 LEVELS 共 15 关），走不到这条分支，15 关的平衡不受影响。 */
   if (hpRaw > 61) hpRaw = 61 * Math.pow(1.09, wave - 105);
-  var mul = hpRaw * lvDiff * (packMul || 1) * (PACT.hp || 1);   // 保留单波补偿 + v8.0 契约加成
-  var pi = (WAYPOINTS2 && Math.random() < 0.5) ? 1 : 0;      /* v8.10：随机从两条入口之一登场 */
+  var mul = hpRaw * lvDiff * (packMul || 1) * (PACT.hp || 1);   // 保留单波补偿 + 契约加成
+  var pi = (WAYPOINTS2 && Math.random() < 0.5) ? 1 : 0;      /* 随机从两条入口之一登场 */
   var p0 = waypointPx(0, pi), p1 = waypointPx(1, pi);
   /* 出生散开方向 = 路径方向（前后错开），不再是随机横向偏移 ——
      横向偏移会让怪刚出生时斜插进路径、视觉上像「没走贴图上的路」 */
@@ -146,7 +127,7 @@ function spawnEnemy(type){
   var off0 = (Math.random() - 0.5) * CELL * 0.7;
   enemies.push({
     type: type, hp: d.hp * mul, maxhp: d.hp * mul,
-    speed: d.speed * CELL * 1.25 * (1 + Math.min(0.55, (wave - 1) * 0.024)) * (PACT.speed || 1) * (1 + wxEff('enemySpeed')),   // 后期更快 + 契约 + v8.3 寒潮减速
+    speed: d.speed * CELL * 1.25 * (1 + Math.min(0.55, (wave - 1) * 0.024)) * (PACT.speed || 1) * (1 + wxEff('enemySpeed')),   // 后期更快 + 契约 + 寒潮减速
     gold: d.gold, color: d.color, r: d.r, armor: Math.min(0.85, (d.armor || 0) + (PACT.armor || 0) + wxEff('enemyArmor')),
     immuneSlow: !!d.immuneSlow, boss: !!d.boss,
     wp: 0, done: 0,
@@ -156,25 +137,25 @@ function spawnEnemy(type){
     healAuraT: 0.6, healGlow: 0, shieldBuffT: 0,   // 医疗兵光环计时 / 被治疗的绿光标记 / 护罩计时
     /* BOSS 技能字段（普通怪带着也无害，updateBossSkills 只处理 boss） */
     enraged: false, skill1T: d.boss ? 5.0 : 0, skill2T: d.boss ? 8.0 : 0,
-    /* —— v5.5 新怪字段（普通怪带着无害，updateMobSkills 只处理带标记的）—— */
+    /* —— 新怪字段（普通怪带着无害，updateMobSkills 只处理带标记的）—— */
     heal: !!d.heal, healT: d.heal ? 3.0 : 0,                    // 医疗兵：爆发治疗冷却（每 3 秒一次）
     split: !!d.split,                                            // 分裂虫：死亡时分裂 2 只幼体
     bomb: !!d.bomb, sprinting: false,                            // 自爆兵：冲刺中标记（>70% 路程触发）
     aura: !!d.aura, auraF: 1,                                    // 精英队长：光环源；auraF = 本怪当前受到的速度倍率
     dblGold: !!d.dblGold,                                        // 精英队长：击杀掉落双倍金币
     charge: !!d.charge, chargeCd: d.charge ? 5.0 : 0, chargingT: 0,  // 重装冲锋：每 5 秒起冲一次（冲锋 1.5s + 冷却 3.5s）
-    steal: !!d.steal, stealT: d.steal ? 2.0 : 0, stolen: 0,          // v8.0 盗金贼：偷金计时 + 已偷走的钱（击杀归还）
-    /* —— v8.8 敌人词缀（BOSS 与分裂幼体不参与，避免叠加过复杂）—— */
+    steal: !!d.steal, stealT: d.steal ? 2.0 : 0, stolen: 0,          // 盗金贼：偷金计时 + 已偷走的钱（击杀归还）
+    /* —— 敌人词缀（BOSS 与分裂幼体不参与，避免叠加过复杂）—— */
     aff: (d.boss || d.spawnOnly) ? null : rollEnemyAffix(wave),
     hidden: false, stealthT: 4.5,                                     // 隐匿：计时切换可见性
-    /* —— v8.1 机制轮换 —— */
+    /* —— 机制轮换 —— */
     absorb: !!d.absorb,                                              // 壁垒兵：单次高爆发被大幅减免
     phase: !!d.phase, phaseElem: 0, phaseT: 5.0,                     // 相位兵：0=免疫元素 / 1=免疫物理
     airdrop: !!d.airdrop,                                            // 空降兵：出生点直接推到路径 45% 处
-    pathIdx: pi,                                                // v8.10：本敌走哪条入口
+    pathIdx: pi,                                                // 本敌走哪条入口
     totalPath: pathLenToWp((pi === 1 ? WAYPOINTS2.length - 1 : WAYPOINTS.length - 1), pi) || 1   // 本关路径总长（像素）：自爆兵算路程进度用
   });
-  /* v8.1 空降兵：出生点直接推到路径 45% 处（跳过前半段防线） */
+  /* 空降兵：出生点直接推到路径 45% 处（跳过前半段防线） */
   if (d.airdrop){
     var _pl = (pi === 1 && WAYPOINTS2) ? WAYPOINTS2 : WAYPOINTS;
     var total2 = pathLenToWp(_pl.length - 1, pi) || 1, target2 = total2 * 0.45, wpi2 = 0;

@@ -1,12 +1,12 @@
 /*
- * v8.11 敌人美术多风格专项：ENEMY_ART_LIST 4 套（默认 orbs 发光球，另几何/表情/装甲派等）且每套有 key/name/tip；每套都用离屏画布 enemySprite 程序绘制贴图（size>0、r>0、Proxy 记录 drawCalls>2，零图片资源）；几何派至少 6 种外形，BOSS=star、fast=tri、armor=hex，所有 ENEMY_SHAPE 类型都能创建贴图；按风格/敌人类型隔离缓存（同参不增、faces 另增 1、shapes boss 再增 1、切换风格清缓存）；cycleEnemyArt 循环 4 套回到起点；saveSettings 后 td_settings 含 armored，loadSettings 能恢复 armored、非法 poses 被忽略；设置面板 setArtBtn 文案含敌人美术且静态已绑定，绘制调用传入当前 ENEMY_ART/e.type；真实开局 12 波刷前 6 种敌人，四套风格各跑 40 帧无新增异常。
+ * 敌人美术多风格专项：ENEMY_ART_LIST 4 套（默认 orbs 发光球，另几何/表情/装甲派等）且每套有 key/name/tip；每套都用离屏画布 enemySprite 程序绘制贴图（size>0、r>0、Proxy 记录 drawCalls>2，零图片资源）；几何派至少 6 种外形，BOSS=star、fast=tri、armor=hex，所有 ENEMY_SHAPE 类型都能创建贴图；按风格/敌人类型隔离缓存（同参不增、faces 另增 1、shapes boss 再增 1、切换风格清缓存）；cycleEnemyArt 循环 4 套回到起点；saveSettings 后 td_settings 含 armored，loadSettings 能恢复 armored、非法 poses 被忽略；设置面板 setArtBtn 文案含敌人美术且静态已绑定，绘制调用传入当前 ENEMY_ART/e.type；真实开局 12 波刷前 6 种敌人，四套风格各跑 40 帧无新增异常。
  * 运行：node test/deep36_enemyart.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas 及离屏 canvas 桩、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower/enemySprite、ENEMY_ART_LIST/ENEMY_SHAPE/enemyShapePath/cycleEnemyArt/enemyArtName/showSet/saveSettings/loadSettings、getArt/setArt(重置 enemyTex)、texCount/enemies 计数、ENEMIES、setWave/setGold(goldSet)、spawnEnemy/clearE/getS/el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。drawCalls 是 Proxy 对所有非特殊属性返回函数时的调用计数（仅代理指标，不检验像素造型）；缓存计数依赖 setArt 清空 enemyTex 的实现；风格切换/设置键按当前设计。
  * 改版注意：美术风格列表、几何映射、缓存键或设置恢复校验变化时同步测试；不要删缓存隔离/非法值忽略断言，也不要为凑 drawCalls 在桩里伪造绘图。
  */
 
-// v8.11 专项：敌人美术多风格（发光球/几何派/表情派/装甲派）
+// 专项：敌人美术多风格（发光球/几何派/表情派/装甲派）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -149,5 +149,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.11 敌人美术多风格专项全部通过（0 失败）' : '  ❌ v8.11 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

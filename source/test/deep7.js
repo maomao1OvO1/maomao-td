@@ -1,12 +1,12 @@
 /*
- * v5.0 合并后综合验证：速度按钮、下一波预告、跳过强化、设置入口/面板、悔棋退款、三星显示、低画质接口、无尽入口、新共鸣、BOSS 技能与召唤队列是否都并入且互不干扰；预置 td_settings（sfx:false、fx:true）验证启动时静音+低画质；再测 2 倍速与面板冻结共存、射程预览、5 秒内悔棋全退、跳过卡 +150 金币、BOSS 跑 10 秒和倍速下连跑多波。
+ * 合并后综合验证：速度按钮、下一波预告、跳过强化、设置入口/面板、悔棋退款、三星显示、低画质接口、无尽入口、新共鸣、BOSS 技能与召唤队列是否都并入且互不干扰；预置 td_settings（sfx:false、fx:true）验证启动时静音+低画质；再测 2 倍速与面板冻结共存、射程预览、5 秒内悔棋全退、跳过卡 +150 金币、BOSS 跑 10 秒和倍速下连跑多波。
  * 运行：node test/deep7.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出开战/frame/addTower/openBuild/openTower/spawnEnemy/hideSel/showBuffChoices、setGold、statAt、ELEMS、waveComp、条件安全读取的 speed/lowfx/sfxon/pv/time/endless/stars、getS 快照和 el，不写文件。
  * 判定：ok 累计 fail 但本文件不把 fail 映射到退出码；固定断言有初始设置回读、2x 下 60 帧的 gameT 增量 >1x 的 1.7 倍、悔棋返还恰好火塔造价、跳过卡金币严格 +150、三档星级按 20/15/5 血量给 3/2/1、选卡首次 3 卡加 3 项工具行、连跑中选卡≥3 次且无异步异常。
  * 改版注意：设置字段、速度档位、预期退回金额/跳过奖励、选卡 UI 或全局变量改名（typeof 保护会变 null 导致失败）时按新设计同步；不能通过放宽 1.7 倍阈值或跳过行为检查来掩盖合并回归。
  */
 
-// v5.0 合并后综合验证：五路补丁同时生效、互不干扰
+// 合并后综合验证：五路补丁同时生效、互不干扰
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -71,7 +71,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 跳过开场弹层后 eval 注入过的源码，加载失败打印并 exit(1)；var T、fail、ok(c,msg) 挂在全局脚本作用域。CLK 从 5e6ms 起，step(n) 每帧 +16.7ms 调 T.frame(CLK)。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -159,13 +159,13 @@ T.startLevel(0);
 var wi = T.el('waveInfo').textContent;
 ok(wi.length > 0, '预告文本：' + wi);
 
-// ⑧ 选卡与跳过：第 1 关连续两次 startLevel(0)+setGold(9999) 后 showBuffChoices()；按 v8.1 断言 #buffList 恰好 4 个子项（3 张卡+第 4 个工具行），工具行 children===3（换一批/禁卡/商店），跳过按钮不应混进卡列。记录金币后 fire #skipBuffBtn，金币必须严格 +150，且 buffOv 隐藏，证明跳过确实兑现奖励并关闭。
+// ⑧ 选卡与跳过：第 1 关连续两次 startLevel(0)+setGold(9999) 后 showBuffChoices()；按 断言 #buffList 恰好 4 个子项（3 张卡+第 4 个工具行），工具行 children===3（换一批/禁卡/商店），跳过按钮不应混进卡列。记录金币后 fire #skipBuffBtn，金币必须严格 +150，且 buffOv 隐藏，证明跳过确实兑现奖励并关闭。
 console.log('=== ⑧ 强化三选一 + 跳过按钮 ===');
 T.startLevel(0); T.setGold(9999);
 T.startLevel(0); T.setGold(9999);
 T.showBuffChoices();
 var cardsLen = T.el('buffList').children.length;
-/* v8.1：末尾多了「进波间商店」按钮；仍然验证跳过按钮没混进来 */
+/* 末尾多了「进波间商店」按钮；仍然验证跳过按钮没混进来 */
 var toolRowEl = T.el('buffList').children[3];
 ok(cardsLen === 4 && toolRowEl.children && toolRowEl.children.length === 3,
    '强化卡片 3 张 + 底部工具行（换一批/禁卡/商店；跳过按钮未混入，children=' + cardsLen + '）');

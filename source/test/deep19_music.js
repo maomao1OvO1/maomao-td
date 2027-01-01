@@ -1,12 +1,12 @@
 /*
- * v6.4 背景音乐与倍速音效限流专项：用假 Web Audio 统计 createOscillator 次数与节拍 MUSIC.beat；验证音乐在响且 BPM 在 90–130、关闭音乐后不再产生振荡器、音乐与 SFX 开关独立；倍速越高每帧音效预算越低（1x>10x≥100x），100x 连续请求 20 次音效只实际振荡 ≤4 次；音乐按真实时间推进，不随 100x 加速；暂停/开面板时节拍不推进且无振荡器；最后开音乐音效实战跑 3 波无异常。
+ * 背景音乐与倍速音效限流专项：用假 Web Audio 统计 createOscillator 次数与节拍 MUSIC.beat；验证音乐在响且 BPM 在 90–130、关闭音乐后不再产生振荡器、音乐与 SFX 开关独立；倍速越高每帧音效预算越低（1x>10x≥100x），100x 连续请求 20 次音效只实际振荡 ≤4 次；音乐按真实时间推进，不随 100x 加速；暂停/开面板时节拍不推进且无振荡器；最后开音乐音效实战跑 3 波无异常。
  * 运行：node test/deep19_music.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本内假 DOM/Canvas/FakeCtx；内存注入 window.__T 导出 startLevel/startEndless/frame/towerShot/enemyDie、MUSIC/musicTick、setMusic/musicOn/setSfx/sfxOn/setSpeed/speed、budget()（读 sfxBudget）、setPaused、getS、el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。b1>b10 且 b10≥b100；限流后的实际 OSC≤4（b100 为 100x 单次音效预算）；120 帧约 2 秒真实时间下 1x/100x 节拍差 ≤4；暂停时 OSC===0 且 beat===0。假音频只数振荡器不测实际声音。
  * 改版注意：音符/节拍调度、预算公式、节拍 BPM 范围、静音开关字段或 UI 暂停语义变化需按设计更新阈值；不能直接删限流或把 BPM 范围 arbitrarily 放大。
  */
 
-// v6.4 背景音乐 + 倍速音效限流验证
+// 背景音乐 + 倍速音效限流验证
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -59,7 +59,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常；置 NO_INTRO 跳过开场，eval 源码后取 window.__T，ok(c,m) 在 c 假时累计 fail。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -131,5 +131,5 @@ if (errs.length) errs.slice(0,3).forEach(function(x){ console.log('     ' + x); 
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v6.4 背景音乐 + 音效限流验证全部通过（0 失败）' : '  ❌ v6.4 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

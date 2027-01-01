@@ -1,46 +1,15 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 14-input.js —— 触屏交互：点选建塔、升级面板、图鉴与角色标签
- *
- * 来源：game.html 第 5359-5669 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】把玩家在主画布上的指针操作翻译成游戏动作：点空格打开建塔面板，点已有塔
- *   打开升级/出售面板，点面板里的按钮完成建房、升级、选精通、普通出售或 5 秒内全额退款；
- *   还提供塔角色标签（徽标、对单/对群星级）给建塔卡和图鉴共用。
- * 【加载顺序 / 被谁调用】第 14 个加载（src/index.html 与 build.js 均为 01→22 顺序），位于
- *   12-draw.js 与 13-hud.js 之后、16-loop.js 等之前。加载时立即取 #sel、注册 cv 的
- *   pointerdown 与 sel 的 click/pointerover/pointermove 监听，并在末尾用 patchMenus() 把
- *   openBuild/openTower 换成带暂停与射程预览的包装版本。运行时由 20-book.js 的开局/退出
- *   流程调用 hideSel() 清场，20-book.js 的图鉴调用 roleBookLineHTML()。玩家点击战场时
- *   才打开面板；16-loop.js 的 syncRefundBtn() 会读取本文件放在 sel 上的状态刷新退款倒计时。
- * 【依赖的 DOM 与画布】#cv 是 01-core.js 取到的主画布（这里是同名全局 cv，2D 绘制由
- *   12-draw.js 做）；#sel 是建塔/升级面板（CSS 负责定位与外观）；按钮动态带 data-mk（塔
- *   元素键）、data-up、data-spec（dmg/rate）、data-refund、data-sell，退款按钮另有动态
- *   id=refundBtn。坐标原点、格宽与逻辑画布宽高来自 OX/OY/CELL/W/H，主画布绘制为逻辑像素。
- * 【依赖的全局变量 / 函数】cx/cy、COLS/ROWS；ELEMS（塔配置）、towerCost、gold、goldAdd、
- *   goldSub、towers（已建塔数组）、grid（'列,行'→塔）、towerAt、isPath、addTower、
- *   recalcResonance、updateHud、upgradeCost、sellValue、statAt、auraBonus、sysLevel、
- *   sysBonus、SYS_NAME、SYS_TIER、twOf、BUFFS、FRESH_TIME；射程预览 pvAt/pvClear/
- *   pvElem/pvLastElem 与 pvAt 写入的 pvOn/pvC/pvR/pvTower；menuPause；技能选目标
- *   skillMode、pickEnemyAt、releaseSkill；提示 showTip、hintOnce、addFloat 与
- *   SFX.panelOpen/panelClose/upgrade/coin；会话开关 running（本文件只读它来拦截点击）。
- * 【面板私有状态】sel.dataset.c / sel.dataset.r 记住候选格；sel._tower 记住当前查看/升级/
- *   出售的塔对象；sel._px / sel._py 记住打开面板时的指针位置（选精通后重开面板沿用）；
- *   sel._refundShown 表示退款按钮是否已渲染。menuPause=true 时 16-loop.js 的 frame() 不推进
- *   战斗（游戏暂停，面板可操作）；射程圈由 pvAt() 设置、hideSel() 调 pvClear() 清空。
- * 【主要流程】① pointerdown：未运行直接忽略；若在技能选目标模式（mark 点敌人、overload 点塔）
- *   优先交给 releaseSkill，随后返回；否则把画布逻辑像素换算成格号，出界或路径格则提示并关闭
- *   面板；已有塔 → openTower，否则 → openBuild。② 包装函数写候选格/塔、冻结战场、设预览。
- *   ③ 面板按钮点击由 sel 的 click 委托识别 btn.dataset，分支执行后统一 hideSel() 收起并解冻。
- *   ④ 悬停/滑动建塔卡时切换预览元素，玩家可直观比较射程圈与路径覆盖。
- * 【修改注意点】改数值/机制须同步 docs/manual.md，改完重跑 `node src/build.js` 并
- *   用生成的 game.html 跑 test/；不要直接编辑 game.html，也不要加入外部音频资源。改源码
- *   时要保持 OX/OY/CELL 坐标换算与画布逻辑像素一致，指针坐标来自 #cv.getBoundingClientRect()
- *   的 clientX/Y 相减，不乘 DPR（DPR 只影响后备像素，ctx 已缩放回逻辑坐标）。建塔面板用
- *   click 而不是 pointerdown，是为避免在卡牌列表滑动时误建塔；灰显（dis 类或 opacity）不阻止
- *   点击，真正校验仍在按钮分支。ELEMS 字段名、sel 上的私有字段与 data-* 名称被其他模块或
- *   事件委托直接读取，改名前要全仓搜索。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 14-input.js —— 触屏与指针交互：建塔面板、升级/出售面板、技能选目标与角色标签。
+ * 加载：第 14 个模块（12-draw.js 与 13-hud.js 之后、16-loop.js 等之前）。加载时取 #sel 并注册 #cv 的 pointerdown
+ *   与 #sel 的 click/pointerover/pointermove，末尾用 patchMenus() 把 openBuild/openTower 包装成带暂停与射程预览的版本。
+ * 内容：点空格打开建塔面板，点已有塔打开升级/出售面板；按钮完成建塔、升级、选精通、普通出售或 5 秒内全额退款；
+ *   技能选目标模式（mark 点敌人、overload 点塔）优先交给 releaseSkill()；roleBookLineHTML() 等提供塔角色标签（徽标与星级）。
+ * 调用：20-book.js 的开局/退出流程调 hideSel() 清场，图鉴调 roleBookLineHTML()；16-loop.js 的 syncRefundBtn() 读 #sel 状态刷新倒计时。
+ * 依赖：页面 #cv、#sel（以及动态 data-mk/data-up/data-spec/data-refund/data-sell 属性和 #refundBtn）；OX/OY/CELL/W/H；
+ *   ELEMS、towerCost、gold/goldAdd/goldSub、towers、grid、towerAt、isPath、addTower、recalcResonance、updateHud、
+ *   upgradeCost、sellValue、statAt、auraBonus、sysLevel、pvAt/pvClear、menuPause、showTip、SFX 等。
+ * 注意：指针坐标按 getBoundingClientRect() 的 clientX/Y 相减得到逻辑像素，不要再乘 DPR；面板用 click 而不是 pointerdown，
+ *   避免滑动列表时误建塔；ELEMS 字段名、sel 上的私有字段与 data-* 名称会被其他模块和事件委托读取，改名要全仓搜索。
+ */
 
 /* ================= 触屏交互 ================= */
 var sel = document.getElementById('sel');
@@ -61,8 +30,7 @@ function hideSel(){
  * 上下各留 6px；px<W*0.5 点击左半边就把面板放右，否则放左。竖屏/正方形走底部抽屉：左右各 4px、
  * 距底 6px、限高 58vh，露出上半屏战场。只做显示选择，不改变任何战斗状态。 */
 function placeMenu(px, py){
-  /* v7.0 面板改为「侧边栏 + 自动躲开候选格」，现行 ELEMS 是 9 座塔（含机枪），面板遍历全部塔卡
-     并由 CSS 网格自动换行，卡片增多时靠 #sel 自身的 max-height + overflow-y 滚动查看：
+  /* 面板改为「侧边栏 + 自动躲开候选格」，现行 ELEMS 是 9 座塔（含机枪），面板遍历全部塔卡并由 CSS 网格自动换行，卡片增多时靠 #sel 自身的 max-height + overflow-y 滚动查看：
      ①横屏：面板固定贴一侧、占满高度，不再裁卡片；
      ②自动换边：候选格在左半屏 → 面板贴右；在右半屏 → 面板贴左 —— 射程圈永远不被挡住；
      ③竖屏：面板贴底、限高 58vh，上半屏战场照样看得见 */
@@ -101,8 +69,7 @@ function pvInfoText(elem, tower, c, r){
   else return '';
   return '射程 ' + (rad / CELL).toFixed(1) + ' 格 · 覆盖 ' + pvCoverCount(c, r, rad) + ' 格路';
 }
-/* 取面板里那行射程文字元素（用 class，不用 id：同一份源码里两处面板会生成同名节点，
-   静态审计会把 selPvInfo 当成重复 id）。 */
+/* 取面板里那行射程文字元素（用 class，不用 id：同一份源码里两处面板会生成同名节点，静态审计会把 selPvInfo 当成重复 id）。 */
 function findPvInfoEl(){
   try { return (sel.querySelector ? sel.querySelector('.selPvInfo') : null); } catch (e) { return null; }
 }
@@ -294,9 +261,8 @@ function openTower(t, px, py){
     sysTxt = '<div class="cs" style="margin:2px 0 0">🏷 ' + SYS_NAME[d.sys] + ' 总 Lv ' + sl +
              '（当前 +' + Math.round(sb * 100) + '%' + (nextT ? ' · 还需 ' + (nextT.lv - sl) + ' 级 → +' + Math.round(nextT.bonus * 100) + '%' : ' · 已满档') + '）</div>';
   }
-  /* ===== v7.10（毛毛需求）：点开已放置的塔就能看到「一下打多少」——每发伤害 / 暴击伤害 / 单体 DPS =====
-     cur.dmg 取自 statAt（已含等级 / 共鸣 / 光环 / 体系 / 强化卡的全部加成），
-     暴击倍率 2.5 与 hitEnemy 里的 (crit ? 2.5 : 1) 保持同源，暴击率也按 hitEnemy 的口径合计 */
+  /* ===== 已放置塔的伤害详情：每发伤害 / 暴击伤害 / 单体 DPS =====
+     cur.dmg 取自 statAt（已含等级 / 共鸣 / 光环 / 体系 / 强化卡的全部加成），暴击倍率 2.5 与 hitEnemy 里的 (crit ? 2.5 : 1) 保持同源，暴击率也按 hitEnemy 的口径合计 */
   var twB = twOf(t.elem);
   /* 面板口径补充说明（只讲现状，不改算法）：下方 critRate 只把 BUFFS.crit、共鸣的 critAdd、
    * 专属强化的 crit 三项相加后夹到 1，用于「大概暴击率」提示；实战 hitEnemy 还会计入随机词条、
@@ -318,7 +284,7 @@ function openTower(t, px, py){
       + '<br>📊 <span style="color:#a894d8">单体 DPS</span> <b style="color:#8ff0ff">' + dps.toFixed(1) + '</b>/秒'
       + '</div>';
   }
-  /* ===== v8.2 面板新增：随机词条 + 精通分支（互斥，Lv3 解锁）===== */
+  /* ===== 面板新增：随机词条 + 精通分支（互斥，Lv3 解锁）===== */
   /* 随机词条简介：塔建成时由 rollAffix 写入 t.affix（name/desc 等）；没词条就不显示这段。 */
   var affixHtml = t.affix
     ? ('<div class="ce" style="margin:3px 0 0;padding:3px 7px;border-radius:8px;background:rgba(185,140,255,.12);'
@@ -383,7 +349,7 @@ cv.addEventListener('pointerdown', function(ev){
   if (!running) return;
   var rect = cv.getBoundingClientRect();
   var px = ev.clientX - rect.left, py = ev.clientY - rect.top;
-  /* v8.5：技能目标选择模式（点敌人 / 点塔），优先于建塔与查看 */
+  /* 技能目标选择模式（点敌人 / 点塔），优先于建塔与查看 */
   if (skillMode === 'mark'){
     /* 标记技能目标模式：52px 命中窗口比手指落点宽松，便于在手机上点到移动中的小怪；
      * 点空只给提示并保持 skillMode（由技能按钮取消），避免误触建塔。 */
@@ -408,7 +374,7 @@ cv.addEventListener('pointerdown', function(ev){
   var t = towerAt(c, r);
   if (t) openTower(t, px, py); else openBuild(c, r, px, py);
 });
-sel.addEventListener('click', function(ev){      /* v7.1：由 pointerdown 改 click —— 手指按下即触发会导致「想滑动列表却直接建塔」，改 click 后滑动不误触 */
+sel.addEventListener('click', function(ev){      /* 由 pointerdown 改 click —— 手指按下即触发会导致「想滑动列表却直接建塔」，改 click 后滑动不误触 */
   /* #sel 的点击事件委托处理器（事件代理：监听父容器，再按 data-* 判断被点中的按钮）。
    * @param {MouseEvent} ev 点击事件；@returns {undefined}。
    * 副作用：可能扣金币、给塔升级/写 spec、从 towers 与 grid 删除塔、退款/出售加金币、刷新共鸣与 HUD，
@@ -420,7 +386,7 @@ sel.addEventListener('click', function(ev){      /* v7.1：由 pointerdown 改 c
   if (!b) return;
   if (b.dataset.mk){
     /* 建塔卡：dataset 的值都是字符串，用位或 0 截成整数格号（'12'|0 → 12）。addTower 自己检查金币，
-     * 返回 false 只按金币不足提示；成功则记住本次塔型供下一张建塔预览沿用，并提示相邻不同元素可共鸣。 */
+     * 返回 false 只按金币不足提示；成功则记住当次塔型供下一张建塔预览沿用，并提示相邻不同元素可共鸣。 */
     var cm = sel.dataset.c | 0, rm = sel.dataset.r | 0;
     if (!addTower(cm, rm, b.dataset.mk)) showTip('金币不足');
     else { pvLastElem = b.dataset.mk; showTip('已建造 · 相邻不同元素会共鸣'); }
@@ -436,7 +402,7 @@ sel.addEventListener('click', function(ev){      /* v7.1：由 pointerdown 改 c
       } else showTip('金币不足或已满级');
     }
   } else if (b.dataset.spec){
-    /* v8.2：Lv3 起选精通分支（互斥） */
+    /* Lv3 起选精通分支（互斥） */
     /* 精通只能选择一次：必须 t.lv>=3 且 t.spec 为空。赋值 'dmg' 或 'rate' 后，statAt 会把
      * 伤害×1.40 或攻速×1.35 计入该塔；这里调用 recalcResonance 刷新缓存/共鸣，并飘字告诉玩家选了哪条。 */
     var t5 = sel._tower;
@@ -449,7 +415,7 @@ sel.addEventListener('click', function(ev){      /* v7.1：由 pointerdown 改 c
       showTip('精通分支已选定（互斥，不可更改）');
       /* 选择精通后重开面板，是要让玩家看到刷新后的只读精通结果。旧代码没有在这里 return，
        * 于是继续落到事件处理器末尾的 hideSel()，面板刚重开就被关掉，玩家看不到精通是否生效。
-       * 根因是「刷新面板」与「点击后统一收面板」的顺序冲突；return 直接结束本次点击处理，
+       * 根因是「刷新面板」与「点击后统一收面板」的顺序冲突；return 直接结束当次点击处理，
        * 保留 menuPause=true 与已刷新的只读面板，由玩家自己点空白/路径关掉（hideSel 仍会解除冻结）。 */
       openTower(t5, sel._px || 30, sel._py || 30);
       return;
@@ -502,12 +468,13 @@ sel.addEventListener('click', function(ev){      /* v7.1：由 pointerdown 改 c
 /* 触屏误触保护：修「手机竖屏点空地，刚点一下就自动扣钱建了塔 / 点塔被自动升级或出售」。
  * 根因：地图在 pointerdown 时立刻打开 #sel；竖屏的底部抽屉正好出现在手指下方，同一次触摸
  * 抬手后浏览器补发的兼容 click 会命中刚出现的塔卡或升级/出售按钮。桌面面板在另一侧通常不中招。
- * 做法：本次手势还没 pointerup 前让面板暂不接收指针事件；pointerup 后下一个宏任务才恢复，
+ * 做法：当次手势还没 pointerup 前让面板暂不接收指针事件；pointerup 后下一个宏任务才恢复，
  * 所以同一个手势的 click 一定被挡掉，玩家下一次真实点击又能正常选塔/升级（不是靠固定延时，
  * 长按也不会漏；另设 5 秒兜底，避免极端情况下丢 pointerup 使面板一直不可点）。 */
 function shieldPanelFromTap(){
   sel.style.pointerEvents = 'none';
   var released = false, fallback = 0;
+  // shieldPanelFromTap() 的收尾回调：只执行一次，移除 pointerup/pointercancel 监听并清掉 5 秒兜底定时器，再在下一个宏任务恢复 #sel 的指针事件。无参数、无返回值。
   function release(){
     if (released) return; released = true;
     window.removeEventListener('pointerup', release, true);

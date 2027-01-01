@@ -1,35 +1,13 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 22-pixel.js —— 像素图标库 + DOM 自动替换层（B 方案 · 2026-09-13）
- *
- * 【为什么要这一层】
- *   游戏里有 400 多个 emoji，但它们 99% 是**数据表里的字段**（{icon:'🔥'} 这种），
- *   真正渲染成界面时才拼进 DOM；canvas 的 fillText 里只有 1 处用 emoji。
- *   所以不需要逐个改那 300 多处数据 —— 只要在**渲染成 DOM 之后**统一替换
- *   文本节点里的 emoji 即可，一次覆盖全游戏：塔、卡牌、图鉴、天气、菜单、结算…
- *
- * 【怎么画的】
- *   2026-12-28 起：render 优先返回 03-art-data.js 内嵌的 38 个新多色像素 PNG
- *   （32/64/128 三档，按目标尺寸取最近一档）；上方旧 SHAPES 仍保留，作为缺素材时
- *   的单色线框回退。color 参数仍接收但多色图不再整块染色。
- *
- * 【想关掉】删掉本文件 + index.html 里的引用即可，其余代码零改动。
- * ══════════════════════════════════════════════════════════════════════════ */
-/* 【模块说明（补充）】
- * 用途：纯代码绘制像素图标，并把 DOM 文本里的 emoji 统一替换为 <img class="pxi">。
- * 原头写的「22-pixel.js」是拆分前旧编号/旧名，实际文件是 21-pixel.js，由 index.html 在
- * 22-boot.js 之前加载并立即执行；末尾暴露 window.PXI 供其它脚本手动 render。自身不依赖
- * 其它游戏模块，但依赖浏览器 DOM/Canvas API：document.createElement('canvas') 创建离屏
- * 画布、getContext('2d')、toDataURL，document.createTreeWalker / MutationObserver 遍历监听。
- * DOM 影响：读取/替换 document.body 子树内文本节点，插入 .pxi 图标（样式来自 04-pixel.css），
- * 不碰主游戏画布、不改数据表中的 emoji。本地存储：不读取也不写任何存储键。
- * 主要流程：DOMContentLoaded（若已就绪立即）→ boot 首次 pxify(body) → MutationObserver
- * 捕捉新增节点并同步 pxify → render 缓存 dataURL。SHAPES 是图形路径，MAP 是字符转换表，
- * COLOR 是语义色；游戏逻辑不依赖它们，它们也没有外部图片/网络/音频请求。
- * 修改注意点：新增图标要同时补 SHAPES、MAP、COLOR（未配色会回退紫），SHAPES 只画路径，
- * 不要自行 beginPath/stroke；改 DOM 替换时勿破坏输入框/文本节点结构，注意全局正则的
- * lastIndex。改机制/数值同步 docs/manual.md；在 source 下重跑
- * `node src/build.js`，测试读 game.html，不要直接编辑生成物。音效/音乐不在此层，禁止引入
- * 外部音频文件。文件头必须保持块注释，build.js 会截掉第一个块注释结束符之前的内容。
+/* 21-pixel.js —— 像素图标库与 DOM 文本自动替换层。
+ * 加载：第 21 个模块，由 src/index.html 在 22-boot.js 之前加载并立即执行；末尾暴露 window.PXI 供页面脚本手动 render。
+ * 内容：render() 优先返回 03-art-data.js 内嵌的 38 个多色像素 PNG（32/64/128 三档，按目标尺寸取最近一档）；
+ *   缺素材时回退到 SHAPES 的单色线框；pxify(root) 把 DOM 文本节点里的 emoji 替换为 <img class="pxi">；
+ *   MutationObserver 监听新增节点并同步替换，首次在 DOMContentLoaded（或已就绪时立即）执行。
+ * 依赖：浏览器 DOM/Canvas API（createElement('canvas')、getContext('2d')、toDataURL、TreeWalker、MutationObserver）；
+ *   样式 .pxi 在 04-pixel.css；不依赖其它游戏模块，不读不写存储、不请求网络或外部图片。
+ * 注意：新增图标要同时补 SHAPES、MAP、COLOR（缺少颜色会回退到默认色）；SHAPES 只写路径，不要自行 beginPath/stroke；
+ *   全局正则替换要注意 lastIndex；文件头必须保持块注释，build.js 会截掉第一个块注释结束符及之前的内容；
+ *   删掉本文件并移除 index.html 中的引用即可关闭这一层，其余代码无需改动。
  */
 /* 整个像素层包在 IIFE（立即调用函数表达式：定义后立刻执行，只执行一次）里，避免把
  * SHAPES、缓存等内部名字漏到全局；仅通过末尾 window.PXI 对外公开指定接口。 */
@@ -206,7 +184,7 @@ var SHAPES = {
 
 /* ── emoji → 图标名（覆盖游戏里实际用到的全部）── */
 /* emoji 到 SHAPES key 的转换表。键是界面/数据表里出现的字符，值必须是 SHAPES 已有的图标名；
- * 同一个图标常收多种同义字符（例如 💰/💵/🪙 都是 coin，⭐/🌟/✨ 都是 star）。带 U+FE0F
+ * 同一个图标常收多种同义字符（例如 // 都是 coin，//✨ 都是 star）。带 U+FE0F
  * （emoji 呈现变体选择符，不可见）和不带的写法要同时列入，因为浏览器/源文件里的 emoji
  * 不一定带这个字符；漏了就会出现有的地方变成像素图、有的仍显示原 emoji。替换后的 img
  * 保留原字符作 alt，既便于可访问性也便于识别/回退。改表后同步补 SHAPES 和 COLOR。 */
@@ -239,9 +217,8 @@ function render(name, size, color){
   if (!SHAPES[name]) return null;
   color = color || '#bb9cff';
   size = size || 40;
-  /* 2026-12-28 新美术：38 个多色 PNG 已内嵌在 03-art-data.js（32/64/128）。
-     render 按目标尺寸取最近档并直接返回现成 PNG dataURL；color 仅保留接口兼容，多色图不再整块染色。
-     旧 SHAPES 路径保留：缺新图或旧调用时仍可回退到单色线框。 */
+  /* 38 个多色 PNG 已内嵌在 03-art-data.js（32/64/128）。
+     render 按目标尺寸取最近档并直接返回现成 PNG dataURL；color 仅保留接口兼容，多色图不再整块染色。SHAPES 路径保留：缺新图或旧调用时回退到单色线框。 */
   var artIcons = (typeof TD_ART !== 'undefined' && TD_ART.icons) ? TD_ART.icons : null;
   var art = artIcons && artIcons[name];
   if (art){
@@ -278,9 +255,8 @@ function render(name, size, color){
   return url;
 }
 
-/* 图标配色：v9.3 起「一个图标一个颜色」——
-   之前 17 个图标共用 #bb9cff、6 个共用 #e6b95c，整版图标看起来就是「一片紫」；
-   毛毛的原话是「美术会从彩色卡成紫色」。现在按语义给每个图标独立色，既好认又丰富。 */
+/* 图标配色：一个图标一个颜色——
+   所有图标共用两种颜色时，整版看起来会是一片紫，难以辨认；这里按语义给每个图标独立颜色。 */
 /* 语义色表：key 与 SHAPES 对应，值是十六进制 CSS 颜色；用来在替换 DOM 时调用 colorOf。
  * 塔用元素语义色、货币用金橙、正向反馈用绿、信息和中性用冷/灰紫、警示用红。未登记的
  * key（比如当前没有专门的 skill 色）统一由 colorOf 回退到 #bb9cff；表中 ice2 暂无同名
@@ -315,7 +291,7 @@ var KEYS = Object.keys(MAP).sort(function(a,b){ return b.length - a.length; });
 var RE = new RegExp('(' + KEYS.map(function(k){ return k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'); }).join('|') + ')', 'g');
 
 /* 把一段 DOM 子树里文本节点的 emoji 替换为像素图标。
- * @param {Node} root 扫描根节点（通常是 body 或本次新插入的节点）；为空则直接返回
+ * @param {Node} root 扫描根节点（通常是 body 或当次新插入的节点）；为空则直接返回
  * @returns {void} 无返回值；会创建/插入 <img class="pxi"> 和文本片段替换原文本节点，
  *   并间接向 render 缓存写入 dataURL。内部不 catch，绘制/编码异常由 boot 等调用方吞掉。
  * @description 分两步：先只读地遍历收集命中的文本节点，再统一改 DOM。先收集后修改避免
@@ -359,10 +335,9 @@ function pxify(root){
   }
 }
 
-/* ── v9.1 性能：游戏里金币/波次之类的文本每帧都在变，若每次变动都全树扫描会卡。
-   改成「攒到下一帧统一处理」，一帧最多扫一次；并只监听 childList（设置 textContent
+/* ── 性能：游戏里金币/波次之类的文本每帧都在变，若每次变动都全树扫描会卡。改成「攒到下一帧统一处理」，一帧最多扫一次；并只监听 childList（设置 textContent
    同样会产生 childList 变动），不再监听 characterData，触发次数再降一档。 ── */
-/* 下列延迟批处理是 v9.1 的旧方案，当前 boot 已改同步处理、不再调用它们，仅保留兼容/回退。
+/* 下列延迟批处理是 的旧方案，当前 boot 已改同步处理、不再调用它们，仅保留兼容/回退。
  * pxPending 保存待处理根节点队列，pxRaf 保存待执行的帧/定时器 id，0 表示未预约。 */
 var pxPending = [], pxRaf = 0;
 /* rAF/定时器到点的批处理刷新：先清空 pxRaf 标记，交换队列再逐个 try pxify，单点失败
@@ -388,7 +363,7 @@ function pxSchedule(root){
 /* 像素层启动器：首次把整份 document.body 中的 emoji 替换掉，并安装 DOM 变更监听。
  * @returns {void} 无返回值；DOM 未就绪前不会调用（底部绑定 DOMContentLoaded）。首次扫描失败
  *   被静默忽略；没有 MutationObserver 的旧环境到此为止，只保留首次替换。
- * @description 监听器兼容较新浏览器：只观察 childList + subtree；在回调内同步处理本次
+ * @description 监听器兼容较新浏览器：只观察 childList + subtree；在回调内同步处理当次
  *   新增节点（元素节点直接 pxify，新增文本节点则扫描其父节点），每个节点独立 try/catch，
  *   避免一个特殊节点坏了整批。没有监听 characterData，因为设置 textContent 会新增文本
  *   节点，同样产生 childList 记录。同步替换而不是等下一帧，是防止掉帧时 emoji 长时间
@@ -399,9 +374,7 @@ function boot(){
   /* MutationObserver 的回调：参数 muts 是本批 DOM 变更记录数组；只处理 childList 新增节点，
    * 每个节点独立 try/catch 立即 pxify，避免等下一帧露出 emoji。无返回值。 */
   var mo = new MutationObserver(function(muts){
-    /* v9.3：改回「同步替换」。之前为了省性能改成攒到下一帧，结果游戏一卡顿
-       （帧率掉到 10fps）emoji 会明显露出 100ms 以上 —— 毛毛看到的「卡一下美术就没了」就是这个。
-       同步只处理「本次新增的节点」，量很小，不会拖慢。 */
+    /* 同步替换：如果攒到下一帧再替换，游戏卡顿（帧率掉到 10fps）时 emoji 会明显露出 100ms 以上，看起来像「卡一下美术就没了」。同步只处理当次新增的节点，量很小。 */
     for (var i=0;i<muts.length;i++){
       var m = muts[i];
       if (m.type !== 'childList') continue;

@@ -1,12 +1,12 @@
 /*
- * v7.5 通用强化卡逐卡体检：遍历当前 BUFF_POOL（v7.5 时约 26 张通用卡，标题数字是历史值，以卡池实际长度为准），逐张在全新第 1 关直接 apply() 后比较 BUFFS 序列化和端到端面板/经济/状态指标（火塔 Lv2 的伤害/攻速/射程、火塔造价、血量、金币），至少一项必须变化，防“卡在池里但 apply 没接入”；另单测火力、折扣、修复无人机在满血时转护盾、连锁爆破/扩散弹头字段已记录。
+ * 通用强化卡逐卡体检：遍历当前 BUFF_POOL（时约 26 张通用卡，标题数字是历史值，以卡池实际长度为准），逐张在全新第 1 关直接 apply() 后比较 BUFFS 序列化和端到端面板/经济/状态指标（火塔 Lv2 的伤害/攻速/射程、火塔造价、血量、金币），至少一项必须变化，防“卡在池里但 apply 没接入”；另单测火力、折扣、修复无人机在满血时转护盾、连锁爆破/扩散弹头字段已记录。
  * 运行：node test/deep21_buffs.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本内假 DOM/Canvas；内存注入 window.__T 导出 startLevel/startWave/frame/towerCost/addTower/BUFF_POOL/statAt/towerStat、applyCard(id)（按 id 线性查卡池调用 apply）、fakeTower(elem,lv)（仅 {c:0,r:0,elem,lv,res:null} 假塔）、setHp/setGold、getS、el，不写文件。
  * 判定：ok 累计 fail，出现任何卡“应用后无变化”即 fail，末尾 fail>0 时 exit(1)。逐卡判定实际是 changedField（BUFFS JSON 变了）或 changedValue（6 项采样值变了）二选一，不直接验证每张卡的战斗命中效果；关键卡只比较方向，不锁固定数值。
  * 改版注意：新卡/删卡、卡池混合专属卡或 BUFFS 结构变化会改变此体检结果，应按新卡真实语义更新探针并保持独立验证；不要通过给卡写空字段来骗过 changedField。
  */
 
-// v7.5 逐卡体检：BUFF_POOL 里每张强化卡是否真的生效（字段 + 端到端指标；按卡池实际长度逐张体检，不写死张数）
+// 逐卡体检：BUFF_POOL 里每张强化卡是否真的生效（字段 + 端到端指标；按卡池实际长度逐张体检，不写死张数）
 // 卡池规模随版本增删：按 deep22_towercards.js 当前的结构断言共 76 张（40 张通用 + 36 张专属），标题不再写张数数字。
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -43,7 +43,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常；置 NO_INTRO 跳过开场，eval 后取 window.__T；ok(c,m) 打印并在 c 假时累计 fail。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -124,5 +124,5 @@ if (errs.length) errs.slice(0,3).forEach(function(x){ console.log('     ' + x); 
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v7.5 逐卡体检全部通过（0 失败）' : '  ❌ v7.5 逐卡体检 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

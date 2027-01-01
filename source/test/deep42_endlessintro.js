@@ -1,12 +1,12 @@
 /*
- * v8.19 无尽模式开场提示修复专项：直接 startEndless 应弹同名开场（标题恰为“♾ 无尽模式”，不含“第 1 关”，副标题含“波次无上限”且不借用 LEVELS[0].waves）；正文讲清无尽契约每 5 波、波间商店、BOSS 单只每 10 波/双只每 20 波、盗金贼 12 波、维护费、转生 50 波、4 个主动技能全解锁，且不得混入“第 1 关”。阻塞期间 running=false/paused=true，点 introBtn 后才运行；仍是 endless、WAVES_TOTAL=999、顶栏“♾ 无尽”。普通第 1/3 关 v9.15 起不再弹层直接开跑。续玩 resumeEndless（用内存里造的第 7 波存档）不弹层并直接恢复运行。最后测每日挑战与 NO_INTRO 开关。
+ * 无尽模式开场提示修复专项：直接 startEndless 应弹同名开场（标题恰为“♾ 无尽模式”，不含“第 1 关”，副标题含“波次无上限”且不借用 LEVELS[0].waves）；正文讲清无尽契约每 5 波、波间商店、BOSS 单只每 10 波/双只每 20 波、盗金贼 12 波、维护费、转生 50 波、4 个主动技能全解锁，且不得混入“第 1 关”。阻塞期间 running=false/paused=true，点 introBtn 后才运行；仍是 endless、WAVES_TOTAL=999、顶栏“♾ 无尽”。普通第 1/3 关 目前不再弹层直接开跑。续玩 resumeEndless（用内存里造的第 7 波存档）不弹层并直接恢复运行。最后测每日挑战与 NO_INTRO 开关。
  * 运行：node test/deep42_endlessintro.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 frame/startLevel/startEndless/resumeEndless/startDaily/saveEndless/loadEndlessSave/clearEndlessSave、setNoIntro 写 NO_INTRO、LEVELS/TUTORIAL、getS 快照（endless/wave/running/paused/WAVES_TOTAL/lvIndex/isDaily/hp）与 el；global.NO_INTRO=false 让真实开场路径运行，不写文件。
- * 判定：ok 累计 fail，末尾 fail===0 才 exit(0) 否则 exit(1)。第 ⑥ 段每日挑战按 v9.15 现行行为统一断言不弹层（原 dIdx===0 分支是过时预期，不是放宽检查）；假 DOM 的 classList 只让类名 'hidden' 影响 _hidden，与真实 DOM 一致（remove('mm-fade-out') 这类调用不再误清 _hidden）。
+ * 判定：ok 累计 fail，末尾 fail===0 才 exit(0) 否则 exit(1)。第 ⑥ 段每日挑战按 现行行为统一断言不弹层（原 dIdx===0 分支是过时预期，不是放宽检查）；假 DOM 的 classList 只让类名 'hidden' 影响 _hidden，与真实 DOM 一致（remove('mm-fade-out') 这类调用不再误清 _hidden）。
  * 改版注意：无尽开场文案/波次规则、每日挑战逻辑及 NO_INTRO 行为改动时按新设计同步；不要为了让某天通过而放宽“标题不含第 1 关”或直接屏蔽每日挑战分支。
  */
 
-// v8.19 专项：修「点无尽模式却先弹第 1 关的开幕提示」（毛毛报的 bug）
+// 专项：进入无尽模式时不弹第 1 关的开幕提示
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -87,7 +87,7 @@ ok(s.endless === true, '确实是无尽模式（endless=true）');
 ok(s.WAVES_TOTAL === 999, '波次无上限（WAVES_TOTAL=999）');
 ok(String(T.el('lvName').textContent) === '♾ 无尽', '顶部地图名显示「♾ 无尽」（不是「直廊」）');
 
-// ④ 普通关（v9.15）：startLevel(0) 后 shown()===false 且 running===true/paused===false（点入直接开跑）；startLevel(2) 也不弹，且 endless===false 不残留无尽标记。
+// ④ 普通关：startLevel(0) 后 shown()===false 且 running===true/paused===false（点入直接开跑）；startLevel(2) 也不弹，且 endless===false 不残留无尽标记。
 console.log('=== ④ 普通关卡：开局弹层已停用（v9.15）—— 点进去直接开打 ===');
 T.startLevel(0);
 ok(shown() === false, '★ v9.15：第 1 关也不再弹开场提示（新手提示只归「🎓 新手教学」）');
@@ -96,7 +96,7 @@ T.startLevel(2);
 ok(shown() === false, '第 3 关同样不弹');
 ok(T.getS().endless === false, '普通关卡不会残留 endless 标记');
 
-// ⑤ 续玩静默：先 clearEndlessSave，设 NO_INTRO=true 后 startEndless、收起 introOv、恢复 false 以干净准备环境（保留 st && (…) 与空 IIFE 的历史残留，它们无实际作用，第三个 IIFE 只取 getS 未用）。手工向内存 localStorage 写入 td_endless_save JSON：v1、wave7、gold 字符串 '500'（v7.9 精确账本）、hp18/maxhp20、kills0/built0、空 towers、buffs 全默认倍率/加成字段与 el/tw/sets、best0、t1——用来模拟真实旧存档；loadEndlessSave 必须非空且 wave===7。收起 introOv 后 resumeEndless() 返回 true，shown() 仍 false（续玩不弹）、wave===7、running=true、paused=false（直接恢复）。
+// ⑤ 续玩静默：先 clearEndlessSave，设 NO_INTRO=true 后 startEndless、收起 introOv、恢复 false 以干净准备环境（保留 st && (…) 与空 IIFE 的历史残留，它们无实际作用，第三个 IIFE 只取 getS 未用）。手工向内存 localStorage 写入 td_endless_save JSON：v1、wave7、gold 字符串 '500'（精确账本）、hp18/maxhp20、kills0/built0、空 towers、buffs 全默认倍率/加成字段与 el/tw/sets、best0、t1——用来模拟真实旧存档；loadEndlessSave 必须非空且 wave===7。收起 introOv 后 resumeEndless() 返回 true，shown() 仍 false（续玩不弹）、wave===7、running=true、paused=false（直接恢复）。
 console.log('=== ⑤ 无尽「续玩」不弹开场（玩家已经知道自己要接着打）===');
 T.clearEndlessSave();
 T.setNoIntro(true); T.startEndless(); T.el('introOv').classList.add('hidden'); T.setNoIntro(false);
@@ -115,11 +115,11 @@ ok(shown() === false, '★ 续玩时不弹开场提示（原来会弹第 1 关�
 ok(T.getS().wave === 7, '波次恢复成存档里的第 7 波');
 ok(T.getS().running === true && T.getS().paused === false, '续玩后直接就是运行态，不用再点一次「开始战斗」');
 
-// ⑥ 每日挑战/NO_INTRO：startDaily(false) 走 startLevel，v9.15 起普通关（含第 1 关）一律不弹层，因此无论种子落在哪一关都要求 shown()===false 且 running===true、paused===false；原按 dIdx 分支的 day-0 期望与 v9.15 冲突，现统一为现行行为。之后收起 introOv，setNoIntro(true) 再 startEndless，必须不弹且直接 running===true；恢复 false。最后要求 errs 为空，按 fail 输出并 exit(0/1)。
+// ⑥ 每日挑战/NO_INTRO：startDaily(false) 走 startLevel，目前普通关（含第 1 关）一律不弹层，因此无论种子落在哪一关都要求 shown()===false 且 running===true、paused===false；原按 dIdx 分支的 day-0 期望与 冲突，现统一为现行行为。之后收起 introOv，setNoIntro(true) 再 startEndless，必须不弹且直接 running===true；恢复 false。最后要求 errs 为空，按 fail 输出并 exit(0/1)。
 console.log('=== ⑥ 每日挑战 / NO_INTRO 开关都没受影响 ===');
 T.startDaily(false);
 var dIdx = T.getS().lvIndex;
-/* v9.15：普通关卡（含每日挑战借用的第 1 关地形）都不再弹阻塞式开场，直接开打 */
+/* 普通关卡（含每日挑战借用的第 1 关地形）都不再弹阻塞式开场，直接开打 */
 ok(shown() === false, '★ v9.15：每日挑战落在第 ' + (dIdx + 1) + ' 关 → 不再弹开场弹层');
 ok(T.getS().running === true && T.getS().paused === false, '不弹层时直接进入运行态');
 T.el('introOv').classList.add('hidden');
@@ -133,5 +133,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v8.19 无尽开场修复专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

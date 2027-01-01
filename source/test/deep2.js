@@ -56,8 +56,8 @@ global.performance = { now:function(){ return Date.now(); } };
 global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
-// 跳过 v8.4 开场弹层后 eval 游戏源码，加载失败明确报错退出；成功则取 window.__T。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+// 跳过 开场弹层后 eval 游戏源码，加载失败明确报错退出；成功则取 window.__T。
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 // 固定步长模拟：run(frames) 循环调用 T.frame，参数 frames 为帧数，每帧时间戳 t0 加 16ms，无返回值。ok(c, msg) 打印 ✅/❌ 并在 c 为假时累计 fail（返回 undefined）。

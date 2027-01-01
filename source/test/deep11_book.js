@@ -1,12 +1,12 @@
 /*
- * v5.4 图鉴系统专项：首页 #bookBtn 与 #bookOv 骨架、打开/关闭显隐与首页原流程、怪物页按 ENEMIES 动态生成名称/血量/速度/金币/色条/特性文案（护甲 35%、免疫减速、BOSS 登场与沉默）、炮塔页按 ELEMS 生成造价/图标/攻防、攻速按 1/rate 显示、辅助光环与九组共鸣名；战斗中开图鉴要冻结敌人/血量并在关闭后恢复；检查 id 唯一、BOOK_PATCH_V1 幂等标记与 hideAll 收纳表。
+ * 图鉴系统专项：首页 #bookBtn 与 #bookOv 骨架、打开/关闭显隐与首页原流程、怪物页按 ENEMIES 动态生成名称/血量/速度/金币/色条/特性文案（护甲 35%、免疫减速、BOSS 登场与沉默）、炮塔页按 ELEMS 生成造价/图标/攻防、攻速按 1/rate 显示、辅助光环与九组共鸣名；战斗中开图鉴要冻结敌人/血量并在关闭后恢复；检查 id 唯一、BOOK_PATCH_V1 幂等标记与 hideAll 收纳表。
  * 运行：node test/deep11_book.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas；内存注入 window.__T 导出 el、ENEMIES、ELEMS、startLevel、spawnEnemy、frame、getS（running/paused/menuPause/wave/enemies/lvIndex），不写文件。
  * 判定：ok 累计 fail，末尾 fail===0 才 exit(0) 否则 exit(1)；缺失任何怪物/炮塔字段会因 undefined 比较或 indexOf 失败；数值/文案/配色与图鉴行序按当前设计锁住（个别允许任意一侧的文案不硬锁）。
  * 改版注意：怪物/塔数据、图鉴模板、图标拆分或样式配色变化时需按新设计更新断言；不能删掉“打开图鉴冻结战场/关闭恢复”或数据驱动遍历检查来掩盖缺失。
  */
 
-// v5.4 专项验证：主界面图鉴系统（#bookOv 怪物页 / 炮塔页 · 数据驱动 ENEMIES/ELEMS）
+// 专项验证：主界面图鉴系统（#bookOv 怪物页 / 炮塔页 · 数据驱动 ENEMIES/ELEMS）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -66,7 +66,7 @@ process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e
   while ((m = re.exec(html))){ if (!elCache[m[1]]) elCache[m[1]] = mkEl(); elCache[m[1]]._hidden = true; }
 })();
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；取 window.__T、fail、ok(c,msg)。CLK 从 1e6ms 起，step(n) 每帧 +16.7ms 调 T.frame(CLK)。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -74,7 +74,7 @@ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail+
 var CLK = 1e6;
 function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 
-// ① 骨架静态检查：用 search 找 startOv 开始位置、indexOf 找 pauseOv，要求两者顺序合理后截出首页区间 home；在该区间内验证 #bookBtn、btn 类 + 次级配色 rgba(40,60,100,.85)、文案含“图鉴”和“📖”（v8.18 起图标/文字在各自 span，不要求连续）、原 #startBtn/#setBtn1 未被破坏；同时确认 #bookOv 为 ov hidden，内部含 bookTabMob/bookTabTower/bookList/bookBackBtn，且运行时 #bookBtn 有 click 监听器。
+// ① 骨架静态检查：用 search 找 startOv 开始位置、indexOf 找 pauseOv，要求两者顺序合理后截出首页区间 home；在该区间内验证 #bookBtn、btn 类 + 次级配色 rgba(40,60,100,.85)、文案含“图鉴”和“”（目前图标/文字在各自 span，不要求连续）、原 #startBtn/#setBtn1 未被破坏；同时确认 #bookOv 为 ov hidden，内部含 bookTabMob/bookTabTower/bookList/bookBackBtn，且运行时 #bookBtn 有 click 监听器。
 console.log('=== ① 首页入口 + 弹窗骨架 ===');
 var s0 = html.search(/<div class="ov[^"]*" id="startOv">/);
 var s1 = html.indexOf('<div class="ov hidden" id="pauseOv">');
@@ -124,7 +124,7 @@ ok(mobHtml.indexOf('克制提示') >= 0, '怪物卡片含「克制提示」行')
 ok(mobHtml.indexOf('#7cf5c0') >= 0 && mobHtml.indexOf('#ffd76a') >= 0 && mobHtml.indexOf('#bb9cff') >= 0,
    '沿用现有字色（金色数值 / 绿色特性 / 蓝色次要文字）');
 
-// ④ 炮塔页：点 bookTabTower 高亮切换。遍历 ELEMS 每个 k 的 d，验证名称、icon、造价片段 '造价 <b style="color:#ffd76a;">'+d.cost+'</b>'；再验火塔伤害/攻速(1/rate 两位小数 次/秒)/射程、毒塔 fx 特效说明、升级收益文案、辅助塔光环文案与共鸣组合行；9 组共鸣名热震/等离子/超导/燃爆/电磁炮/熔铁/碎冰/腐蚀/增幅场均需出现，五种攻击塔抽样均含“（相邻 📡 辅助塔）”增幅场标注。
+// ④ 炮塔页：点 bookTabTower 高亮切换。遍历 ELEMS 每个 k 的 d，验证名称、icon、造价片段 '造价 <b style="color:#ffd76a;">'+d.cost+'</b>'；再验火塔伤害/攻速(1/rate 两位小数 次/秒)/射程、毒塔 fx 特效说明、升级收益文案、辅助塔光环文案与共鸣组合行；9 组共鸣名热震/等离子/超导/燃爆/电磁炮/熔铁/碎冰/腐蚀/增幅场均需出现，五种攻击塔抽样均含“（相邻辅助塔）”增幅场标注。
 console.log('=== ④ 炮塔页：遍历 ELEMS 动态生成 + 共鸣组合 ===');
 T.el('bookTabTower').fire('click');
 var twHtml = T.el('bookList')._html;

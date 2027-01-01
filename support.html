@@ -1,20 +1,15 @@
 <!DOCTYPE html>
 <!--
-  文件：support.html —— 《共鸣之塔》独立的「谢谢你玩到这里」支持页。
-  用途：展示作者的致谢文案，并提供进入作者 GitHub 主页的支持入口。
-        它不是游戏本体，不参与 source/src/build.js 的拼接，也不会被加载进游戏画布。
-  入口：游戏主页的 #supportBtn、通关结算的 #clearSupport、失败结算的 #overSupport 都绑定到
-        source/src/js/20-book.js 的 openSupport()，由它打开本页的线上地址
-        （网页版用新标签页，APK 内交给系统浏览器）。
-  依赖：head 先加载 /site-config.js（站点配置）；/responsive.css 与 /site-system.css 提供全站
-        公共外观（包括返回主站按钮）。本页的内联样式、HTML 结构和内联脚本自成一体。
-        head 末尾还加载了 /site-icons.css?v=1 与带 data-auto-icons 的 /site-icons.js?v=1：
-        这是全站的原创图标层，带标记的页面会把文本节点里剩余的站点 emoji 换成 assets/icons/ 下的本地 PNG。
-        它只负责图标显示，与本页的支持入口无关；脚本/样式不可用时只是保留原 emoji 文本，不影响功能。
-  流程：纯静态页面。致谢正文 → 支持卡片里的 GitHub 主页按钮 → 返回游戏页链接；页面不运行内联脚本。
-  注意：本页固定为深色配色（深紫黑底、金色强调），没有亮色主题或主题切换，只在 style 的
-        :root 里定义本页局部变量，不使用也不修改全站的 mm 前缀主题变量。
-        以后如调整按钮文案、链接或样式，请同步核对下面的静态结构；保持页面纯静态。
+  文件：support.html —— 《共鸣之塔》独立的支持页。
+  用途：展示致谢文案并提供作者 GitHub 主页入口；不是游戏本体，不参与 build.js 的拼接，也不被加载进游戏画布。
+  入口：游戏主页 #supportBtn、通关结算 #clearSupport、失败结算 #overSupport 都绑定到 20-book.js 的 openSupport()，
+        由它打开本页线上地址（网页版新标签页，APK 内交给系统浏览器）。
+  依赖：head 先加载 /site-config.js（站点配置）；/responsive.css 与 /site-system.css 提供全站公共外观（含返回主站按钮）；
+        末尾加载 /site-icons.css?v=1 与带 data-auto-icons 的 /site-icons.js?v=1（全站原创图标层，把文本里的站点 emoji
+        换成 assets/icons/ 下的本地 PNG；只负责图标显示，不可用时保留原 emoji 文本，不影响功能）。
+  流程与注意：纯静态页面（无内联脚本）：致谢正文 → 支持卡片里的 GitHub 主页按钮 → 返回游戏页链接。
+        固定深色配色（深紫黑底、金色强调），没有亮色主题；:root 仅定义本页局部变量，不读写全站带 mm 前缀的主题变量。
+        调整按钮文案、链接或样式时同步核对下方静态结构；保持页面纯静态。
 -->
 <html lang="zh-CN">
 <head>
@@ -97,7 +92,7 @@
 </head>
 <!-- 区块：站点公共样式区（/responsive.css 做手机/平板/桌面三档适配，/site-system.css 提供返回主站按钮 .mm-back-home 等全站组件；两个 ?v= 是缓存版本号，不能在这里改） -->
 <body>
-<!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
+<!-- 主题首帧同步（默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
 <script data-mm-theme-sync>if(document.documentElement.getAttribute("data-theme")!=="light")document.body.classList.add("dark-mode");</script>
 <!-- 区块：返回主站入口（静态链接到全站首页 /；.mm-back-home 与 .mm-back-long/.mm-back-short 的两种文案由全站样式控制，长屏显示完整版、窄屏显示短版；不绑定本页脚本） -->
 <a class="mm-back-home" href="https://maomaowang.top/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>

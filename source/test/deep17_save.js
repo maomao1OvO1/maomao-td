@@ -1,12 +1,12 @@
 /*
- * v5.9 无尽模式存档专项：普通关卡不写无尽存档；无尽里手动 saveEndless 记录塔数/元素/实付价/波次/血量/精确金币账本；每波结束自动存档；clear 后读 null；切去普通关再 resumeEndless 能恢复塔/波次/金币且仍是无尽（WAVES_TOTAL===999）。
+ * 无尽模式存档专项：普通关卡不写无尽存档；无尽里手动 saveEndless 记录塔数/元素/实付价/波次/血量/精确金币账本；每波结束自动存档；clear 后读 null；切去普通关再 resumeEndless 能恢复塔/波次/金币且仍是无尽（WAVES_TOTAL===999）。
  * 运行：node test/deep17_save.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本内假 DOM/Canvas、内存 localStorage 字典 LS（真实读写，不落盘）；内存注入 window.__T 导出 startLevel/startEndless/resumeEndless/saveEndless/loadEndlessSave/clearEndlessSave/frame/addTower/setGold/goldText、getS 状态（含 MAXHP/BUFFS/WAVES_TOTAL）与 el，不写仓库。
- * 判定：ok 计 fail；存档金币兼容 v7.9 BigInt 账本（JSON 存十进制字符串，测试用 Number 比较并核对 String(sv.gold)===goldText()）；手动 3 塔、自动存档 wave≥1、续玩塔数=3 且金币/波次一致、清档读 null、无异常；末尾 fail>0 才 exit(1)。
+ * 判定：ok 计 fail；存档金币兼容 BigInt 账本（JSON 存十进制字符串，测试用 Number 比较并核对 String(sv.gold)===goldText()）；手动 3 塔、自动存档 wave≥1、续玩塔数=3 且金币/波次一致、清档读 null、无异常；末尾 fail>0 才 exit(1)。
  * 改版注意：存档字段、金币类型、无尽功能入口或自动存档触发点变化需同步钩子和场景；不要放宽金币一致性或绕过真实 localStorage 桩来让测试通过。
  */
 
-// v5.9 无尽存档验证：自动存 / 手动存 / 续玩恢复 / 非无尽不存
+// 无尽存档验证：自动存 / 手动存 / 续玩恢复 / 非无尽不存
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -62,7 +62,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 保留原注释：跳过开场弹层以免暂停；eval(code) 执行源码后取 window.__T（异常会在全局冒泡）。
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 // fail 计失败断言，ok(c,msg) 打印并累计；CLK 为初始 3e7 的帧时钟（自动存档循环每帧 +16.7ms）。
@@ -77,7 +77,7 @@ T.addTower(2, 2, 'fire');
 T.saveEndless();
 ok(T.loadEndlessSave() === null, '普通关卡不会产生无尽存档');
 
-// ② 手动存档：先清旧档，startEndless 给 9999 金币并在 (2,2)/(2,3)/(3,3) 建火冰雷塔；调用 saveEndless 后读回 sv，塔数应为 3。原注释保留：v7.9 金币改 BigInt 精确记账，JSON 无法直接存 BigInt，因此 sv.gold 是十进制字符串；测试仅用 Number 检查数值范围，并用 String(sv.gold)===T.goldText() 核对与实际账本文本一致。还要求波次≥1、hp 为 number、第一/二塔元素为 fire/ice、第一塔实付 paid>0。
+// ② 手动存档：先清旧档，startEndless 给 9999 金币并在 (2,2)/(2,3)/(3,3) 建火冰雷塔；调用 saveEndless 后读回 sv，塔数应为 3。金币使用 BigInt 精确记账，JSON 无法直接存 BigInt，因此 sv.gold 是十进制字符串；测试仅用 Number 检查数值范围，并用 String(sv.gold)===T.goldText() 核对与实际账本文本一致。还要求波次≥1、hp 为 number、第一/二塔元素为 fire/ice、第一塔实付 paid>0。
 console.log('=== ② 无尽模式手动存档 ===');
 T.clearEndlessSave();
 T.startEndless(); T.setGold(9999);
@@ -85,7 +85,7 @@ T.addTower(2, 2, 'fire'); T.addTower(2, 3, 'ice'); T.addTower(3, 3, 'thunder');
 T.saveEndless();
 var sv = T.loadEndlessSave();
 ok(sv && sv.towers && sv.towers.length === 3, '存档记录了 3 座塔（' + (sv ? sv.towers.length : 0) + '）');
-/* v7.9：金币改 BigInt 精确记账 → 存档里是十进制字符串（JSON 不支持 BigInt），按数值校验 */
+/* 金币改 BigInt 精确记账 → 存档里是十进制字符串（JSON 不支持 BigInt），按数值校验 */
 var svGold = Number(sv.gold);
 ok(sv.wave >= 1 && !isNaN(svGold) && svGold > 0 && typeof sv.hp === 'number',
    '记录了波次/金币/血量（第 ' + sv.wave + ' 波 · ' + sv.gold + ' 金 · ' + sv.hp + ' 血）');
@@ -132,5 +132,5 @@ if (errors.length) errors.forEach(function(x){ console.log('     ' + x); });
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v5.9 无尽存档验证全部通过（0 失败）' : '  ❌ v5.9 无尽存档 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

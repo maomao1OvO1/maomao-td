@@ -1,20 +1,16 @@
 /*
- * v5.4 连杀提示重做专项：验证连杀徽章从居中 W/2 改为右侧右对齐并保留原里程碑飘字/音效；3/5/10/20/40 连五档主色互异且分别匹配指定色值，comboT 归零会清 comboCount；60 帧 40+ 档光环/旋转不报错；用记录型假 Canvas 比较各档动画：低档浮动、10 连起水平抖动、20 连起字号脉冲+旋转、40+ 才出现扩散光环，弹入字号约 0.6→1.15→1.0。
- * 运行：node test/deep10_combo.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。原旧注释里的 node deep10_combo.js <html> 表示同参数位置。
+ * 连杀提示重做专项：验证连杀徽章从居中 W/2 改为右侧右对齐并保留原里程碑飘字/音效；3/5/10/20/40 连五档主色互异且分别匹配指定色值，comboT 归零会清 comboCount；60 帧 40+ 档光环/旋转不报错；用记录型假 Canvas 比较各档动画：低档浮动、10 连起水平抖动、20 连起字号脉冲+旋转、40+ 才出现扩散光环，弹入字号约 0.6→1.15→1.0。
+ * 运行：node test/deep10_combo.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs、脚本内记录型 Proxy ctx 与假 DOM；内存注入 window.__T 导出 startLevel/frame/draw/addTower、setGold/setCombo/getCombo、setT 写 gameT、size 返回画布 W/H、tier(n) 查 comboTier 以及 el；不依赖其他测试、不写文件。
  * 判定：ok 累计 fail，末尾仅当 fail===0 且 errors.length===0 时 process.exit(0)，否则 exit(1)。位置容差/比例以画布 W/H 为基准（右侧 >0.9W、距右边界 0.005W–0.05W、上部 <0.35H、半透明 alpha<1）；动画采样步长 0.06 秒、14 帧/档（旋转/光环调用次数≥14）、弹入 0.04 秒×10 采样；颜色比较转小写。
  * 改版注意：连杀绘制顺序、textAlign 窗口标记、色板或每档动画公式变化可能要让记录方式和采样阈值随真实设计复盘；不要为了测试变绿就修改记录桩、统一颜色或放松动画断言。第 ② 段的期望色与 fills 统一按小写比较（游戏色板确为 '#FBF9FE'）；旧版曾把期望色写成大写又对 fills[4] 做 toLowerCase()，永远比较失败。
  */
 
-/* deep10_combo.js —— A 路「连杀提示重做」专项验证
-   断言：① 连杀块不再用 W/2 作为 x（改右侧右对齐）
+/* deep10_combo.js —— A 路「连杀提示重做」专项验证断言：① 连杀块不再用 W/2 作为 x（改右侧右对齐）
         ② comboCount = 3/5/10/20/40 五档绘制颜色互不相同、且不抛异常
         ③ comboT 归零后 comboCount 归零
-        ④ 跑 60 帧无报错（含 40+ 档的光环/旋转路径）
-   另含分级动画差异验证（浮动 / 抖动 / 脉冲 / 旋转 / 光环）。
-   用 mock ctx 记录 fillText/strokeText 的 fillStyle、textAlign、坐标（含 translate 偏移）；
-   ctx.arc / ctx.rotate 只在「连杀绘制窗口」内计数，用于验证分级动画差异。
-   用法：node deep10_combo.js <html> */
+        ④ 跑 60 帧无报错（含 40+ 档的光环/旋转路径）另含分级动画差异验证（浮动 / 抖动 / 脉冲 / 旋转 / 光环）。用 mock ctx 记录 fillText/strokeText 的 fillStyle、textAlign、坐标（含 translate 偏移）；
+   ctx.arc / ctx.rotate 只在「连杀绘制窗口」内计数，用于验证分级动画差异。用法：node deep10_combo.js <html> */
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -55,9 +51,7 @@ function mkEl(tag){
 /* ---- 记录型 mock ctx：记录文本绘制的样式/坐标，并跟踪 translate 偏移 ---- */
 // 保留原有“连杀绘制窗口”说明：ctx.save() 后 drawComboBadge 立刻设 textAlign='right' 时置 ARMED，restore() 关窗并弹栈；只有窗口内的 arc/rotate 计数，以排除 draw() 其余绘制（原注释举出 29 处塔 arc、炮塔 rotate）的噪声。该识别依赖绘制顺序，若徽章不再以右对齐开头或 save/restore 次序变了，计数会失真，应复核而不是改噪声阈值。
 // LOG 存文本记录，ARCS/ROTS 数当前窗口内弧线/旋转；TX/TY 是累计 translate 偏移，TSTACK 是 save 的坐标栈，ST 保存 lineWidth/fillStyle/textAlign/font/globalAlpha 等最近属性。resetRec() 清空 LOG 与每次绘制计数，但不清 ST、TX/TY 或栈（由 restore 维护）。
-/* 连杀绘制窗口：drawComboBadge 在 ctx.save() 后立刻设 textAlign='right'，直到 ctx.restore() 关窗。
-   只有窗口内的 ctx.arc / ctx.rotate 才算「光环 / 旋转」——draw() 其余部分（塔 29 处 arc、炮塔 rotate）
-   都被排除在外，避免误判。 */
+/* 连杀绘制窗口：drawComboBadge 在 ctx.save() 后立刻设 textAlign='right'，直到 ctx.restore() 关窗。只有窗口内的 ctx.arc / ctx.rotate 才算「光环 / 旋转」——draw() 其余部分（塔 29 处 arc、炮塔 rotate）都被排除在外，避免误判。 */
 var LOG = [], ARMED = false, ARCS = 0, ROTS = 0;
 var TX = 0, TY = 0, TSTACK = [], ST = {};
 function resetRec(){ LOG.length = 0; ARCS = 0; ROTS = 0; }
@@ -101,7 +95,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；随后取 __T、fail、ok(c,msg)。uniq(a) 对数组去重保持首次出现顺序并返回字符串数组（对象 o 仅做集合），用来判断各档字号/颜色/位置的种类数；badgeRecs() 筛出 fillText 且文案匹配 /连杀 ×\d+/、文本对齐为 right 的主徽章记录；anyComboRecs() 则包括 fill/stroke 的所有该文案记录。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -113,7 +107,7 @@ function badgeRecs(){                                   // 连杀提示（右对
 function anyComboRecs(){
   return LOG.filter(function(r){ return (r.op==='fillText'||r.op==='strokeText') && /连杀 ×\d+/.test(r.txt); });
 }
-// 帧时钟 CLK 从 5e6ms 起；step(n) 每帧 +16.7ms 调 T.frame(CLK)（无返回值）。drawAt(n,t) 把连杀数设 n、持续时间设 2.4 秒，清空记录后同步 T.draw()，返回本次右对齐徽章记录数组；参数 t 当前未被内部使用（时长固定 2.4）。
+// 帧时钟 CLK 从 5e6ms 起；step(n) 每帧 +16.7ms 调 T.frame(CLK)（无返回值）。drawAt(n,t) 把连杀数设 n、持续时间设 2.4 秒，清空记录后同步 T.draw()，返回当次右对齐徽章记录数组；参数 t 当前未被内部使用（时长固定 2.4）。
 var CLK = 5e6;
 function step(n){ for (var i=0;i<n;i++){ CLK += 16.7; T.frame(CLK); } }
 function drawAt(n, t){

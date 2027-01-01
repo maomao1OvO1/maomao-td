@@ -1,44 +1,16 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 12-draw.js —— 渲染：静态路径层缓存、敌人贴图预渲染、全部绘制逻辑
- *
- * 来源：game.html 第 3898-4691 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】把全局游戏状态画到主画布 #cv 的 2D 上下文 ctx 上：这块画布负责整个战场——深色底、
- *   网格与敌人路径（离屏静态缓存）、流动能量带、起点与基地标记、射程预览、塔间共鸣连线、九种
- *   塔及其炮口/等级/发光/沉默/退款倒计时、敌人贴图与血条/词缀/特性标记、光束/命中圈/粒子/飘字/
- *   飞行金币、连杀徽章、波次横幅、受击红闪和 FPS 自检小字。同时提供 4 套纯 Canvas 程序绘制的
- *   敌人美术（发光球/几何/表情/装甲）及贴图预渲染缓存。HUD 的 DOM 文案由 13-hud.js 更新，不在这里画。
- * 【加载顺序 / 被谁调用】第 12 个加载（src/index.html 与 build.js 均为 01→22 顺序）；在 01-core.js
- *   的 ctx/W/H/DPR、02-map-grid.js 的网格换算、04-towers.js 的 ELEMS 等之后，13-hud.js 与
- *   16-loop.js 之前。文件加载时只声明变量和函数，不立即绘制。16-loop.js 的 frame() 每帧末尾调用
- *   draw()；22-boot.js 绑定设置按钮 #setArtBtn → cycleEnemyArt() 会清缓存并立即调用 draw() 预览；
- *   comboTier/comboColor/comboTierSfx 被 08-boss.js 的 killEnemy 等调用；enemyArtName 供设置
- *   面板/启动脚本同步按钮文案；enemySprite/enemyShapePath 只在本文件内部被 draw()/enemySprite 使用。
- * 【依赖的 DOM / 画布】主画布 #cv（由 01-core.js 取得为全局 cv，2D 上下文为 ctx，逻辑尺寸 W×H，
- *   后备像素乘 DPR 且 ctx 已 setTransform 到逻辑坐标）；本文件用 document.createElement('canvas')
- *   另建离屏画布 bgCv（静态背景，getContext('2d') 的 g）与每张敌人贴图；cycleEnemyArt 还读取
- *   #setArtBtn 的 textContent 更新按钮文案。不请求网络、不加载外部图片或音频。
- * 【依赖的全局变量 / 函数】地图：COLS/ROWS/CELL/OX/OY/cx/cy、WAYPOINTS/WAYPOINTS2、lvIndex、
- *   waypointPx、towerAt；实体：ELEMS、towers（含 buildT/flash/fresh/ang/lv/res/rift 等）、enemies
- *   （含 spawnT/walk/r/dir/hitFlash/hidden/aff/heal 等）；特效池：beams、rings、parts、floats、
- *   coinFly、banner、bannerT、hurtT、shakeT、fpsTxt、gameT、frameDt；连杀：comboCount、comboT、
- *   COMBO_T_MAX、comboShown、comboShownN、comboShownTier；射程预览：pvOn、pvC、pvR、pvT、pvElem、
- *   pvLastElem、pvTower、pvRangePx、pvCoverCount、pvRGBA、pvRing；辅助：glow、drawRifts（05-cards.js）、
- *   showTip、saveSettings（15-settings.js）、ENEMY_ART_LIST（本文件内声明）。
- * 【主要流程】draw()：先 ctx.save() → 若 shakeT>0 对后续绘制随机平移并多铺 20px 底色 → drawStaticBg()
- *   命中缓存画离屏网格/路径，否则重建 → drawRifts() → 遍历主/副路径的流动能量带与入口、基地标记 →
- *   若 pvOn 画当前预览的射程圈、候选格和可覆盖路径格数 → 共鸣连线 → 塔 → 敌人 → 光束 → 命中圈
- *   → 粒子 → 飘字 → 飞行金币 → 连杀徽章 → 波次横幅 → 受击红闪 → FPS → ctx.restore()。绘制顺序
- *   决定前后遮挡（例如射程圈在塔和敌人之下），调整前要一起看。
- * 【修改注意点】只改源码；改数值/机制须同步 docs/manual.md，改完重跑 `node src/build.js`
- *   并读生成的 game.html 跑 test/ 验证；不要直接编辑 game.html，也不要加入外部图片或音频资源。
- *   性能约定：静态背景只在缓存键变化时重画；敌人球体走 enemySprite 的贴图缓存（切换美术会清空
- *   enemyTex）；塔数超过 40 时省掉塔身发光，共鸣连线用宽描边代替 shadowBlur；draw() 还会每帧
- *   递减 tw.buildT/tw.flash/e.spawnT 等动画计时，drawComboBadge() 也会更新连杀展示时间戳，
- *   它们不是纯只读的 getter，不要额外高频调用。改缓存键时必须涵盖影响图像的全部输入（路径变化、
- *   DPR、敌人颜色/半径/受击态/风格/类型），否则会画出旧地图或错误外观。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 12-draw.js —— 战场绘制：静态背景缓存、敌人贴图预处理与每帧画面。
+ * 加载：第 12 个模块（01-core.js 的 ctx/W/H/DPR、02-map-grid.js 的网格换算、04-towers.js 的 ELEMS 等之后；
+ *   13-hud.js 与 16-loop.js 之前）。加载时只声明变量和函数，不立即绘制；16-loop.js 的 frame() 每帧调用 draw()。
+ * 内容：把全局状态画到主画布 #cv 上：底色、网格与路径（离屏静态缓存 bgCv）、流动能量带、起点与基地标记、
+ *   射程预览、共鸣连线、九种塔及其炮口/等级/发光/沉默/退款倒计时、敌人贴图与血条/词缀、光束/命中圈/粒子/飘字、
+ *   飞行金币、连杀徽章、波次横幅、受击红闪与 FPS 小字；另含 4 套 Canvas 程序绘制的敌人美术与贴图缓存。
+ * 依赖：#cv/ctx、W/H/DPR、离屏 canvas、#setArtBtn（切美术时更新按钮文字）；ELEMS/towers/enemies、WAYPOINTS、
+ *   beams/rings/parts/floats/coinFly/banner 等全局；HUD 的 DOM 文案由 13-hud.js 维护，不在这里画。
+ * 流程：draw() 先 ctx.save()，按 shakeT 做屏幕震动 → drawStaticBg() 命中缓存或重建 → 能量带/路径标记 →
+ *   射程预览 → 共鸣连线 → 塔 → 敌人 → 光束/命中圈/粒子/飘字/金币 → 连杀徽章 → 横幅 → 红闪 → FPS → restore()。
+ * 注意：绘制顺序决定遮挡关系；改缓存键必须覆盖影响图像的全部输入（路径、DPR、颜色/半径/受击态/风格等）；
+ *   塔数超过 40 时省掉部分发光；draw() 会递减 buildT/flash/spawnT 与连杀展示计时，不是纯只读函数，不要额外高频调用。
+ */
 
 /* ================= 绘制 ================= */
 /* roundRect：只在当前 ctx 上建立一个圆角矩形的子路径（beginPath 之后画四段弧），本身不填充也不描边。
@@ -90,7 +62,7 @@ function drawTowerBody(x, y, rad, elem, color, k){
     return;
   }
   ctx.save();
-  /* v7.6：塔多了（>40 座）就省掉塔身发光 —— 帧稳优先，视觉差异很小 */
+  /* 塔多了（>40 座）就省掉塔身发光 —— 帧稳优先，视觉差异很小 */
   if (towers.length > 40) ctx.shadowBlur = 0; else glow(color, 16);
   /* 第一层：底座轮廓。用参数化的边数/起始角做辨识——火是转 45° 的方形（看起来四边平直）、冰是尖顶朝上的
    * 六边形、物理是从右侧起笔的菱形、狙击是尖顶朝上的三角炮座、榴弹是转过 22.5° 的八角厚底座；
@@ -222,7 +194,7 @@ function drawTowerBody(x, y, rad, elem, color, k){
   }
   ctx.restore();
 }
-/* 新背景（2026-12-28 美术接入）：圆角描边工具 + 路径点取样。只用于静态层缓存，不参与判定。 */
+/* 新背景（）：圆角描边工具 + 路径点取样。只用于静态层缓存，不参与判定。 */
 function _bgRoundRect(g, x, y, w, h, r){
   r = Math.min(r, w / 2, h / 2);
   g.beginPath();
@@ -250,6 +222,7 @@ function _bgPathDecor(g, pts, cell){
     total += L;
   }
   if (!total) return;
+  /* 按沿路径的像素距离 dist 取插值坐标与切线角度 ang；超过总长时落在最后一段末端；纯查询、无副作用。 */
   function at(dist){
     for (var k = 0; k < segs.length; k++){
       var sg = segs[k];
@@ -301,11 +274,10 @@ var bgCv = null, bgKey = '';
  * 任一变化就重画：网格线、路径粗底线和细亮中心线都按 CELL 等比例表达（随不同窗口尺寸保持比例）。
  * 同一背景缓存会被持续复用，所以每帧只花一次 drawImage，而不是重新遍历/描路径。 */
 function drawStaticBg(){
-  /* 缓存 key 必须包含「路径指纹」：教学关与第 1 关的 lvIndex 都是 0、网格尺寸也相同，
-     只按 lvIndex 判定会命中缓存 → 画出上一张地图的路径（怪物走的却是新地图）→ 贴图与路线不符 */
+  /* 缓存 key 必须包含「路径指纹」：教学关与第 1 关的 lvIndex 都是 0、网格尺寸也相同，只按 lvIndex 判定会命中缓存 → 画出上一张地图的路径（怪物走的却是新地图）→ 贴图与路线不符 */
   var wpKey = '';
   for (var wk = 0; wk < WAYPOINTS.length; wk++) wpKey += WAYPOINTS[wk][0] + '_' + WAYPOINTS[wk][1] + '.';
-  if (WAYPOINTS2) for (var wk2 = 0; wk2 < WAYPOINTS2.length; wk2++) wpKey += 'B' + WAYPOINTS2[wk2][0] + '_' + WAYPOINTS2[wk2][1] + '.';   /* v8.10 双入口也要进指纹 */
+  if (WAYPOINTS2) for (var wk2 = 0; wk2 < WAYPOINTS2.length; wk2++) wpKey += 'B' + WAYPOINTS2[wk2][0] + '_' + WAYPOINTS2[wk2][1] + '.';   /* 双入口也要进指纹 */
   /* wpKey 作为「路径指纹」：把每个拐点写成 '列_行.' 拼起来，副路点前加 'B' 前缀，防止主副路径不同的地图
    * 恰好拼出相同字符串；拼入 lvIndex 给不同关卡区分缓存，DPR 区分后备像素倍率（切换显示器/缩放时要重画）。
    * CELL/OX/OY 用 Math.round 取整，避免亚像素抖动造成每帧误判缓存失效。 */
@@ -320,7 +292,7 @@ function drawStaticBg(){
     bgCv.height = Math.max(1, Math.floor(H * DPR));
     var g = bgCv.getContext('2d');
     if (g.setTransform) g.setTransform(DPR, 0, 0, DPR, 0, 0);
-    /* ── 新战场背景（2026-12-28）：深夜紫渐变 + 星点 + 圆角棋盘格 + 多层能量路径 ──
+    /* ── 新战场背景：深夜紫渐变 + 星点 + 圆角棋盘格 + 多层能量路径 ──
        全部只画一次存进 bgCv；地图/布局/DPR 变化才重建。 */
     var _bgG = g;
     var _grad = _bgG.createLinearGradient(0, 0, 0, H);
@@ -335,6 +307,7 @@ function drawStaticBg(){
       _bgG.fillStyle = _ng; _bgG.fillRect(0, 0, W, H);
     }
     var _seed = 20261227;
+    // 固定种子的线性同余伪随机数（返回 0~1），只用于生成静态星空坐标；同一种子每次重绘结果一致。
     function _rand(){ _seed = (_seed * 1664525 + 1013904223) >>> 0; return _seed / 4294967296; }
     var _starCols = ['#8a76c8', '#6f5fae', '#b9a6ff', '#5aa8d8', '#f6efff'];
     for (var _si = 0; _si < 150; _si++){
@@ -445,9 +418,7 @@ function drawStaticBg(){
   ctx.drawImage(bgCv, 0, 0, W, H);
 }
 /* ================= 连杀提示重做（A 路）：右侧定位 + 五档配色 + 分级动画 =================
-   档位：0 = 3~4 连 | 1 = 5~9 连 | 2 = 10~19 连 | 3 = 20~39 连 | 4 = 40+ 连
-   动画全部只由 gameT / comboT 驱动（comboShown 只是 gameT 时间戳，不是新计时器）；
-   颜色 / 后缀表均为静态数组，绘制时零对象分配、零图片资源，纯 ctx 绘制。               */
+   档位：0 = 3~4 连 | 1 = 5~9 连 | 2 = 10~19 连 | 3 = 20~39 连 | 4 = 40+ 连动画全部只由 gameT / comboT 驱动（comboShown 只是 gameT 时间戳，不是新计时器）；颜色 / 后缀表均为静态数组，绘制时零对象分配、零图片资源，纯 ctx 绘制。               */
 /* comboTier：把累计连杀数映射到五档展示等级。
  * @param {number} n 连杀计数（killEnemy 在 comboCount 中累加）；@returns {number} 档位 0~4：
  *   0（不足 5 连，徽章本身只在 ≥3 连才显示）、1（5~9）、2（10~19）、3（20~39）、4（≥40）。
@@ -466,7 +437,7 @@ var COMBO_EDGE    = ['rgba(143,228,255,.55)', 'rgba(255,178,74,.62)',
 /* 连杀徽章五档配色之一：发光色 */
 var COMBO_GLOW    = ['rgba(187,156,255,.9)', 'rgba(255,170,60,.9)',
                      'rgba(255,90,60,.95)', 'rgba(255,70,200,.95)', 'rgba(255,238,214,1)'];
-/* 连杀徽章五档配色之一：档位后缀符号（✦ / ⚡ / 🔥 等）*/
+/* 连杀徽章五档配色之一：档位后缀符号（✦ / ⚡ /  等）*/
 var COMBO_TAG     = ['', '', '', '', ''];   // 新美术：旧 emoji 后缀撤掉，改由 combo 图标徽记承担档位区分
 /* 最高档连杀用的彩虹渐变取色环 */
 var COMBO_RAINBOW = ['#ff4d4d', '#ffb24a', '#ffe94a', '#5aff9a', '#4ad4ff', '#b06aff'];       // 40+ 彩虹外圈
@@ -488,7 +459,7 @@ function comboTierSfx(t){          // 五档切换音效：音高/质感逐档�
   chord([1568, 2093, 2637], 0.16, 0.048, 'triangle'); noiseSfx(0.16, 0.036, 5200);
 }
 /* comboPopScale：连杀徽章的弹入缩放曲线，返回某一存活时刻的缩放系数（1 为正常大小）。
- * @param {number} age 从本次弹入开始经过的秒数（gameT - comboShown）；负数按 0 处理。
+ * @param {number} age 从当次弹入开始经过的秒数（gameT - comboShown）；负数按 0 处理。
  * @returns {number} 0~0.34 秒内变化，之后恒为 1：前 62% 时段用三次缓出把 0.6 弹到 1.15（过冲），
  *   后 38% 用二次缓出从 1.15 回落到 1.0。纯函数、无副作用；缓出公式 1-(1-t)^k 让开始快、结尾慢。 */
 function comboPopScale(age){       // 弹入缓动：0.6 倍弹到 1.15 再回 1.0（总时长 0.34 秒）
@@ -512,7 +483,7 @@ function drawComboBadge(){
     comboShownN = comboCount;
     if (comboCount === 3 || tier !== comboShownTier){ comboShown = gameT; comboShownTier = tier; }
   }
-  /* gameT 是累计游戏秒数（冻结时不前进）；comboShown 是本次弹入时的 gameT 快照。二者相减得 age，
+  /* gameT 是累计游戏秒数（冻结时不前进）；comboShown 是当次弹入时的 gameT 快照。二者相减得 age，
    * 只有 3 连首次出现或 5/10/20/40 档位改变才重置快照，所以连续击杀时不会每杀一次都重新弹入。
    * 下面各周期项的角频率（26、5.2、2.6 弧度/秒）都只负责观感，不是战斗冷却。 */
   var sc = comboPopScale(gameT - comboShown);
@@ -542,8 +513,7 @@ function drawComboBadge(){
    * (-tw/2,-fz×0.34)；后者约是字形高度的 1/3，给最高档的圆形光环/多重描边定中心。 */
   var tw = ctx.measureText(txt).width;
   var ccx = -tw * 0.5, ccy = -fz * 0.34;
-  /* 新美术：左侧胶囊底 + combo 档位徽记。保持右对齐文字的 x / 主色 / 透明度 / 弹入不变；
-     本段不使用 save/restore，避免打断上面刚建立、由函数末尾 ctx.restore() 收尾的右对齐窗口。 */
+  /* 新美术：左侧胶囊底 + combo 档位徽记。保持右对齐文字的 x / 主色 / 透明度 / 弹入不变；本段不使用 save/restore，避免打断上面刚建立、由函数末尾 ctx.restore() 收尾的右对齐窗口。 */
   if (typeof TDArt !== 'undefined'){
     var _cbSize = fz * 1.0;
     var _cbX = -tw - _cbSize * 0.70;
@@ -591,12 +561,10 @@ function drawComboBadge(){
   ctx.shadowBlur = 0;
   ctx.restore();
 }
-/* ===== v7.6 性能：敌人球体预渲染成贴图（原来每帧每个敌人都 createRadialGradient，
-   塔多敌人多时单帧耗时飙升 → 帧数看着正常但动画一顿一顿）===== */
+/* ===== 性能：敌人球体预渲染成贴图（原来每帧每个敌人都 createRadialGradient，塔多敌人多时单帧耗时飙升 → 帧数看着正常但动画一顿一顿）===== */
 var enemyTex = {};
-/* ===== v8.11 敌人美术风格（可切换）=====
-   毛毛要求「敌人美术优化，多准备几版」→ 这里做 4 套完全程序绘制的风格（零图片资源），
-   在设置面板里一键切换、随时对比；仍然走贴图缓存，所以多套风格不会拖慢性能。 */
+/* ===== 敌人美术风格（可切换）=====
+   这里有 4 套完全程序绘制的敌人风格（零图片资源），在设置面板里一键切换、随时对比；仍然走贴图缓存，所以多套风格不会拖慢性能。 */
 var ENEMY_ART = 'orbs';
 /* 敌人美术风格 key → 中文名（设置面板显示当前风格）*/
 /* enemyArtName：把敌人美术的内部 key 转成配置表里的中文显示名。
@@ -704,8 +672,7 @@ function enemySprite(color, r, flash, style, type){
   style = style || ENEMY_ART || 'orbs';
   var key = color + '|' + Math.round(r * 10) + '|' + (flash ? 1 : 0) + '|' + style + '|' + (type || '');
   if (enemyTex[key]) return enemyTex[key];
-  /* 新美术：按当前 style / type / 受击态取 128 内嵌图；视觉范围按预览里旧贴图的包围盒换算
-     （enemyScale），与旧球体占位一致，碰撞半径仍是 e.r，不改任何数值。图片未加载 / 测试假 DOM /
+  /* 新美术：按当前 style / type / 受击态取 128 内嵌图；视觉范围按预览里旧贴图的包围盒换算（enemyScale），与旧球体占位一致，碰撞半径仍是 e.r，不改任何数值。图片未加载 / 测试假 DOM /
      未知 style 时回退到下面的旧矢量绘制。 */
   var _atype = type || 'normal';
   var _ekey = (flash ? 'enemyflash.' : 'enemy.') + style + '.' + _atype;
@@ -762,7 +729,7 @@ function enemySprite(color, r, flash, style, type){
     var er = rr * 0.24, ex = rr * 0.36, ey = -rr * 0.12;
     /* [-1,1].forEach 的匿名回调：对 sgn=-1 画左眼、sgn=1 画右眼。每只先画白色眼球，再画深蓝黑瞳孔，
      * 瞳孔向该眼外侧偏移 sgn×er×0.18、向下偏移 er×0.12，半径 0.55·er，形成微微斜视的高光眼神。
-     * 注意 sgn 只用于左右镜像偏移；闭包里的 g/cc/rr 等是本次生成贴图的离屏上下文和尺寸。 */
+     * 注意 sgn 只用于左右镜像偏移；闭包里的 g/cc/rr 等是当次生成贴图的离屏上下文和尺寸。 */
     [-1, 1].forEach(function(sgn){
       g.fillStyle = '#FBF9FE';
       g.beginPath(); g.arc(cc + sgn * ex, cc + ey, er, 0, 6.3); g.fill();
@@ -813,8 +780,9 @@ function enemySprite(color, r, flash, style, type){
   enemyTex[key] = o;
   return o;
 }
-/* ── 新美术运行时绘制助手（2026-12-28）：只读字体/图片/调色，不触碰战斗数值 ── */
+/* ── 新美术运行时绘制助手：只读字体/图片/调色，不触碰战斗数值 ── */
 function _tdStatusRingColor(key){ return 'statusring.' + key; }
+// 用 TDArt 的 statusring.<colorName> 素材在 (x,y) 画半径 radius 的状态环，alpha 控制透明度；无 TDArt 或素材未就绪返回 false（由调用方回退），成功返回 true。
 function _tdDrawStatusRing(x, y, radius, colorName, alpha){
   if (typeof TDArt === 'undefined') return false;
   var key = _tdStatusRingColor(colorName);
@@ -824,8 +792,10 @@ function _tdDrawStatusRing(x, y, radius, colorName, alpha){
   ctx.drawImage(TDArt.el(key), x - side / 2, y - side / 2, side, side);
   ctx.restore(); return true;
 }
+// 收集敌人要显示的状态徽标键（词缀、隐匿、冻结/减速、中毒、相位、盗金、免减速、护盾），去重后最多取 4 个；纯查询、不改敌人。
 function _tdEnemyBadgeKeys(e){
   var arr = [], i;
+  // 往徽标键数组 arr 追加不重复的键 k；闭包内工具函数，无返回值。
   function add(k){ if (arr.indexOf(k) < 0) arr.push(k); }
   if (e.aff) add('affix-' + e.aff.key);
   if (e.hidden) add('affix-stealth');
@@ -837,6 +807,7 @@ function _tdEnemyBadgeKeys(e){
   if (e.shieldBuffT > 0) add('status-ward');
   return arr.slice(0, 4);
 }
+// 在敌人上方绘制其状态徽标图标（最多 4 个，尺寸随 e.r）；只画素材已就绪的徽标，无返回值。
 function _tdDrawEnemyBadges(e){
   if (typeof TDArt === 'undefined') return;
   var keys = _tdEnemyBadgeKeys(e), imgs = [], k;
@@ -851,6 +822,7 @@ function _tdDrawEnemyBadges(e){
   for (k = 0; k < imgs.length; k++) ctx.drawImage(TDArt.el('fxicon.' + imgs[k]), x0 + k * (size + gap), yb, size, size);
   ctx.restore();
 }
+// 在塔上方绘制沉默/眩晕/过载状态徽标；只画素材已就绪的徽标，无返回值。
 function _tdDrawTowerBadges(tw, x, y, rad){
   if (typeof TDArt === 'undefined') return;
   var keys = [], k;
@@ -875,6 +847,7 @@ function _tdDrawChainArc(b, a){
   var segs = Math.max(4, Math.min(9, Math.round(L / Math.max(14, CELL * 0.45))));
   ctx.save();
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  // 沿链弹起止点画一条带交替偏移的折线路径（只建立路径、不描边，由外层负责描边）；闭包内工具函数，无返回值。
   function trace(){
     ctx.beginPath(); ctx.moveTo(b.x1, b.y1);
     for (var i = 1; i < segs; i++){
@@ -999,12 +972,8 @@ function draw(){
   /* 深紫黑底铺满可见画布并四周各多 20px；填充范围（逻辑像素）W+40×H+40。 */
   ctx.fillStyle = '#120d22'; ctx.fillRect(-20, -20, W+40, H+40);
   drawStaticBg();          // 网格 + 路径（缓存层，每帧一次 drawImage）
-  drawRifts();             // v8.21 共鸣裂隙标记（数量少，直接画在动态层）
-  /* 流动能量带
-     v8.22 修 bug（毛毛报「两条路只有一条路会有点点」）：
-     原来这里只遍历了 WAYPOINTS —— 双入口地图的第二条入口路完全没有流动光点，
-     看起来像是「画了但没通电」。坐标函数 waypointPx(i, pi) 本来就支持 pi=1 走第二条，
-     静态层的路径也是两条都画的，只有这段动画漏了。 */
+  drawRifts();             // 共鸣裂隙标记（数量少，直接画在动态层）
+  /* 流动能量带要同时遍历两条入口路径（WAYPOINTS 与 WAYPOINTS2）：只遍历 WAYPOINTS 时，双入口地图的第二条路没有流动光点。坐标函数 waypointPx(i, pi) 支持 pi=1，静态层路径也是两条都画。 */
   ctx.save();
   /* 流动能量带：虚线长度 [0.5格, 0.62格]，一个周期加起来 1.12×CELL；lineDashOffset 每帧按 -gameT×CELL×1.5
    * 取周期模，负号让虚线沿路径向前流动（约每秒 1.5 格）。先以 8px、0.22 透明度的浅青宽线画光晕带，
@@ -1030,7 +999,7 @@ function draw(){
     ctx.stroke();
   }
   ctx.restore();
-  // 起点 / 终点（v8.22：双入口地图有两个起点，都要标出来；终点共用基地所以只标一次）
+  // 起点 / 终点（双入口地图有两个起点，都要标出来；终点共用基地所以只标一次）
   /* s1 取主路径最后一个拐点的像素坐标（基地）；_sp 遍历 0/1 两个入口各取 waypointPx(0,_sp)。
    * 起点用半径 0.35×CELL、透明度 0.25 的浅蓝圆作提示，不写文字也不挡路；双入口两个起点都画。 */
   var s1 = waypointPx(WAYPOINTS.length - 1);
@@ -1082,7 +1051,7 @@ function draw(){
     var pvPulse = 1 + Math.sin(pvT * 3.2) * 0.035;          // 轻微脉冲（pvT：面板打开时也继续呼吸）
     var pvMain = ELEMS[pvElem] ? pvElem : pvLastElem;
     if (!ELEMS[pvMain]) pvMain = 'fire';
-    /* v6.9：不再叠其余塔的射程圈（多圈重叠看不懂），只画当前这一种，并标出「能覆盖几格路」 */
+    /* 不再叠其余塔的射程圈（多圈重叠看不懂），只画当前这一种，并标出「能覆盖几格路」 */
     /* pvMain 的兜底链：先 pvElem（当前悬停/上次建的塔型），不合法退回 pvLastElem，仍不合法再退回 'fire'，
      * 保证面板初始化/历史存档里的未知 key 不会让 ELEMS[pvMain].color 抛错。 */
     // 主射程圈：半透明填充 + 虚线描边
@@ -1155,7 +1124,7 @@ function draw(){
         ctx.beginPath();
         ctx.moveTo(cx(t.c), cy(t.r)); ctx.lineTo(cx(o.c), cy(o.r));
         ctx.lineWidth = (same ? 3.2 : 5.6) * pulse;
-        ctx.strokeStyle = same ? 'rgba(255,215,106,.35)' : 'rgba(120,240,255,.35)';   // v7.6：外层宽描边代替发光
+        ctx.strokeStyle = same ? 'rgba(255,215,106,.35)' : 'rgba(120,240,255,.35)';   // 外层宽描边代替发光
         ctx.lineWidth = (same ? 7.5 : 11) * pulse;
         ctx.stroke();
         ctx.strokeStyle = same ? 'rgba(255,225,140,1)' : 'rgba(180,245,255,1)';
@@ -1286,7 +1255,7 @@ function draw(){
      * 线宽 2.4 青色；塔下方只印第一个标签 tags[0]（多标签时其余在点开的面板里看）。 */
     if (tw.res && tw.res.tags.length){
       var pr = rad + 4 + Math.sin(gameT * 5 + k) * 2.6;
-      ctx.strokeStyle = 'rgba(140,240,255,.9)'; ctx.lineWidth = 2.4;      // v7.6：共鸣光环不再开发光
+      ctx.strokeStyle = 'rgba(140,240,255,.9)'; ctx.lineWidth = 2.4;      // 共鸣光环不再开发光
       ctx.beginPath(); ctx.arc(x, y, pr, 0, 6.3); ctx.stroke();
       ctx.fillStyle = '#8ff0ff'; ctx.font = 'bold ' + (CELL*0.22) + 'px sans-serif'; ctx.textAlign = 'center';
       ctx.fillText(tw.res.tags[0], x, y + rad + CELL*0.28);
@@ -1321,12 +1290,12 @@ function draw(){
     var sp = e.spawnT > 0 ? (0.35 + 0.65 * (1 - e.spawnT / 0.36)) : 1;   // 出生弹出
     var wob = 1 + Math.sin(gameT * 8 + (e.walk || 0)) * 0.055;            // 走路摆动
     /* 先取贴图：新美术时拖尾/叠层/受击闪白共用同一张，且不改变原有缩放口径。 */
-    var _tex = enemySprite(e.color, e.r, e.hitFlash > 0, ENEMY_ART, e.type);   /* v8.11：按当前美术风格取贴图 */
+    var _tex = enemySprite(e.color, e.r, e.hitFlash > 0, ENEMY_ART, e.type);   /* 按当前美术风格取贴图 */
     var _k = (e.r * sp * wob) / _tex.base;
     var _ds = _tex.size * _k;
     ctx.save();
     // 拖尾
-    /* v5.5：自爆兵冲刺 / 重装冲锋时拖尾加长 */
+    /* 自爆兵冲刺 / 重装冲锋时拖尾加长 */
     /* 拖尾是沿移动反方向错开的一个半透明（alpha .28）同色圆：中心= e位置 - (cos(e.dir),sin(e.dir))×e.r×_tk，
      * 半径 0.7×e.r×sp。_tk 普通 .9、自爆兵冲刺(sprinting) 2.6、重装冲锋(chargingT>0) 2.4；冲刺和冲锋都满足时
      * 后面的赋值覆盖成 2.4。e.dir 是敌人朝向的弧度，0 向右、π/2 向下。 */
@@ -1360,8 +1329,8 @@ function draw(){
         ctx.restore();
       }
     }
-    // 渐变球体（v7.6：用预渲染贴图，不再每帧建渐变）
-    /* v8.8 词缀视觉：外圈彩色光环 + 头顶图标；隐身时整体半透明 */
+    // 渐变球体（用预渲染贴图，不再每帧建渐变）
+    /* 词缀视觉：外圈彩色光环 + 头顶图标；隐身时整体半透明 */
     if (e.aff){
       ctx.save();
       ctx.globalAlpha = e.hidden ? 0.3 : 0.85;
@@ -1383,7 +1352,7 @@ function draw(){
      * _k = 当前应有半径(r×出生比例×摆动)/(贴图记录的原始 base) → 同一张贴图可按动画缩放；_ds=贴图边长×_k。
      * 图像是正方形、以敌人中心对齐：左上角=(e.x-_ds/2,e.y-_ds/2)，宽高=_ds×_ds（贴图自带描边余量）。 */
     ctx.drawImage(_tex.cv, e.x - _ds / 2, e.y - _ds / 2, _ds, _ds);
-    if (e.hidden) ctx.globalAlpha = 1;              /* v8.8：还原透明度（隐身只影响球体） */
+    if (e.hidden) ctx.globalAlpha = 1;              /* 还原透明度（隐身只影响球体） */
     _tdDrawEnemyBadges(e);                          /* 新词缀 / 状态图标：头顶一排（最多 4 个） */
     /* 免疫减速（如护盾怪/冲锋重装）：紫色提示环，半径 e.r+3.5、线宽 2.2，告诉玩家冰霜类效果对它无效；
      * 具体是否减速在 09-fire.js/08-boss.js 的实战逻辑处理，这里只是外观。 */
@@ -1409,7 +1378,7 @@ function draw(){
         ctx.beginPath(); ctx.arc(e.x, e.y, e.r + 4, 0, 6.3); ctx.stroke();
       }
     }
-    /* —— v5.5 新怪专属造型标记（沿用渐变球体+描边，不引入任何图片资源）—— */
+    /* —— 新怪专属造型标记（沿用渐变球体+描边，不引入任何图片资源）—— */
     if (e.heal){                                   // 医疗兵：治疗范围（新治疗光环素材；旧虚线圈回退）
       if (typeof TDArt !== 'undefined' && TDArt.ready('aura.heal')){
         var _healD = CELL * 4.99;               /* 素材可见外圈半径 ≈154/384，对齐 2 格治疗半径 */

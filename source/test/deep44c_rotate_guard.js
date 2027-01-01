@@ -1,5 +1,5 @@
 /*
- * v9.22 方向/竖屏引导回归（静态体检；不需要浏览器）：
+ * 方向/竖屏引导回归（静态体检；不需要浏览器）：
  * 运行：node test/deep44c_rotate_guard.js game.html
  * 覆盖：新全屏引导 #rotateOv 的结构/文案/层级、旧 rotHint 彻底移除、
  *       触摸+竖屏判定与桌面豁免、frame() 冻结守卫、无 screen.orientation.lock 依赖。

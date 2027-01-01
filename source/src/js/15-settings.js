@@ -1,26 +1,12 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 15-settings.js —— 设置面板：音效 / 画质 / 清档
- *
- * 来源：game.html 第 5670-5791 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- * ══════════════════════════════════════════════════════════════════════════ */
-
-/* 【模块说明（补充）】
- * 用途：设置面板的开关状态、文案同步、显示/返回与「清档」两次确认；同时保存玩家偏好。
- * 加载顺序：按序号第 15 个，只定义变量和函数；事件接线在 22-boot.js，启动读档也在那里调用。
- * 依赖的全局量/函数：SFX_ON、MUSIC_ON、UI_BRIEF、applyUiBrief、ENEMY_ART_LIST、ENEMY_ART、
- * enemyTex、enemyArtName、SFX（Web Audio 合成音效对象）、bgmPlay/bgmPause、paused/prog；
- * 画质容错依赖可选的 setLowFX(v) 或 LOWFX（来自其它脚本，未提供时静默跳过）。
- * 依赖 DOM id：setMsg、setSfxBtn、setFxBtn、setMusBtn、setClearBtn、setBriefBtn、setArtBtn、
- * setOv、startOv、pauseOv；hideAll() 会间接收起其它弹层并刷新首页。本模块不直接操作画布。
- * 本地存储：`td_settings` 存 JSON { sfx, fx, mus, art, brief }；清档会删 `td_prog`、
- * `td_best`、`td_endless_best`（设置本身保留）。存档读取全部有 try/catch 兜底。
- * 主要流程：启动 loadSettings → applyLowFX/syncSetBtns；open(showSet) 记住来源并显示设置 →
- * 各 toggle 改全局开关并立即 saveSettings → hideSet 按来源回到首页或暂停面板。
- * 修改注意点：新增设置项要同时改读取、写入、按钮同步与 22-boot.js 的绑定；LOW_FX 是设置
- * 选择，真正低画质行为由 applyLowFX 转交，不可混淆。改数值/机制同步 docs/manual.md；
- * 在 source 下重跑 `node src/build.js`，测试读 game.html，不直接编辑生成物。不要
- * 随意改清档键名或扩大清档范围，注意旧存档兼容；音效/音乐均是内置 Web Audio，不加外部音频。
+/* 15-settings.js —— 设置面板：音效/音乐/画质/美术风格/详略/清档与偏好保存。
+ * 加载：第 15 个模块，只定义变量和函数；事件接线与启动读档在 22-boot.js。
+ * 内容：openSet()/hideSet() 开关面板并记住来源（首页或暂停页）；toggleSfx()/toggleMus()/toggleFx()/toggleBrief()/
+ *   cycleEnemyArt() 修改全局开关并立即 saveSettings()；clearProgress() 连续两次确认后清空进度档案。
+ * 依赖：SFX_ON、MUSIC_ON、UI_BRIEF、applyUiBrief()、ENEMY_ART_LIST/ENEMY_ART、enemyTex、SFX、bgmPlay()/bgmPause()；
+ *   可选的 setLowFX(v)/LOWFX（未提供时静默跳过）；页面 #setOv、#startOv、#pauseOv、#setMsg 及 #set*Btn 按钮；
+ *   localStorage 的 td_settings 存 { sfx, fx, mus, art, brief }，清档会删 td_prog、td_best、td_endless_best，设置本身保留。
+ * 注意：新增设置项要同时改读取、写入、按钮同步和 22-boot.js 的绑定；不要随意改清档键名或扩大清档范围；
+ *   音效与音乐都由 13-hud.js 的 Web Audio 合成，不加入外部音频。
  */
 /* ================= 设置面板（音效 / 画质 / 清档） ================= */
 var LOW_FX = false;    // 低画质（关光效）玩家选择；真正的实现由另一路补丁的 setLowFX 负责
@@ -41,8 +27,8 @@ function loadSettings(){
     if (o && typeof o.sfx === 'boolean') SFX_ON = o.sfx;
     if (o && typeof o.fx === 'boolean') LOW_FX = o.fx;
     if (o && typeof o.mus === 'boolean') MUSIC_ON = o.mus;
-    if (o && typeof o.brief === 'boolean'){ UI_BRIEF = o.brief; applyUiBrief(); }                       /* v8.14 文字详略 */
-    if (o && typeof o.art === 'string'){                                                /* v8.11 敌人美术 */
+    if (o && typeof o.brief === 'boolean'){ UI_BRIEF = o.brief; applyUiBrief(); }                       /* 文字详略 */
+    if (o && typeof o.art === 'string'){                                                /* 敌人美术 */
       for (var _ai = 0; _ai < ENEMY_ART_LIST.length; _ai++)
         if (ENEMY_ART_LIST[_ai].key === o.art){ ENEMY_ART = o.art; enemyTex = {}; }
     }
@@ -99,9 +85,9 @@ function applyLowFX(v){
  * @description hideAll() 之后单独放出设置层，避免设置与其它弹层叠在一起；clearArm=false
  *   保证每次重新打开都必须重新两次点击才能清档。 */
 function showSet(from){
-  var _bf = document.getElementById('setBriefBtn');                                    /* v8.14 同步文字模式文案 */
+  var _bf = document.getElementById('setBriefBtn');                                    /* 同步文字模式文案 */
   if (_bf) _bf.textContent = '📄 文字模式：' + (UI_BRIEF ? '简易' : '详细');
-  var _ab3 = document.getElementById('setArtBtn');                                      /* v8.11 同步美术按钮文案 */
+  var _ab3 = document.getElementById('setArtBtn');                                      /* 同步美术按钮文案 */
   if (_ab3) _ab3.textContent = '🎨 敌人美术：' + enemyArtName(ENEMY_ART);
   setFrom = (from === 'pause') ? 'pause' : 'start';
   clearArm = false;
@@ -109,7 +95,7 @@ function showSet(from){
   setMsg('--');
   hideAll();   // 先收起全部面板（含 setOv），下面再单独放出设置面板
   var el = document.getElementById('setOv');
-  if (el) tdOvShow(el);   /* 2026-12-26：设置层出现时淡入 */
+  if (el) tdOvShow(el);   /* 设置层出现时淡入 */
 }
 /* 关闭设置面板；从暂停进来的则恢复暂停面板，否则回到首页 */
 /* 收起设置面板并按打开来源返回。
@@ -119,7 +105,7 @@ function showSet(from){
  *   战场是否运行。若暂停期间用户已改了设置，原 paused 状态仍保持冻结。 */
 function hideSet(){
   var el = document.getElementById('setOv');
-  if (el) tdOvHide(el);   /* 2026-12-26：设置层淡出；下面同步把要返回的层显示出来并淡入 */
+  if (el) tdOvHide(el);   /* 设置层淡出；下面同步把要返回的层显示出来并淡入 */
   if (setFrom === 'pause'){
     // 从暂停进来的：保持暂停不动，只把暂停面板放回来
     paused = true;

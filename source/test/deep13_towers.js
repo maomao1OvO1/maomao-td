@@ -1,13 +1,13 @@
 /*
- * v6 炮塔定位重构 + 狙击/榴弹新塔专项：① 9 座塔（含旧标题的“八塔”及后加机枪）角色字段 role/soloStar/groupStar/fx 完整，旧八塔角色与星级对照表（支持为 0 星不评级），建塔面板 9 张卡含狙击/榴弹；物理塔 antiArmor0.35、火溅射 1.0×0.6、毒 dotR1.2/dot10/dotT3、雷 chain5×0.85、冰 slowR1.0/slow0.5、狙击射程4.5/highValue、榴弹 2.2×0.45 等新字段与专属造型分支。② 物理 antiArmor 有甲 ×1.35 与基础护甲 0.65 合乘、无甲不变、前后比严格 0.65×1.35（1e-6）。③ 火塔一发主目标掉血、0.9 格内副目标掉 60%±1e-6、1.4 格不吃、产生扩散圈；火冰热震 res.splash1.0 与 def 溅射共存，0.9/1.4 格副目标都吃热震 100%（半径 1.5）。④ 毒范围 1.2 格内 Armor 主目标与 1.1 格副目标 dotD10、1.5 格不中毒，0.52 秒毒掉 4~7、装甲怪护甲仍 0.35 但按全额毒伤；100x 下 2 帧把 3 秒毒伤全结算（与 1x 合计≈30±1.5）且 dotT 归零。⑤ 冰主/副目标（0.95 格）slowF≤0.5、1.6 格不变。⑥ 雷一炮命中 5 个桩敌，连续两跳伤害比≈0.85（±0.02）。⑦ 狙击优先 healer/elite/boss（即使诱饵更靠基地），无高价值目标回原规则打更靠前者，基础伤害 95。⑧ 榴弹主目标直击、2.0 格副目标 45%±1e-6、2.35 格不吃、直击<15。⑨ 五个新共鸣（燃烧弹 mortar+fire 双方标签/splashBurn8、毒气弹 mortar+poison、冰爆 mortar+ice splashSlow0.5、电磁狙击 sniper+thunder dmgMul≥1.6/pierceFull、破甲弹 sniper+phys armorBreak1.4），燃烧弹与冰爆实际给 1.5 格副目标上 dotD8/减速；既有热震/电磁炮/增幅场不丢。⑩ 八种塔混建≥30 座跑多波击杀>0/波次≥2/选卡≥3、命中圈池≤60、无异常。
- * 运行：node test/deep13_towers.js game.html（process.argv[2] 为角色补丁/构建后的单文件 HTML，必需；旧用法里的 work/t_role.html 是开发期样例文件）。
+ * 炮塔定位重构 + 狙击/榴弹新塔专项：① 9 座塔（含后加机枪）角色字段 role/soloStar/groupStar/fx 完整，八座早期塔的角色与星级对照表（支持为 0 星不评级），建塔面板 9 张卡含狙击/榴弹；物理塔 antiArmor0.35、火溅射 1.0×0.6、毒 dotR1.2/dot10/dotT3、雷 chain5×0.85、冰 slowR1.0/slow0.5、狙击射程4.5/highValue、榴弹 2.2×0.45 等新字段与专属造型分支。② 物理 antiArmor 有甲 ×1.35 与基础护甲 0.65 合乘、无甲不变、前后比严格 0.65×1.35（1e-6）。③ 火塔一发主目标掉血、0.9 格内副目标掉 60%±1e-6、1.4 格不吃、产生扩散圈；火冰热震 res.splash1.0 与 def 溅射共存，0.9/1.4 格副目标都吃热震 100%（半径 1.5）。④ 毒范围 1.2 格内 Armor 主目标与 1.1 格副目标 dotD10、1.5 格不中毒，0.52 秒毒掉 4~7、装甲怪护甲仍 0.35 但按全额毒伤；100x 下 2 帧把 3 秒毒伤全结算（与 1x 合计≈30±1.5）且 dotT 归零。⑤ 冰主/副目标（0.95 格）slowF≤0.5、1.6 格不变。⑥ 雷一炮命中 5 个桩敌，连续两跳伤害比≈0.85（±0.02）。⑦ 狙击优先 healer/elite/boss（即使诱饵更靠基地），无高价值目标回原规则打更靠前者，基础伤害 95。⑧ 榴弹主目标直击、2.0 格副目标 45%±1e-6、2.35 格不吃、直击<15。⑨ 五个新共鸣（燃烧弹 mortar+fire 双方标签/splashBurn8、毒气弹 mortar+poison、冰爆 mortar+ice splashSlow0.5、电磁狙击 sniper+thunder dmgMul≥1.6/pierceFull、破甲弹 sniper+phys armorBreak1.4），燃烧弹与冰爆实际给 1.5 格副目标上 dotD8/减速；既有热震/电磁炮/增幅场不丢。⑩ 八种塔混建≥30 座跑多波击杀>0/波次≥2/选卡≥3、命中圈池≤60、无异常。
+ * 运行：node test/deep13_towers.js game.html（process.argv[2] 为构建后的单文件 HTML，必需；早期用法里的 work/t_role.html 是开发期样例文件）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；eval 前设 global.WX_LOCK='none' 锁平稳天气隔离塔数值。内存注入 window.__T 导出 startLevel/frame/addTower/spawnEnemy、ELEMS/ENEMIES、statAt/hitEnemy/resonanceOf/updateEnemies/openBuild/towerStat/isPath/cx/cy、cell() 返回 CELL、stopWaves 禁自动波次、setSpeed 写 speedMul、getS（金币/血量/波次/敌塔/运行/击杀/rings/parts/beams）与 el，不写文件。
  * 判定：ok 累计 fail，但本脚本末尾没有按 fail 设置退出码，必须看控制台 ❌ 与总结；near(a,b,e) 为绝对差 ≤e，伤害精确比较用 1e-6，倍速毒伤容差 1.5、雷衰减 0.02。oneTower 关闭自动波次并清掉随机词条/精通分支，保证可复现；makeEnemy 用手工坐标/血量/清护盾等构造受控靶。
- * 可疑点：毒塔测试 oneTower('poison', 8, 13) 的 r=13 超出 10 行网格（0..9），若 addTower 校验越界会没有塔并引发后续异常；请留意运行结果，本轮只注释不改坐标。另伤害断言 (dmg/(1/(1/rate))) 为无意义恒等算术，只后面的 ===95 有效。
+ * 可疑点：毒塔测试 oneTower('poison', 8, 13) 的 r=13 超出 10 行网格（0..9），若 addTower 校验越界会没有塔并引发后续异常；请留意运行结果，保持原坐标不改。另伤害断言 (dmg/(1/(1/rate))) 为无意义恒等算术，只后面的 ===95 有效。
  * 改版注意：塔基础值、共鸣效果、星级/定位、网格或防重复命中接口变化时按真实设计更新；不要放宽精确倍率或删范围外/低伤等反例来避错。
  */
 
-// v6 炮塔定位重构 + 新增 2 塔（狙击 / 榴弹）专项验证
+// 炮塔定位重构 + 新增 2 塔（狙击 / 榴弹）专项验证
 // 用法: node test/deep13_towers.js game.html（传构建后的单文件 HTML，参数仍是 argv[2]；旧用法里的 work/t_role.html 是开发期样例文件，仓库已不再提供）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -26,7 +26,7 @@ code = code.replace(marker,
   '    running: running, kills: kills, rings: rings, parts: parts, beams: beams }; },\n' +
   '  setGold: function(v){ gold = v; }, el: function(id){ return document.getElementById(id); } };\n' + marker);
 // 保留原注释：在 eval 之前把全局天气锁设为 none，让后续开局天气修正固定为平稳，隔离天气对塔数值的影响；这是测试环境开关，不是游戏源文件改动。
-global.WX_LOCK = 'none';   /* v8.3：本专项验证塔本身数值，锁掉元素天气避免干扰 */
+global.WX_LOCK = 'none';   /* 本专项验证塔本身数值，锁掉元素天气避免干扰 */
 // errors 收集未捕获异步异常（消息与调用位置），最后汇总并要求为空。
 var errors = [];
 // 假 DOM 工厂 mkEl(tag)（tag 为标签名、缺省 div，返回假节点）：classList 真实增删 hidden 标志，appendChild 追加 children，addEventListener 存 _handlers 供 fire 派发，getContext 返回假 ctx，getBoundingClientRect 固定 800×600；innerHTML 存取 _html，setter 清空子节点。只够运行 UI/选卡流程，不模拟真实排版。
@@ -67,7 +67,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；取 window.__T，定义 fail、ok(c,msg)（失败累计）、near(a,b,e)（绝对差≤e）、CLK=9e6、step(n)（每帧 +16.7ms 调 T.frame，n 为帧数）、CELLPX=T.cell() 像素格宽。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -78,19 +78,18 @@ function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 var CELLPX = T.cell();
 
 // —— 工具：建一座塔（清场后），返回塔对象 ——
-// oneTower(elem,c,r) 建受控单塔：参数 elem 为塔键、c/r 为格子坐标；startLevel(0) 重开普通第 1 关、stopWaves() 关自动波次、setGold(99999) 提供资金，addTower 后取 towers 末项 t2；保留原 v8.4 注释：v8.2 起每塔随机抽词条（可能 +8% 暴击等）会致精确数值偶发失败，这里把 affix/spec 置 null，只测塔本身机制。返回塔对象（建塔失败会是 undefined，后续访问会暴露）。
+// oneTower(elem,c,r) 建受控单塔：参数 elem 为塔键、c/r 为格子坐标；startLevel(0) 重开普通第 1 关、stopWaves() 关自动波次、setGold(99999) 提供资金，addTower 后取 towers 末项 t2；每塔会随机抽词条（可能 +8% 暴击等），精确数值会偶发失败；这里把 affix/spec 置 null，只测塔本身机制。返回塔对象（建塔失败会是 undefined，后续访问会暴露）。
 function oneTower(elem, c, r){
   T.startLevel(0); T.stopWaves(); T.setGold(99999);   // 关掉自动波次：用例只验证塔本身的行为
   T.addTower(c, r, elem);
   var tw = T.getS().towers;
   var t2 = tw[tw.length - 1];
-  /* v8.4：v8.2 起每座塔会随机抽「词条」（可能带 +8% 暴击等）→ 会让精确数值断言偶发失败，
-     本用例只验证塔本身的机制，所以把词条与精通分支清掉，保证可复现 */
+  /* 目前每座塔会随机抽「词条」（可能带 +8% 暴击等）→ 会让精确数值断言偶发失败，本用例只验证塔本身的机制，所以把词条与精通分支清掉，保证可复现 */
   if (t2){ t2.affix = null; t2.spec = null; }
   return t2;
 }
 // —— 工具：造一只可控的怪 ——
-// makeEnemy(type,x,y,hp) 造受控靶：参数类型、像素坐标与固定血量；spawnEnemy(type) 后取最后一只 e，覆盖 x/y/hp/maxhp；把 shieldT/shieldBuffT/spawnT 归零、slowT0/slowF1（未减速）、dotT0/dotD0（未中毒）去掉出生护盾/减速/持续伤害干扰，让后续失血直接归因于被验证的塔。返回对象引用（不复制）。dmgTo(e,hp0) 返回 hp0−e.hp 即本次失血。
+// makeEnemy(type,x,y,hp) 造受控靶：参数类型、像素坐标与固定血量；spawnEnemy(type) 后取最后一只 e，覆盖 x/y/hp/maxhp；把 shieldT/shieldBuffT/spawnT 归零、slowT0/slowF1（未减速）、dotT0/dotD0（未中毒）去掉出生护盾/减速/持续伤害干扰，让后续失血直接归因于被验证的塔。返回对象引用（不复制）。dmgTo(e,hp0) 返回 hp0−e.hp 即当次失血。
 function makeEnemy(type, x, y, hp){
   var es = T.getS().enemies;
   T.spawnEnemy(type);

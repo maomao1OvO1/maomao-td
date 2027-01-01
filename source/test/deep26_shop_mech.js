@@ -1,12 +1,12 @@
 /*
- * v8.1 商店与机制轮换专项：无尽第 10 波开波间商店应有 4 件商品加刷新/离开一行加详略按钮；买第一件扣钱等于 shopPrice（容差 <2）、标已售罄；金币不足买不了；物价随波上涨（40 波价 >5 波×1.5）；刷新扣钱且换货并可买，离开回强化三选一并恢复跳过按钮与商店入口。另验证新怪 phase/bulwark/airdrop 入图鉴并按 14/16/18 波依次加入（第 ② 段断言 14 波 phase、16 波 bulwark、18 波 airdrop，以下方正文与源码为准）；壁垒兵对爆发伤害有 absorb 减免且秒杀级伤害打不死（理论值含护甲×破甲×0.35，误差<20%）；相位兵按 phaseElem 0=免疫元素/1=免疫物理循环每 5 秒切换；空降兵出生进度>普通×3 且 wp 同步；维护费源码条件只在无尽扣，普通关跑两帧金币不变。
+ * 商店与机制轮换专项：无尽第 10 波开波间商店应有 4 件商品加刷新/离开一行加详略按钮；买第一件扣钱等于 shopPrice（容差 <2）、标已售罄；金币不足买不了；物价随波上涨（40 波价 >5 波×1.5）；刷新扣钱且换货并可买，离开回强化三选一并恢复跳过按钮与商店入口。另验证新怪 phase/bulwark/airdrop 入图鉴并按 14/16/18 波依次加入（第 ② 段断言 14 波 phase、16 波 bulwark、18 波 airdrop，以下方正文与源码为准）；壁垒兵对爆发伤害有 absorb 减免且秒杀级伤害打不死（理论值含护甲×破甲×0.35，误差<20%）；相位兵按 phaseElem 0=免疫元素/1=免疫物理循环每 5 秒切换；空降兵出生进度>普通×3 且 wp 同步；维护费源码条件只在无尽扣，普通关跑两帧金币不变。
  * 运行：node test/deep26_shop_mech.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；内存注入 window.__T 导出 startLevel/startEndless/frame/spawnEnemy/hitEnemy/updateMobSkills/openShop/shopPrice、getStock() 读 shopStock、getPACT()、goldText、showBuffChoices、setWave/setGold（走 goldSet）、clearE、addTower、statAt、getS、el、ELEMS/ENEMIES，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)；Math.random 被 noCrit 固定 0.999 关暴击随机以隔离减伤比较，末尾恢复 REAL_RANDOM。伤害比较为受控输入（固定 dmg=5000/200/2 倍血），容差 0.2 是给护甲/物理加成的近似；商店价格容差 2 允许取整。维护费只做了静态存在性与公式示例自反核对，没有实测无尽扣费金额。
  * 改版注意：商品结构/按钮顺序/波次涨价/新怪阈值或 BOSS 型减伤公式变化时需同步测试；不要删金币不足/无法秒杀壁垒等保护断言来让新数值通过。
  */
 
-// v8.1 专项：波间商店（金币出口）+ 机制轮换三怪（壁垒/相位/空降）+ 无尽维护费
+// 专项：波间商店（金币出口）+ 机制轮换三怪（壁垒/相位/空降）+ 无尽维护费
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -43,7 +43,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常并打印；NO_INTRO 跳过开场，eval 源码后取 T，ok(c,m) 在 c 假时累计 fail。REAL_RANDOM 保存原 Math.random 引用，noCrit() 将其替换为恒 0.999 以关闭暴击随机、消除伤害浮动的干扰。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -87,7 +87,7 @@ var names1 = T.getStock().map(function(i2){ return i2.name; }).join(',');
 ok(T.getS().gold < gR0 && names1 !== names0, '「刷新商品」扣钱并换了一批货（' + names1.replace(/,/g, '/') + '）');
 ok(T.getStock().every(function(i2){ return !i2.sold; }), '刷新后新货可再次购买');
 /* 离开回强化卡 */
-// 离开商店：点底部行 children[1] 后，skipBuffBtn.style.display 应恢复为空串（不再隐藏），buffList.children 至少 4（3 张卡 + 工具行）重新渲染；并检查源码含 '🛒 商店' 且不存在旧独立 id='shopBtn'，说明入口已并入 v8.7 工具行。
+// 离开商店：点底部行 children[1] 后，skipBuffBtn.style.display 应恢复为空串（不再隐藏），buffList.children 至少 4（3 张卡 + 工具行）重新渲染；并检查源码含 ' 商店' 且不存在旧独立 id='shopBtn'，说明入口已并入 工具行。
 var leaveBtn = bottomRow.children[1];
 leaveBtn.fire('click');
 ok(String(T.el('skipBuffBtn').style.display) === '' && T.el('buffList').children.length >= 4,
@@ -104,11 +104,11 @@ ok(html.indexOf("if (w >= 14) add('phase'") >= 0 && html.indexOf("if (w >= 16) a
 
 console.log('=== ③ 壁垒兵：单次爆发被大幅减免（治「露头就秒」）===');
 noCrit();
-// ③ 伤害探针 dmgOn(type, hit, elem)：设置第 30 波、清敌、spawn 指定怪，取首只 e；把 shieldT=0 关掉 v5.6 出生护盾（原注释：否则有 15% 减伤干扰），用轻量塔对象 {c:0,r:0,elem:缺省 phys,lv:1,res:null} 和固定参数 {dmg:hit,range:1,rate:1} 调 hitEnemy，返回本次失血 dealt 与实际 maxhp。参数 hit 是注入的基础伤害，不是最终伤害。无隐式副作用外的敌人保留，会被后续 clearE 清掉。
+// ③ 伤害探针 dmgOn(type, hit, elem)：设置第 30 波、清敌、spawn 指定怪，取首只 e；把 shieldT=0 关掉 出生护盾（原注释：否则有 15% 减伤干扰），用轻量塔对象 {c:0,r:0,elem:缺省 phys,lv:1,res:null} 和固定参数 {dmg:hit,range:1,rate:1} 调 hitEnemy，返回当次失血 dealt 与实际 maxhp。参数 hit 是注入的基础伤害，不是最终伤害。无隐式副作用外的敌人保留，会被后续 clearE 清掉。
 function dmgOn(type, hit, elem){
   T.setWave(30); T.clearE(); T.spawnEnemy(type);
   var e = T.getS().enemies[0];
-  e.shieldT = 0;                                   /* 关掉出生护盾（15% 减伤）以免干扰本次对比 */
+  e.shieldT = 0;                                   /* 关掉出生护盾（15% 减伤）以免干扰当次对比 */
   var before = e.hp;
   var ft = { c:0, r:0, elem: elem || 'phys', lv:1, res:null };
   T.hitEnemy(ft, e, { dmg: hit, range:1, rate:1 }, T.ELEMS[elem || 'phys']);
@@ -180,5 +180,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.1 商店 + 机制轮换专项全部通过（0 失败）' : '  ❌ v8.1 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

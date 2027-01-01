@@ -59,7 +59,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 跳过关卡开场弹层后 eval 游戏源码（加载失败打印并 exit(1)），随后取 window.__T；t0 为帧时钟，fail 为失败断言数，ok(c,msg) 打印并累计失败。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var t0 = 0, fail = 0;
@@ -74,7 +74,7 @@ for (var c = 0; c < 9 && placed < 30; c++)
   for (var r = 0; r < 14 && placed < 30; r++)
     if (T.addTower(c, r, elems[(c+r)%4])) placed++;
 
-// 主循环：每帧推进后取状态；阵亡则提示并退出；clearOv 可见则 cleared=true 结束；处于暂停且未运行时，在 buffList 有子元素时点一张卡并计数。保留原 v7.8 注释：第 0 张固定为炮塔专属强化（只写 BUFFS.tw），所以偶数次点第 0 张、奇数次点第 1 张（不存在则退回最后一张）交替覆盖通用和专属两条线；记录 lastCardName 只供调试。
+// 主循环：每帧推进后取状态；阵亡则提示并退出；clearOv 可见则 cleared=true 结束；处于暂停且未运行时，在 buffList 有子元素时点一张卡并计数。保留原 注释：第 0 张固定为炮塔专属强化（只写 BUFFS.tw），所以偶数次点第 0 张、奇数次点第 1 张（不存在则退回最后一张）交替覆盖通用和专属两条线；记录 lastCardName 只供调试。
 var cards = 0, guard = 0, cleared = false, lastCardName = '';
 while (guard < 300000){
   t0 += 16; T.frame(t0); guard++;
@@ -84,8 +84,7 @@ while (guard < 300000){
   if (s.paused && !s.running){
     var list = T.el('buffList');
     if (list.children.length > 0){
-      /* v7.8：第一张固定是「炮塔专属强化」（只进 BUFFS.tw），所以交替点
-         第 0 张（专属）与第 1 张（通用），两条线都验证到 */
+      /* 第一张固定是「炮塔专属强化」（只进 BUFFS.tw），所以交替点第 0 张（专属）与第 1 张（通用），两条线都验证到 */
       var pickIdx = (cards % 2 === 0) ? 0 : Math.min(1, list.children.length - 1);
       lastCardName = list.children[pickIdx]._html || list.children[pickIdx].textContent || '?';
       list.children[pickIdx].fire('click');
@@ -104,11 +103,9 @@ ok(cleared === true, '打通全部波次触发「关卡完成」');
 ok(s2.prog.unlocked >= 2, '通关解锁下一关（unlocked=' + s2.prog.unlocked + '）');
 console.log('  最终强化: 伤害×' + B.dmg.toFixed(2) + ' 攻速×' + B.rate.toFixed(2) + ' 射程×' + B.range.toFixed(2) +
             ' 金币×' + B.gold.toFixed(2) + ' 暴击' + (B.crit*100).toFixed(0) + '% 共鸣增幅×' + B.reso.toFixed(2));
-/* v8.18 修：原断言只查了 19 个通用加成字段里的 8 个（dmg/rate/range/gold/crit/reso/aura/el），
-// 保留原修复说明；下面 _mulKeys 是乘法型通用字段（生效后 >1），_addKeys 是加法型字段（生效后 >0），再加元素强化表 B.el 中任一 >1；三类用 some 做“至少一项”判定，避免抽到折扣/利息/回血等卡时旧白名单误报。
-   抽到「塔位折扣」「金库利息」「修复无人机」等卡时会误报失败 ——
-   属于**旧有的偶发性误报**（已用 v8.14 备份实测复现：8 次里有 1 次会挂）。
-   现在把全部通用字段都纳入判定（专属卡走 BUFFS.tw，不会被误算进来）。 */
+/* 修：原断言只查了 19 个通用加成字段里的 8 个（dmg/rate/range/gold/crit/reso/aura/el），
+// 保留原修复说明；下面 _mulKeys 是乘法型通用字段（生效后 >1），_addKeys 是加法型字段（生效后 >0），再加元素强化表 B.el 中任一 >1；三类用 some 做“至少一项”判定，避免抽到折扣/利息/回血等卡时旧白名单误报。抽到「塔位折扣」「金库利息」「修复无人机」等卡时会误报失败 ——
+   属于**旧有的偶发性误报**（已用 备份实测复现：8 次里有 1 次会挂）。现在把全部通用字段都纳入判定（专属卡走 BUFFS.tw，不会被误算进来）。 */
 var _mulKeys = ['dmg', 'rate', 'range', 'gold', 'reso', 'splash', 'aura', 'combo'];
 var _addKeys = ['crit', 'costCut', 'interest', 'regen', 'bossDmg', 'pierceAdd', 'slowAdd', 'shieldHP', 'splashDmg', 'dotAdd', 'elBoost'];
 var _genApplied = _mulKeys.some(function(k){ return B[k] > 1; })
@@ -116,7 +113,7 @@ var _genApplied = _mulKeys.some(function(k){ return B[k] > 1; })
   || Object.keys(B.el || {}).some(function(k){ return B.el[k] > 1; });
 // 通用强化断言：至少一个乘法/加法/元素倍增字段显示强化已进状态；只证明有变化，不核验具体抽到的卡和精确数值。
 ok(_genApplied, '通用强化确实生效并叠加');
-/* v7.8：专属强化走 BUFFS.tw，不与通用字段混在一起，单独断言 */
+/* 专属强化走 BUFFS.tw，不与通用字段混在一起，单独断言 */
 // 专属强化单独看 BUFFS.tw 的键数：原注释说明专项卡不混入通用字段，因此必须大于 0 才算专属线生效；下面同时打印各塔的专属字段名。
 var twKeys = Object.keys(B.tw || {});
 console.log('  专属强化生效的塔: ' + (twKeys.length ? twKeys.map(function(k){ return k + '(' + Object.keys(B.tw[k]).join('+') + ')'; }).join(' ') : '（无）'));

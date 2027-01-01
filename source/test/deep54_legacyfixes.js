@@ -1,5 +1,5 @@
 /*
- * 历史遗留 bug 回归（2026-12-27）：① 机枪塔已登记开火音且与其它塔音色可区分；② startTutorial 不再访问旧任务步骤数组（清理后数组/推进代码已整段删除）；③ draw() 逐帧 save/restore 配平；④ 选精通后只读面板保留、普通出售仍会收起；⑤ 选关无尽入口 id 唯一；⑥ 明确开新无尽局与失败结算会清中途档，续玩路径不提前删档。
+ * 历史遗留 bug 回归：① 机枪塔已登记开火音且与其它塔音色可区分；② startTutorial 不再访问旧任务步骤数组（清理后数组/推进代码已整段删除）；③ draw() 逐帧 save/restore 配平；④ 选精通后只读面板保留、普通出售仍会收起；⑤ 选关无尽入口 id 唯一；⑥ 明确开新无尽局与失败结算会清中途档，续玩路径不提前删档。
  * 运行：node test/deep54_legacyfixes.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas；ctx 额外统计 save/restore 次数与栈深度，localStorage 用内存字典真实读写；内存注入 window.__T 导出开局/教学/无尽/存档/结算/选关/绘制等函数、ELEMS/TOWER_VOICE、getS 快照与 el，不写仓库。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。绘制配平要求 600 帧内真的出现过敌人（覆盖出生 sp<0.9 的血条分支）、save 次数>0、总次数相等、栈深度从未为负且帧末为 0。机枪音色只比 TOWER_VOICE 表与振荡器签名，不证明真实听感；id 唯一性检查运行时 showLevels 生成的整棵 #lvList DOM。

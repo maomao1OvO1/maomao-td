@@ -1,12 +1,12 @@
 /*
- * v8.4 关卡扩展与横滑地图专项：15 关每关名称/波数/金币/难度/路径齐全；路径在 16×10 网格内、拐点相邻（只走直角）、终点为基地 (15,9)；波数逐关严格递增；第 7~15 关中非双入口相邻段难度系数严格递增（v8.10 起含双入口的三关下调难度，跳过相邻双入口比较）。地图部分：解锁 6 关并设星数/最佳，showLevels 渲染 LEVELS.length+2 个节点（关卡+无尽+每日）、至少 15 段连线、已通关显示星、未解锁显示 🔒、名称/波数、节点 margin-top 高度差 >30px 的蜿蜒、无尽节点 ♾、横向滚动样式/点击代码。关卡开幕信息：levelNewEnemies/levelNewMech 按首次出场不重复提示；v9.15 起 showLevelIntro 已停用成空壳，新内容由 waveIntroTips 波内小字承接，普通关直接 running 不再阻塞；15 关逐关 startLevel 无同步异常。
+ * 关卡扩展与横滑地图专项：15 关每关名称/波数/金币/难度/路径齐全；路径在 16×10 网格内、拐点相邻（只走直角）、终点为基地 (15,9)；波数逐关严格递增；第 7~15 关中非双入口相邻段难度系数严格递增（目前含双入口的三关下调难度，跳过相邻双入口比较）。地图部分：解锁 6 关并设星数/最佳，showLevels 渲染 LEVELS.length+2 个节点（关卡+无尽+每日）、至少 15 段连线、已通关显示星、未解锁显示 、名称/波数、节点 margin-top 高度差 >30px 的蜿蜒、无尽节点 ♾、横向滚动样式/点击代码。关卡开幕信息：levelNewEnemies/levelNewMech 按首次出场不重复提示；showLevelIntro 只恢复运行状态、不弹阻塞层，新内容由 waveIntroTips 波内小字承接，普通关直接 running；15 关逐关 startLevel 无同步异常。
  * 运行：node test/deep29_levelmap.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/showLevels、levelNewEnemies/levelNewMech/showLevelIntro/hideAll、LEVELS/ENEMIES/MECH_INTRO/ENEMY_INTRO_WAVE、getProg、setUnlocked/setStars/setBest 写进度、getS 快照与 el；把 setTimeout 换成立即执行回调的桩以便测自动滚动，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。数据期望（15 关、波数配置、新兵种 1–5 关先后顺序、第 6/11 关机制波次、地图至少 15 段连线、错落高度）跟具体关卡设计绑定，改关卡/布局应同步更新；|| true 的宽度断言与只查 CSS 文本的滚动断言不是强验证。
  * 改版注意：增删关卡、改路径/波次/难度、重做选关地图时不要放宽路径合法性或直接删掉解锁/锁头显示断言；先确认新设计。
  */
 
-// v8.4 专项：15 关扩展 + PVZ 风格横滑关卡地图 + 关卡开幕提示（本关新增内容）
+// 专项：15 关扩展 + PVZ 风格横滑关卡地图 + 关卡开幕提示（本关新增内容）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -48,7 +48,7 @@ var T = global.window.__T;
 var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
-// ① 关卡数据：LEVELS.length===15。遍历每关 L（forEach 参数 L 与索引 i）：缺 name/waves/gold/diff/path 记 nameBad；逐路径点 pt（网格 [列,行]）必须在 x0..15、y0..9 内，相邻拐点必须共享同一行或同一列（只允许直角折线），最后一点必须是 (15,9) 基地。对 i>0 要求波数严格大于前一关（waveBad）。保留原 v8.10 注释：第 9/12/15 关是双入口并下调难度，所以只看 i=6..14 中前后关都不是 path2 的相邻对，diff 必须递增。
+// ① 关卡数据：LEVELS.length===15。遍历每关 L（forEach 参数 L 与索引 i）：缺 name/waves/gold/diff/path 记 nameBad；逐路径点 pt（网格 [列,行]）必须在 x0..15、y0..9 内，相邻拐点必须共享同一行或同一列（只允许直角折线），最后一点必须是 (15,9) 基地。对 i>0 要求波数严格大于前一关（waveBad）。保留原 注释：第 9/12/15 关是双入口并下调难度，所以只看 i=6..14 中前后关都不是 path2 的相邻对，diff 必须递增。
 console.log('=== ① 关卡数量与数据完整性（5 → 15 关）===');
 ok(T.LEVELS.length === 15, '关卡总数 = ' + T.LEVELS.length + ' 关');
 var geoBad = 0, nameBad = 0, waveBad = 0;
@@ -65,8 +65,7 @@ T.LEVELS.forEach(function(L, i){
 ok(nameBad === 0, '每关都有名称/波数/金币/难度/路径');
 ok(geoBad === 0, '15 关路径全部合法（网格内 16×10、拐点折线相连、终点都是基地）');
 ok(waveBad === 0, '波数逐关递增：' + T.LEVELS.map(function(l){ return l.waves; }).join('/'));
-/* v8.10：第 9/12/15 关是双入口地图，为「要分兵守两路」下调了难度系数 → 单一递增断言不再适用，
-   改为校验「非双入口关卡仍逐关递增」 */
+/* 第 9/12/15 关是双入口地图，为「要分兵守两路」下调了难度系数 → 单一递增断言不再适用，改为校验「非双入口关卡仍逐关递增」 */
 var diffOk = true;
 for (var i = 6; i < 15; i++){
   if (T.LEVELS[i].path2 || T.LEVELS[i - 1].path2) continue;
@@ -74,7 +73,7 @@ for (var i = 6; i < 15; i++){
 }
 ok(diffOk, '新增第 7~15 关难度系数逐关递增：' + T.LEVELS.slice(5).map(function(l){ return l.diff; }).join('/'));
 
-// ② 地图节点：设 unlocked=6、第 1/2 关星数 3/2、第 1 关最佳 10 后 showLevels()。nodeEls 筛 #lvList 中 children 长度≥4 的节点，应等于 LEVELS.length+2；linkEls 是 style.cssText 含 'linear-gradient(90deg' 的连线子节点，至少 15 段。lv0/lv5/lv6 分别为第 1/6/7 关节点：前两者首子文本是关卡号、lv0 第二子含 ★、第 7 关首子为锁头 🔒（unlocked 6 下锁定），lv5 第三/四子含“蛇行”与“20波”。全部节点按 margin-top 像素值（正则 /margin-top:(-?\d+)px/，没有则 0）求最大−最小 >30，验证纵向上错落。endlessNode 为索引 LEVELS.length 的节点：首子 ♾、第三子含“无尽”。宽度 max-content 的断言带 || true 恒真，仅作记录；真正还查了源码 overflow-x:auto 与点击片段 b.addEventListener('click', function(e){ e.stopPropagation(); startLevel(i); })，只确认字符串存在。
+// ② 地图节点：设 unlocked=6、第 1/2 关星数 3/2、第 1 关最佳 10 后 showLevels()。nodeEls 筛 #lvList 中 children 长度≥4 的节点，应等于 LEVELS.length+2；linkEls 是 style.cssText 含 'linear-gradient(90deg' 的连线子节点，至少 15 段。lv0/lv5/lv6 分别为第 1/6/7 关节点：前两者首子文本是关卡号、lv0 第二子含 ★、第 7 关首子为锁头 （unlocked 6 下锁定），lv5 第三/四子含“蛇行”与“20波”。全部节点按 margin-top 像素值（正则 /margin-top:(-?\d+)px/，没有则 0）求最大−最小 >30，验证纵向上错落。endlessNode 为索引 LEVELS.length 的节点：首子 ♾、第三子含“无尽”。宽度 max-content 的断言带 || true 恒真，仅作记录；真正还查了源码 overflow-x:auto 与点击片段 b.addEventListener('click', function(e){ e.stopPropagation(); startLevel(i); })，只确认字符串存在。
 console.log('=== ② 关卡地图：PVZ 风格横滑节点 ===');
 T.setUnlocked(6); T.setStars(0, 3); T.setStars(1, 2); T.setBest(0, 10);
 T.showLevels();
@@ -129,13 +128,10 @@ ok(T.levelNewMech(1).length === 0, '第 2 关不重复提示天气（天气在�
 ok(T.levelNewMech(0).map(function(m){ return m.wave; }).indexOf(4) >= 0 && T.levelNewMech(0).map(function(m){ return m.wave; }).indexOf(10) >= 0,
    '第 1 关提示「元素天气开启」（第 4 波）与「BOSS 登场」（第 10 波）');
 
-// ④ 停用记录保留原注释：v8.4 普通关弹阻塞层，v9.14 只第 1 关，v9.15 全部停用；showLevelIntro 变只恢复运行的空壳，内容迁到 waveIntroTips 的波次顶部小字（hintOnce 记账每类一次）。本段按新行为验证：调 showLevelIntro(1/5/0) 后 #introBody.innerHTML 不得含“本关新出现”“双 BOSS”“新手提示”（弹层不再注入内容）；showLevelIntro 仍是函数（兼容旧调用与无尽/教学）；源码出现 waveIntroTips。
+// ④ 普通关不弹阻塞层：showLevelIntro 只恢复运行状态，新内容由 waveIntroTips 在波次顶部以小字播报（hintOnce 每类一次）。本段验证：调 showLevelIntro(1/5/0) 后 #introBody.innerHTML 不得含“本关新出现”“双 BOSS”“新手提示”；showLevelIntro 仍是函数（兼容调用与无尽/教学）；源码出现 waveIntroTips。
 console.log('=== ④ 开幕弹层已停用（v9.15：普通关卡含第 1 关都不再弹，改由波次小字播报）===');
-/* 变更记录：v8.4 起普通关卡开局会弹「关卡开幕提示」阻塞式弹层；v9.14 收敛为只在第 1 关弹；
-   v9.15 按毛毛要求「新手提示 100% 只存在于新手教学」把普通关卡弹层整体停用 ——
-   showLevelIntro() 变成只恢复运行状态的空壳，新敌人/新机制/新技能/双入口/地图信息
-   改由 waveIntroTips() 在对应波次开始时用顶部一行小字播报（hintOnce 记账、每类一辈子一次）。
-   本节据此改为验证「弹层确实不再注入任何内容」。 */
+/* 普通关卡不弹阻塞式开幕提示：showLevelIntro() 只恢复运行状态，新敌人/新机制/新技能/双入口/地图信息改由 waveIntroTips() 在对应波次开始时用顶部一行小字播报（hintOnce 记账、每类一次）。
+   本节验证「弹层确实不注入任何内容」。 */
 T.showLevelIntro(1);
 var body = String(T.el('introBody').innerHTML);
 ok(!/本关新出现/.test(body), '第 2 关不再靠弹层列新敌人（弹层已停用）');
@@ -169,5 +165,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.4 关卡地图 + 开幕提示专项全部通过（0 失败）' : '  ❌ v8.4 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

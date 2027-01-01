@@ -11,7 +11,7 @@
 
 ## 在线玩
 
-- **仓库首页**：<https://maomaowang.top/maomao-td/>（`https://maomao1OvO1.github.io/maomao-td/` 会自动 301 跳到这里；由 GitHub Pages 现有设置决定，本轮未改 DNS/Cloudflare）
+- **仓库首页**：<https://maomaowang.top/maomao-td/>（`https://maomao1OvO1.github.io/maomao-td/` 会自动 301 跳到这里；由 GitHub Pages 现有设置决定，未修改 DNS/Cloudflare）
 - **网页版（GitHub Pages）**：<https://maomaowang.top/maomao-td/source/game.html>
 - 主站入口/介绍：<https://maomaowang.top/games.html>（旧地址 `https://maomaowang.top/games/td/source/game.html` 自动跳转到上面的在线玩地址）
 - 支持页：<https://maomaowang.top/maomao-td/support.html>
@@ -23,7 +23,7 @@
 - **v9.22 横屏体验**：APK 强制横屏（Manifest `screenOrientation="sensorLandscape"` + Activity `setRequestedOrientation(SENSOR_LANDSCAPE)`，左右横持均可；保留 `configChanges` 不重建）；网页版仅限触摸/手机设备在竖屏时显示**全屏「请横屏」引导**（转横屏自动恢复；转竖屏时冻结对局/教学/选卡/AI/悔棋/技能计时，状态和存档不丢），桌面和横屏手机布局不变；旧的非阻塞 `#rotHint` 提示条已移除。
 - **v9.21 安装修复**：APK 的 `targetSdk` 由 33 升到 **36（Android 16）**，修复 Android 15/16 上被 Play Protect 按“旧版 Android 应用”拦截、无法安装的问题；**游戏内容与网页版功能/数值完全不变**（仍保留 v9.20 的新美术/教学/经济修复；APK 仍无返回主站、网页版保留）。
 - **v9.20 新美术**：38 个图标、9 座塔、敌人与场景特效全部换成新的像素美术（内嵌在 `source/game.html` 的 `TD_ART` 中，离线可用）
-- **v9.20 体验修复（P1-01～06）**：首局提示/教学与失败归因、390 竖屏建塔面板可上下滑动、传承天赋入口、卡牌对比度/触控/返回主站避让、卡池减法与流派/禁卡、开局 154 金 + 首波经济/金币回收 + 共鸣软上限；网页版功能与数值未在本轮改动（v9.22 起手机竖屏改为全屏横屏引导，这套竖屏面板只作为无触摸窄桌面窗口的兜底保留）
+- **v9.20 体验修复（P1-01～06）**：首局提示/教学与失败归因、390 竖屏建塔面板可上下滑动、传承天赋入口、卡牌对比度/触控/返回主站避让、卡池减法与流派/禁卡、开局 154 金 + 首波经济/金币回收 + 共鸣软上限；网页版功能与数值与该版本相同（v9.22 起手机竖屏改为全屏横屏引导，这套竖屏面板仅作为无触摸窄桌面窗口的兜底保留）
 - **无尽模式**（中途存档/续玩/最佳波次）、**每日挑战**、**图鉴**、**教学**、**离线存档码**导入/导出
 - 纯 Canvas 像素美术 + Web Audio 合成音效/BGM；无广告、无内购、不锁内容
 - 核心玩法离线可玩；联网只用于可选的版本更新检查（支持页的 GitHub 主页链接仅点击时跳转）
@@ -39,7 +39,7 @@
 │   │   ├── index.html     # 多文件版骨架
 │   │   ├── build.js       # 构建脚本：src/ → game.html
 │   │   ├── css/           # 4 个样式表（base/responsive/home/pixel）
-│   │   └── js/            # 22 个模块（01-core … 22-boot）
+│   │   └── js/            # 24 个 JS 文件（01-core … 22-boot；含 03-art-data.js 美术数据与 03-art.js 加载器）
 │   ├── test/              # 61 个 Node 自动化测试脚本
 │   ├── patches/           # 开发历史补丁/记录（历史留档，不参与运行）
 │   ├── README.md          # 源码/数据/改造详细说明
@@ -85,7 +85,7 @@ node test/deep4.js game.html          # 单跑一套（deep4 = 完整通关）
 for t in test/*.js; do node "$t" game.html | tail -1; done   # 跑全套 61 个
 ```
 
-当前 v9.22 基线：**61/61 通过**（2026-12-28 实测，Node 24 / Android Termux）。测试读的是单文件 `source/game.html`；改完 `source/src/` 先构建再跑测试。
+当前 61 个测试脚本的退出码均为 0（2027-01-01 在 Windows / Node 24.22.3 复测）。注意：`deep24_towerinfo.js` 与 `deep27_affix_talent.js` 仍会打印测试桩缺少 `window.removeEventListener` 的报错、`deep53_daily.js` 存在已知漏报（详见各测试文件头），修正这些测试属于单独的代码改动。测试读的是单文件 `source/game.html`；改完 `source/src/` 先构建再跑测试。
 
 ## 下载（APK / 源码包）
 
@@ -104,7 +104,7 @@ GitHub Releases（**当前标签 `td-v9.22`**；旧 `td-v9.19`、`td-v9.20`、`t
 - **APK 没有「返回主站」按钮**（`assets/index.html` 是 APK 专用构建：移除了 `.mm-back-home` 锚点与相关站外阻塞资源，只保留游戏本体与 `share-lazy.js`）；**网页版仍保留「← 返回主站」**（`source/game.html` 未删，网页版测试 deep55 也看住它）。
 - APK 内只有 `assets/index.html`（最新单文件构建）+ WebView 壳；只申请 `INTERNET` 权限；支持页/检查更新通过原生桥 `Android.openUrl` 交给系统浏览器；无外部 BGM 文件（Web Audio 合成）。
 - **横屏规则**：APK 强制横屏（Manifest `sensorLandscape` + Activity 回退；`configChanges` 不重建，WebView 状态保留）；网页版在触摸/手机竖屏时显示全屏「请横屏」引导并冻结计时，转回横屏自动恢复；桌面（无触摸）窄窗口不触发引导，仍可用竖屏面板。离线可玩。
-- **签名说明**：旧 v9.19 的官方签名 keystore 未找回（本机、备份与 T420 均未找到）；v9.20 起使用新生成的 RSA 2048 keystore（保存在仓库外 `td-apk-build-20261228/signing/`，不进仓库）。**v9.22 与 v9.20/v9.21 签名相同，已装 v9.20 或 v9.21 可直接覆盖升级；如果手机已装旧 v9.19（或更早官方版），必须先卸载旧版再安装 v9.22**。新 keystore 请妥善备份，后续版本继续沿用。
+- **签名说明**：旧 v9.19 的官方签名 keystore 未找回（本地、备份与旧构建环境中均未找到）；v9.20 起使用新生成的 RSA 2048 keystore（保存在仓库外 `td-apk-build-20261228/signing/`，不进仓库）。**v9.22 与 v9.20/v9.21 签名相同，已装 v9.20 或 v9.21 可直接覆盖升级；如果手机已装旧 v9.19（或更早官方版），必须先卸载旧版再安装 v9.22**。新 keystore 需妥善备份，后续版本继续沿用。
 - 安装：允许“安装未知应用/未知来源”→ 安装 `maomao-td-latest.apk`；首次打开如提示网络权限说明，仅用于可选的更新检查/支持页/GitHub 链接。
 
 旧主站 Release `maomao1OvO1/maomao1OvO1.github.io` 的 `td-v9.19` 暂时保留，供旧外部链接使用；新仓库 `td-v9.22` 是当前官方下载。`td-v9.20` 因 targetSdk 33 在 Android 15/16 会被 Play Protect 拦截（已由 v9.21 修 targetSdk 36）；v9.22 在其上增加横屏规则，旧版均保留备查。
@@ -119,8 +119,16 @@ GitHub Releases（**当前标签 `td-v9.22`**；旧 `td-v9.19`、`td-v9.20`、`t
 
 - **主站**（网站源码仓库 `maomao1OvO1/maomao1OvO1.github.io`，线上 <https://maomaowang.top/>）只保留塔防入口卡片、分享入口与旧地址跳转页；塔防的源码、测试、文档、APK/源码包 Release 已迁到本仓库。
 - 旧地址保持可用：`https://maomaowang.top/games/td/source/game.html` 与 `https://maomaowang.top/games/td/support.html` 会跳到本仓库 Pages；旧 `version.json` 也保留跳转/清单兼容。
-- 本仓库页面仍从主站加载全站公共外壳资源（`site-config.js`、`responsive.css`、`site-system.css`、`site-icons.*`、`share-lazy.js` 等及图标资源）；它们属于主站原创共享设施，不随本次迁移复制。若主站以后调整这些资源的路径/版本，需要同步更新本仓库 `source/src/index.html` 与 `support.html`。
-- 主站旧 Release `td-v9.19` 暂时保留；本仓库 Release（当前 `td-v9.22`）是新的官方下载地址。本轮不改 DNS/Cloudflare/自定义域名，新仓库只用 GitHub Pages 默认地址 `https://maomaowang.top/maomao-td/`。
+- 本仓库页面仍从主站加载全站公共外壳资源（`site-config.js`、`responsive.css`、`site-system.css`、`site-icons.*`、`share-lazy.js` 等及图标资源）；它们属于主站原创共享设施，不随仓库迁移复制。若主站以后调整这些资源的路径/版本，需要同步更新本仓库 `source/src/index.html` 与 `support.html`。
+- 主站旧 Release `td-v9.19` 暂时保留；本仓库 Release（当前 `td-v9.22`）是新的官方下载地址。不修改 DNS/Cloudflare/自定义域名，新仓库只用 GitHub Pages 默认地址 `https://maomaowang.top/maomao-td/`。
+
+## 维护约定 / 代码注释
+
+修改本仓库代码前先读 [`AGENTS.md`](AGENTS.md)。任何 AI 或人改代码时，新增或修改函数、样式、HTML 区块、构建脚本或测试，必须同时写或更新中文新手向注释；只改代码不写注释视为未完成。旧注释过时就地改写，不追加日期注记；注释面向所有读者，保持中立口吻，不写第一/第二人称私人称呼、私人路径或 AI 套话。
+
+- 唯一源码在 `source/src/`；`source/game.html` 是构建产物，不要手改，改完源码运行 `node source/src/build.js`。
+- 测试脚本在 `source/test/`，读取构建后的 `source/game.html`；先构建再跑测试。
+- 纯注释或文档改动不改变程序行为，不改版本号、依赖和许可证。
 
 ## 许可
 

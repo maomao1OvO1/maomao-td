@@ -1,12 +1,12 @@
 /*
- * v5.5 炮塔角色标签 UI 专项：建塔面板角色徽标（class="cr"、角色名与专属色、描边/半透明底、字号/nowrap、放在名称行之后数值行之前）、对单/对群 5 星条（实心★与空心☆数量、暖色/冷色、空星色灰，整卡恰 10 颗）；图鉴炮塔页“角色：”行与 4/1 星；字段缺失或非法（空串/字符串数字/越界）回落「—」且不出现 undefined；超长角色名截断 ≤4 字；不破坏 ELEMS 数值；openBuild 实战路径每张卡有角色行、跑帧无异常；补丁幂等标记与函数只出现一次。
+ * 炮塔角色标签 UI 专项：建塔面板角色徽标（class="cr"、角色名与专属色、描边/半透明底、字号/nowrap、放在名称行之后数值行之前）、对单/对群 5 星条（实心★与空心☆数量、暖色/冷色、空星色灰，整卡恰 10 颗）；图鉴炮塔页“角色：”行与 4/1 星；字段缺失或非法（空串/字符串数字/越界）回落「—」且不出现 undefined；超长角色名截断 ≤4 字；不破坏 ELEMS 数值；openBuild 实战路径每张卡有角色行、跑帧无异常；补丁幂等标记与函数只出现一次。
  * 运行：node test/deep14_roles.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；依赖游戏侧 roles 补丁（标记 ROLES_PATCH_V1，来源 patches/p_b_roles.py），运行时向 ELEMS 临时补 role/soloStar/groupStar 来测渲染，并删字段测兜底；内存注入 window.__T 导出 ELEMS、buildCard/bookTowerCard/roleRowHTML/roleBookLineHTML/roleTagOf/statLine/bookShow/bookRender、startLevel/frame/addTower/openBuild、getS、setGold、openSel、el，不写文件。
  * 判定：ok 累计 fail，全部过 exit(0) 否则 exit(1)。这里测的是展示层（由另一路写入 role/star 数据），不测角色分类算法本身；临时改的 ELEMS.fire 字段最后按 keep 恢复/删除，避免影响假设。
  * 改版注意：面板/图鉴 HTML 模板、类名、角色配色、上下限或星数改为非 5 星时需按新设计更新；不能为通过而把兜底断言改成接受 undefined 或删掉角色行。
  */
 
-// v5.5 专项验证：炮塔角色标签 UI（建塔面板角色徽标 + 对单/对群星级条 + 图鉴角色行）
+// 专项验证：炮塔角色标签 UI（建塔面板角色徽标 + 对单/对群星级条 + 图鉴角色行）
 // 依赖补丁 patches/p_b_roles.py（标记 ROLES_PATCH_V1）
 // 注意：role / soloStar / groupStar 由另一路写入，本套件用「运行时临时补字段」验证渲染，
 //       并用「删字段」验证兜底（不得出现 undefined）。
@@ -72,7 +72,7 @@ process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e
   while ((m = re.exec(html))){ if (!elCache[m[1]]) elCache[m[1]] = mkEl(); elCache[m[1]]._hidden = true; }
 })();
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；取 __T，定义 fail、ok(c,msg)、CLK=1e6 和 step(n)（每步 +16.7ms 调 T.frame）。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -164,7 +164,7 @@ ok(h3b.indexOf('>' + DASH + '</span>') >= 0 && cnt(h3b, SOLID) === 0, '非法值
 fire.role = 'ABCDEFGH'; fire.soloStar = 3; fire.groupStar = 3;
 ok(T.roleTagOf('fire').length <= 4, '超长 role 自动截断到 ≤4 字（徽标不换行）');
 
-// ④ 数据无损：fire.cost/dmg/rate/range 仍为 number；源码能匹配 /var ELEMS = \{[\s\S]*?\n\};/ 的 ELEMS 数据段；原脚本有一条 || true 的条件（不再要求 ELEMS 段无 soloStar，原注释 v5.6 之后由塔定位补丁合法写入）永远为真，仅作历史记录，不能当作有效断言；fire.hasOwnProperty('role') 确认当前是运行时临时加的字段生效，证明渲染读的是对象属性。
+// ④ 数据无损：fire.cost/dmg/rate/range 仍为 number；源码能匹配 /var ELEMS = \{[\s\S]*?\n\};/ 的 ELEMS 数据段；原脚本有一条 || true 的条件（不再要求 ELEMS 段无 soloStar，原注释 之后由塔定位补丁合法写入）永远为真，仅作历史记录，不能当作有效断言；fire.hasOwnProperty('role') 确认当前是运行时临时加的字段生效，证明渲染读的是对象属性。
 console.log('=== ④ 补丁未改任何数值字段 ===');
 ok(typeof fire.cost === 'number' && typeof fire.dmg === 'number' && typeof fire.rate === 'number' && typeof fire.range === 'number',
    'ELEMS.fire 数值字段完好（cost=' + fire.cost + ' dmg=' + fire.dmg + '）');

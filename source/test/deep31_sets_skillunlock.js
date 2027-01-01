@@ -1,12 +1,12 @@
 /*
- * v8.6 技能按关卡解锁 + 用法说明 + 元素套装卡专项：① 普通第 1 关仅 freeze 解锁，skillUnlockedAt 对关卡索引 0/2/5/9 的可用技能顺序分别为 freeze / +mark / +overload / 全四；skillUnlockLv mark=3、overload=6、repair=10（1 基关卡号），无尽视为后期全解锁；第 1 关技能栏 3 个 🔒、点未解锁技能不进选择模式。② skHowTo 文案：冰冻/维修含“直接释放”，标记含“再点战场上的一个敌人”，过载含“再点一座已建好的塔”；完整版技能帮助（showSkillHelp(false)）至少 5 控件，含用法/冷却/第 10 关解锁/点按钮步骤，源码有“主动技能说明”与 helpBtn '?'，v9.15 后不再残留下旧的“本关主动技能”段。③ ELEM_SETS 8 套、SET_NEED=3，火塔专属卡 ≥3；拿 1/2 张火卡未激活、第 3 张激活；通用卡不计数、新局 SET_COUNT 清空。④ 套装效果：烈焰火溅射 1.15 格外从打不到变成能打到；雷暴 chainK<1→1；狙击暴击伤害比 3.2/2.5（误差<0.03，crit=1+Math.random=0 强制暴击）；破军对有甲伤害 >×1.15；共鸣光环使火塔伤害 >×1.05；瘟疫中毒敌人死亡把毒传给 1.2 格邻居；永冻/轰炸有源码接入片段；无异常、失败退出 1。
+ * 技能按关卡解锁 + 用法说明 + 元素套装卡专项：① 普通第 1 关仅 freeze 解锁，skillUnlockedAt 对关卡索引 0/2/5/9 的可用技能顺序分别为 freeze / +mark / +overload / 全四；skillUnlockLv mark=3、overload=6、repair=10（1 基关卡号），无尽视为后期全解锁；第 1 关技能栏 3 个 、点未解锁技能不进选择模式。② skHowTo 文案：冰冻/维修含“直接释放”，标记含“再点战场上的一个敌人”，过载含“再点一座已建好的塔”；完整版技能帮助（showSkillHelp(false)）至少 5 控件，含用法/冷却/第 10 关解锁/点按钮步骤，源码有“主动技能说明”与 helpBtn '?'，后不再残留下旧的“本关主动技能”段。③ ELEM_SETS 8 套、SET_NEED=3，火塔专属卡 ≥3；拿 1/2 张火卡未激活、第 3 张激活；通用卡不计数、新局 SET_COUNT 清空。④ 套装效果：烈焰火溅射 1.15 格外从打不到变成能打到；雷暴 chainK<1→1；狙击暴击伤害比 3.2/2.5（误差<0.03，crit=1+Math.random=0 强制暴击）；破军对有甲伤害 >×1.15；共鸣光环使火塔伤害 >×1.05；瘟疫中毒敌人死亡把毒传给 1.2 格邻居；永冻/轰炸有源码接入片段；无异常、失败退出 1。
  * 运行：node test/deep31_sets_skillunlock.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower、SKILLS/skillUnlocked/skillUnlockedAt/skillUnlockLv/skHowTo/showSkillHelp/onSkillBtn/renderSkillBar、ELEM_SETS/SET_NEED/grantCard/setOn/checkElemSets/BUFF_POOL/statAt/elemAt/ELEMS/hitEnemy/killEnemy、setSkillUnlockDebug、getIndex、getSkillMode/setSkillMode、setWave/setGold(goldSet)/CELL、pushE/clearE、getS（敌人/塔/BUFFS/SET_COUNT）、setRunning、el，不写文件。
  * 判定：ft(elem,lv) 给无词条/无精通的轻量塔，mkE 为 10 万血手工敌人；部分套装验证通过直接写 BUFFS.sets[key]=1 绕过集卡前置，只测效果。永冻/轰炸仅静态字符串检查，不是端到端；noCrit 局部变量、critDmg 会改全局 Math.random，之后每步显式设回。
  * 改版注意：解锁关卡、套装需求张数/效果公式或帮助文案改动时按新设计同步；不要删去“未解锁不能释放”“集卡进度/通用卡不计数/新局清空”等防泄漏断言。
  */
 
-// v8.6 专项：技能按关卡解锁 + 技能用法说明 + 元素套装卡（集 3 张同元素专属卡激活）
+// 专项：技能按关卡解锁 + 技能用法说明 + 元素套装卡（集 3 张同元素专属卡激活）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -63,7 +63,7 @@ function mkE(x, y, over){
   return e;
 }
 
-// ① 解锁节奏：startLevel(0) 后 skillUnlocked 仅 freeze 为真，mark/overload/repair 都为假。plan 数组按 [lv 索引, want 期望键顺序]：0→[freeze]、2→[freeze,mark]、5→[freeze,mark,overload]、9→四技能全开；forEach 回调用 SKILLS.filter(skillUnlockedAt(sk.key,p.lv)) 再 map key，长度与顺序都必须等于 want。skillUnlockLv(mark/overload/repair) 严格为 3/6/10（1 基关卡号）。startEndless 后 repair 可用（无尽全开）。回普通第 1 关 renderSkillBar，#skillBar.children 中 textContent 严格等于 '🔒' 的数量应为 3；onSkillBtn('repair') 不应进入选择模式（getSkillMode 仍 null）。
+// ① 解锁节奏：startLevel(0) 后 skillUnlocked 仅 freeze 为真，mark/overload/repair 都为假。plan 数组按 [lv 索引, want 期望键顺序]：0→[freeze]、2→[freeze,mark]、5→[freeze,mark,overload]、9→四技能全开；forEach 回调用 SKILLS.filter(skillUnlockedAt(sk.key,p.lv)) 再 map key，长度与顺序都必须等于 want。skillUnlockLv(mark/overload/repair) 严格为 3/6/10（1 基关卡号）。startEndless 后 repair 可用（无尽全开）。回普通第 1 关 renderSkillBar，#skillBar.children 中 textContent 严格等于 '' 的数量应为 3；onSkillBtn('repair') 不应进入选择模式（getSkillMode 仍 null）。
 console.log('=== ① 技能按关卡逐个解锁（不要一开始全给）===');
 T.startLevel(0);
 ok(!T.skillUnlocked('mark') && !T.skillUnlocked('overload') && !T.skillUnlocked('repair') && T.skillUnlocked('freeze'),
@@ -86,14 +86,14 @@ ok(lockCount === 3, '第 1 关技能栏有 ' + lockCount + ' 个 🔒（未解�
 T.onSkillBtn('repair');
 ok(T.getSkillMode() === null, '点未解锁技能不会进入选择模式（只给提示）');
 
-// ② 用法说明：skHowTo('freeze') 与 'repair' 含“直接释放”，'mark' 含“再点战场上的一个敌人”，'overload' 含“再点一座已建好的塔”。普通第 1 关 setRunning 后 showSkillHelp(false)（保留原注释：v8.12 默认改成简短版，本用例要完整版才显式传 false）；#buffList._html 的 helpKids 至少 5 项（4 技能+关闭）；把子项 html/textContent 拼接 helpText，必须匹配 /用法/、/冷却/、/🔒 第 10 关解锁/，以及具体步骤 /点按钮直接释放/ 或 /再点战场/。静态查源码含 '主动技能说明' 与 helpBtn.textContent = '?'；保留原 v9.15 注释：开幕弹层已停用，旧“本关主动技能”段必须不再存在（html.indexOf<0）。
+// ② 用法说明：skHowTo('freeze') 与 'repair' 含“直接释放”，'mark' 含“再点战场上的一个敌人”，'overload' 含“再点一座已建好的塔”。普通第 1 关 setRunning 后 showSkillHelp(false)（默认是简短版，本用例要完整版才显式传 false）；#buffList._html 的 helpKids 至少 5 项（4 技能+关闭）；把子项 html/textContent 拼接 helpText，必须匹配 /用法/、/冷却/、/ 第 10 关解锁/，以及具体步骤 /点按钮直接释放/ 或 /再点战场/。静态查源码含 '主动技能说明' 与 helpBtn.textContent = '?'；保留原 注释：开幕弹层已停用，旧“本关主动技能”段必须不再存在（html.indexOf<0）。
 console.log('=== ② 技能用法说明（怎么用要写清楚）===');
 ok(T.skHowTo('freeze').indexOf('直接释放') >= 0, '冰冻用法：' + T.skHowTo('freeze'));
 ok(T.skHowTo('mark').indexOf('再点战场上的一个敌人') >= 0, '标记用法：' + T.skHowTo('mark'));
 ok(T.skHowTo('overload').indexOf('再点一座已建好的塔') >= 0, '过载用法：' + T.skHowTo('overload'));
 ok(T.skHowTo('repair').indexOf('直接释放') >= 0, '维修用法：' + T.skHowTo('repair'));
 T.startLevel(0); T.setRunning();
-T.showSkillHelp(false);   /* v8.12：技能说明默认改成「简短版」→ 本用例要看完整内容，显式指定完整版 */
+T.showSkillHelp(false);   /* 技能说明默认改成「简短版」→ 本用例要看完整内容，显式指定完整版 */
 var helpHtml = String(T.el('buffList')._html || '');
 var helpKids = T.el('buffList').children;
 ok(helpKids.length >= 5, '说明面板列出 4 个技能 + 关闭按钮（' + helpKids.length + ' 个控件）');
@@ -102,8 +102,7 @@ ok(/用法/.test(helpText) && /冷却/.test(helpText), '每条技能都写了「
 ok(/🔒 第 10 关解锁/.test(helpText), '未解锁技能注明解锁关卡（第 10 关解锁）');
 ok(/点按钮直接释放/.test(helpText) || /再点战场/.test(helpText), '面板里有具体操作步骤');
 ok(html.indexOf('主动技能说明') >= 0 && html.indexOf("helpBtn.textContent = '?'") >= 0, '技能栏末尾有「?」按钮打开该说明');
-/* v9.15 变更：关卡开幕弹层已整体停用（普通关卡含第 1 关都不再弹），其中的「本关主动技能」段落随之移除；
-   技能说明现在 100% 由上面的技能栏「?」面板承担，故本条改为防回归：源码里不应再出现已废的弹层字段。*/
+/* 变更：关卡开幕弹层已整体停用（普通关卡含第 1 关都不再弹），其中的「本关主动技能」段落随之移除；技能说明现在 100% 由上面的技能栏「?」面板承担，故本条改为防回归：源码里不应再出现已废的弹层字段。*/
 ok(html.indexOf('本关主动技能') < 0, '开幕弹层已停用（v9.15）：源码中不再残留「本关主动技能」段（技能说明归技能栏 ? 面板）');
 
 // ③ 集卡：Object.keys(ELEM_SETS).length===8、SET_NEED===3；fireCards=BUFF_POOL.filter(c=>c.elKey==='fire') 至少 3 张。startLevel(0) 后依次 grantCard(fireCards[0])→未激活且 SET_COUNT.fire===1；grant fireCards[1]→setOn('fire') 仍假；grant 第 3 张→setOn('fire') 真。再 startLevel(0)，对一张通用卡 !elKey 取 genCard 连 grant 三次，SET_COUNT.fire 仍假且键数为 0（通用卡不推进套装）；再重开一局后 SET_COUNT 键数 0 且 setOn('fire') 假（进度清零）。
@@ -208,5 +207,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.6 技能解锁 + 套装卡专项全部通过（0 失败）' : '  ❌ v8.6 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

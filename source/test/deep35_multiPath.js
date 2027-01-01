@@ -1,5 +1,5 @@
 /*
- * v8.10 双入口（多路径）关卡专项：当前应有 6 张带 path2 的关卡；每条 path2 在 16×10 内、折线相邻、终点基地；进入首张双入口图后 WAYPOINTS2 非空；两条路径所有直线覆盖格必须都被 isPath 标为路径（不能建塔）；200 次 spawnEnemy 两条入口各 >40，40 只同批里有 pathIdx===1 的敌人，第二入口位置靠近 WAYPOINTS2[0]；跑 300 帧后至少一只推进路程、第二路敌人位置靠近自己路径航点，回到单入口关后 WAYPOINTS2===null；v9.15 起普通关不再用开幕层说明双入口，改为源码保留文字给波内小字，showLevelIntro 不再写 introBody；双入口跑 600 帧无异常。
+ * 双入口（多路径）关卡专项：当前应有 6 张带 path2 的关卡；每条 path2 在 16×10 内、折线相邻、终点基地；进入首张双入口图后 WAYPOINTS2 非空；两条路径所有直线覆盖格必须都被 isPath 标为路径（不能建塔）；200 次 spawnEnemy 两条入口各 >40，40 只同批里有 pathIdx===1 的敌人，第二入口位置靠近 WAYPOINTS2[0]；跑 300 帧后至少一只推进路程、第二路敌人位置靠近自己路径航点，回到单入口关后 WAYPOINTS2===null；普通关不再用开幕层说明双入口，改由波内小字提示（源码保留文字），showLevelIntro 不写 introBody；双入口跑 600 帧无异常。
  * 运行：node test/deep35_multiPath.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/spawnEnemy、LEVELS/isPath/waypointPx/pathLenToWp/showLevelIntro、cx/cy/CELL、setWave/setGold（goldSet）、clearE/getWP/getWP2、getS（敌人/塔/lvIndex）与 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。路径合法、各入口占比>40/200、第二路径位置容差 1.6 格、单路附近判定 2.2 格、跑 600 帧是固定阈值；路径出生位置/随机分配依赖未固定种子。注意 near2 的布尔比较写法运算优先级有误、实际可能恒真，入口 A 的检查只查 x 与 OR 条件，定位断言偏弱；保留不改并如实报告。
@@ -7,7 +7,7 @@
  * 改版注意：增加双入口地图/改路径时，先让数据合法再更新总数与断言；不要靠修改 isPath 或容差来盖住串路/误建塔 bug。
  */
 
-// v8.10 专项：多入口（双路径）关卡
+// 专项：多入口（双路径）关卡
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -63,7 +63,7 @@ function distToPolyline(x, y, wps){
 var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
-// ① 双入口表：遍历 LEVELS（回调参数 L、索引 i），有 L.path2 的关把 i+1 收进 dual，必须恰好 6 张（v8.21 起包含第 6/7/8 关，具体名单打印在消息）。再遍历每条 path2：每个点列0..15、行0..9，相邻点必须同行或同列，最后一点是 (15,9)；起点检查为 f[0]!==0 && f[1]!==0 && f[1]!==9 && f[0]!==15 就记坏——这个条件较宽，只粗略接受位于左边界/上下边/右边界（且布尔含义为四项同时不满足才报错），不保证起点语义精确。
+// ① 双入口表：遍历 LEVELS（回调参数 L、索引 i），有 L.path2 的关把 i+1 收进 dual，必须恰好 6 张（目前包含第 6/7/8 关，具体名单打印在消息）。再遍历每条 path2：每个点列0..15、行0..9，相邻点必须同行或同列，最后一点是 (15,9)；起点检查为 f[0]!==0 && f[1]!==0 && f[1]!==9 && f[0]!==15 就记坏——这个条件较宽，只粗略接受位于左边界/上下边/右边界（且布尔含义为四项同时不满足才报错），不保证起点语义精确。
 console.log('=== ① 哪些关卡是双入口 ===');
 var dual = [];
 T.LEVELS.forEach(function(L, i){ if (L.path2) dual.push(i + 1); });
@@ -125,7 +125,7 @@ var near2 = has2.every(function(e){ return Math.abs(e.x - T.cx(p2[0])) < T.CELL 
 ok(near2, '第二入口的敌人生成在第二路径起点附近');
 ok(Math.abs(a0.x - T.cx(T.getWP()[0])) < T.CELL * 1.6 || Math.abs(a0.x - T.cx(p2[0])) < T.CELL * 1.6, '入口 A 的敌人从主路径起点出生');
 
-// ④ 行走归属：设第 6 波、清空后 spawn 两只 normal 留引用 es，CLK 每帧 +16ms 推进 300 帧；moved 统计 done>0 的只数应 ≥1（真的沿路推进；移动快的敌人可能在帧内已走远但仍引用对象）。取第一只 pathIdx===1 的 e1，如果存在，就对 WAYPOINTS2 每个拐点检查 |x−cx|<2.2×CELL 且 |y−cy|<2.2×CELL 至少有一个满足（离自己某航点不远；容差较宽且只代表附近，不证明完整轨迹未串路）；若本次随机没生到第二入口敌则用恒真 ok 跳过。最后 startLevel(0) 后 getWP2() 必须严格为 null（单入口不残留第二路径）。
+// ④ 行走归属：设第 6 波、清空后 spawn 两只 normal 留引用 es，CLK 每帧 +16ms 推进 300 帧；moved 统计 done>0 的只数应 ≥1（真的沿路推进；移动快的敌人可能在帧内已走远但仍引用对象）。取第一只 pathIdx===1 的 e1，如果存在，就对 WAYPOINTS2 每个拐点检查 |x−cx|<2.2×CELL 且 |y−cy|<2.2×CELL 至少有一个满足（离自己某航点不远；容差较宽且只代表附近，不证明完整轨迹未串路）；若当次随机没生到第二入口敌则用恒真 ok 跳过。最后 startLevel(0) 后 getWP2() 必须严格为 null（单入口不残留第二路径）。
 console.log('=== ④ 各走各的路（不会跑到另一条路上）===');
 T.setWave(6); T.clearE();
 T.spawnEnemy('normal'); T.spawnEnemy('normal');
@@ -143,11 +143,10 @@ if (e1){
 T.startLevel(0);
 ok(T.getWP2() === null, '回到单入口关卡后第二路径被清空');
 
-// ⑤ 说明迁移（保留原 v9.15 注释）：普通关不再弹开幕层，showLevelIntro 已空壳；改由 waveIntroTips 在第 1 波顶部小字播报（hintOnce 记账、4.2 秒淡出、每类一次）。本段把 NO_INTRO 置 false，调 showLevelIntro(dIdx) 后 introBody.innerHTML 不得含“双入口”（确认弹层没写内容）；原始 html 必须含“双入口”和“双入口地图”（文字仍在）；再调 showLevelIntro(0) 后正文仍不含双入口（单入口不误报），最后把 NO_INTRO 恢复 true。只检查文本存在，没有真正调 waveIntroTips 检查播报键。
+// ⑤ 说明迁移（保留原 注释）：普通关不再弹开幕层，showLevelIntro 已空壳；改由 waveIntroTips 在第 1 波顶部小字播报（hintOnce 记账、4.2 秒淡出、每类一次）。本段把 NO_INTRO 置 false，调 showLevelIntro(dIdx) 后 introBody.innerHTML 不得含“双入口”（确认弹层没写内容）；原始 html 必须含“双入口”和“双入口地图”（文字仍在）；再调 showLevelIntro(0) 后正文仍不含双入口（单入口不误报），最后把 NO_INTRO 恢复 true。只检查文本存在，没有真正调 waveIntroTips 检查播报键。
 console.log('=== ⑤ 双入口信息照常告知玩家（v9.15 起改由波次小字播报，不再用开幕弹层）===');
-/* v9.15 变更：普通关卡开局一律不弹开幕层（showLevelIntro 已是空壳）；新机制说明改由 waveIntroTips()
-   在第 1 波开始时用顶部一行小字播报（hintOnce 记账、4.2 秒淡出、每类一辈子一次）。
-   本节据此改为：① 弹层确定不再出现；② 双入口文案确实存在于源码（由波内小字承接）。*/
+/* 变更：普通关卡开局一律不弹开幕层（showLevelIntro 已是空壳）；新机制说明改由 waveIntroTips()
+   在第 1 波开始时用顶部一行小字播报（hintOnce 记账、4.2 秒淡出、每类一辈子一次）。本节据此改为：① 弹层确定不再出现；② 双入口文案确实存在于源码（由波内小字承接）。*/
 global.NO_INTRO = false;
 T.showLevelIntro(dIdx);
 var body = String(T.el('introBody').innerHTML);
@@ -171,5 +170,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.10 多入口关卡专项全部通过（0 失败）' : '  ❌ v8.10 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

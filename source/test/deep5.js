@@ -1,12 +1,12 @@
 /*
- * v4.0 综合专项：塔的配色/六套造型与毒气泡特效、建塔/塔面板数值透明化、辅助塔只加光环不攻击、难度曲线与 BOSS 前怪物数值、每轮三选一必含元素专精与专属强化生效、普通关卡不显示新手提示（v9.15 只归教学关）、连跑四波稳定性、打开建塔/升级面板时冻结敌人与波次。
+ * 综合专项：塔的配色/六套造型与毒气泡特效、建塔/塔面板数值透明化、辅助塔只加光环不攻击、难度曲线与 BOSS 前怪物数值、每轮三选一必含元素专精与专属强化生效、普通关卡不显示新手提示（只归教学关）、连跑四波稳定性、打开建塔/升级面板时冻结敌人与波次。
  * 运行：node test/deep5.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas；内存源码注入 window.__T 导出关卡/frame/建塔、openBuild/openTower/hideSel、waveComp/pickBuffs/showBuffChoices/statAt/auraBonus/towerStat、ELEMS/LEVELS/ENEMIES、getS 快照与 setGold、el，不写文件。
  * 判定：ok 累计 fail，但本文件没有非零退出处理（fail>0 仍退出 0），需读控制台 ❌ 或汇总。固定数值断言依赖当时的设计（P1-06 后：第一关初始金币 154、第 1 波 4 敌、normal 血量 72、fast 速度 2.0、第 2 波有 fast、第 4 波有 armor、成长式含 (wave - 1) * 0.27/lateK/lvDiff）；局部强化/专属卡只验“至少一项变化”。
  * 改版注意：塔外观、卡池、经济/平衡数值、提示栏规则或面板 DOM 变了时，应确认真实新设计后更新期望，不要取消辅助塔不攻击/面板冻结等行为断言来掩盖回归。
  */
 
-// v4.0 专项验证：外观数据/面板数值/提示栏/新塔/难度/局部强化
+// 专项验证：外观数据/面板数值/提示栏/新塔/难度/局部强化
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -63,7 +63,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 置 NO_INTRO 跳过开场弹层（否则会停在引导），eval 源码；加载报错会打印并 exit(1)。var fail、ok(c,msg) 和下面两个波次分析辅助函数都在全局脚本作用域。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -131,7 +131,7 @@ ok(html.indexOf('(wave - 1) * 0.27') >= 0 && html.indexOf('lateK') >= 0 && html.
 ok((T.ELEMS.phys.antiArmor || 0) > 0 || (T.ELEMS.phys.pierce || 0) > 0, '物理塔有破甲能力（antiArmor=' + T.ELEMS.phys.antiArmor + ' / pierce=' + T.ELEMS.phys.pierce + '）');
 
 // ⑤ 局部强化：P1-05 起 0 塔首手不发专属死卡；有已建塔时仍保底 1 张专属。另开局给金币后 showBuffChoices()，
-// 按 v8.1 结构断言 #buffList.children 长度为 4（三张卡+底部工具行），工具行 children===3（换一批/禁卡/商店）；
+// 按 结构断言 #buffList.children 长度为 4（三张卡+底部工具行），工具行 children===3（换一批/禁卡/商店）；
 // 点第一张卡后要求专属强化写入 BUFFS.tw（或有元素专精/光环变化）。
 console.log('=== ⑤ 局部强化（元素专精）===');
 T.startLevel(0); T.setGold(9999);
@@ -145,7 +145,7 @@ ok(allOk, '有已建火塔时每轮保底一张火专属（30 次抽样）');
 T.startLevel(0); T.setGold(9999); T.addTower(0, 0, 'fire');
 T.showBuffChoices();
 var cards = T.el('buffList').children;
-/* v8.1：强化卡界面末尾追加了「进波间商店」入口按钮 → 断言改为 3 张卡 + 商店按钮 */
+/* 强化卡界面末尾追加了「进波间商店」入口按钮 → 断言改为 3 张卡 + 商店按钮 */
 ok(cards.length === 4 && cards[3].children && cards[3].children.length === 3,
    '强化卡片 3 张 + 底部工具行（换一批/禁卡/商店，children=' + cards.length + '）');
 var before = T.getS().BUFFS.el.fire;
@@ -157,10 +157,8 @@ ok(boosted.length > 0 || s3.BUFFS.aura > 1 || twK.length > 0,
    '点击局部强化确实生效（' + (twK.length ? 'v7.8 专属强化 → ' + twK.join(',') : '专精 ' + JSON.stringify(s3.BUFFS.el)) + '）');
 
 console.log('=== ⑥ 新手提示栏只归「新手教学」（v9.15 起：普通关卡含第 1 关都不显示）===');
-// 原变更记录保留：v4.0 只测第 1 关不显示，v9.15 起普通关卡全部隐藏、仅教学关 startTutorial() 才 hintBar(true)；本节改守四个普通关卡入口 #tip.style.display==='none'（第 1/2/5 关及重玩第 1 关），并确认提示栏文案仍在源码中供教学关展示。教学关显示验证另见 deep43_quietintro.js。
-/* 变更记录：v4.0 时本节的预期是「只在 1-1 显示」；毛毛在 v9.15 明确要求「新手提示 100% 只存在于新手教学」，
-   于是 HINT_ON 默认改为 false、startLevel 里一律 hintBar(false)，教学关 startTutorial() 才 hintBar(true)。
-   本节断言随之改为验证「普通关卡都不显示」，教学关显示由 deep43_quietintro.js 覆盖。 */
+// 普通关卡全部隐藏提示条、仅教学关 startTutorial() 才 hintBar(true)；本节改守四个普通关卡入口 #tip.style.display==='none'（第 1/2/5 关及重玩第 1 关），并确认提示栏文案仍在源码中供教学关展示。教学关显示验证另见 deep43_quietintro.js。
+/* HINT_ON 默认为 false，startLevel 里一律 hintBar(false)，教学关 startTutorial() 才 hintBar(true)。本节验证「普通关卡都不显示」，教学关显示由 deep43_quietintro.js 覆盖。 */
 T.startLevel(0); ok(T.el('tip').style.display === 'none', '第 1 关不显示提示栏（v9.15：只归教学关）');
 T.startLevel(1); ok(T.el('tip').style.display === 'none', '第 2 关隐藏提示栏');
 T.startLevel(4); ok(T.el('tip').style.display === 'none', '第 5 关隐藏提示栏');

@@ -1,32 +1,16 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 05-cards.js —— 强化卡：76 张卡池 BUFF_POOL（普通 / 稀有 / 史诗三档）
- *
- * 来源：game.html 第 2593-2974 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】强化卡系统与相关 UI：稀有度 RARITY、权重 rarityWeight、76 张卡池 BUFF_POOL、
- *         pickBuffs 抽卡、showPactChoices 无尽契约三选一、updateBuffHead/showBuffChoices 强化卡
- *         界面与换牌/禁卡/商店入口；末尾维护无尽专属的共鸣裂隙 rifts（生成、绘制、重置）并在
- *         recalcResonance() 中统一重算全塔共鸣（顺带刷新体系加成缓存）。
- * 【加载顺序 / 被谁调用】第 5 个加载，在 04-towers.js 之后、06-upgrades.js 之前。
- *         16-loop.js 的 stepSim() 波次结束调用 showBuffChoices()（每 5 波先 showPactChoices()）；
- *         04-towers.js 的离开商店按钮调 showBuffChoices(undefined,true) 保留原手牌；14-input.js 的
- *         禁卡/换牌/选卡点击、16-loop 每 15 波无尽 spawnRift()、20-book.js 开局/教学 resetRifts()；
- *         12-draw.js 调 drawRifts()，14-input/04/06/16-loop 在建拆塔/升级/技能/词条变化后调用 recalcResonance()。
- * 【依赖】04 的 BUFFS、twAdd、SET_COUNT、setOn、BUFF_POOL 消费者、PACT_POOL、archetypeNow、goldText、
- *         closeBuffPanel、setSkipBtnVisible、grantCard、rerollLeft/banLeft/bannedIds/curPicks/banMode、
- *         setOn；01/02 的 ctx、W/H、CELL、cx/cy、COLS/ROWS；06 的 elemCache、refreshSysCache、
- *         sysLevel/…（运行时已加载）；SFX、showTip、addFloat、burst、openShop、gameT、
- *         ELEMS 等；DOM 主要操作 #buffList、#buffTitle、#buffSub、#banBtn、#buffOv（及 #rerollBtn 的 id）。
- * 【主要流程】稀有度定义 → BUFF_POOL → pickedIds/builtElemSet/pickBuffs → 面板渲染/点击回调 →
- *         rifts 生成与绘制 → recalcResonance() 逐塔设置裂隙孤立或 resonanceOf 结果 → 缓存体系。
- * 【修改注意点】卡牌 id 必须唯一（禁卡/已抽记录/换牌排除都按 id），专属卡 elKey 必须对应 ELEMS 键与
- *         套装表；卡牌效果应同步 docs/manual.md 与 test/。改数值/机制/卡池后重新构建 `node src/build.js`
- *         并跑 `test/` 测试（测试读 `game.html`）；只改源码，不要直接编辑 game.html，也不要碰外部音频。
- *         面板复用 buffOv：只有真正三选一才由 setSkipBtnVisible(true) 打开跳过换金币。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 05-cards.js —— 强化卡系统：稀有度、76 张卡池、抽卡与选卡界面、共鸣裂隙。
+ * 加载：第 5 个模块，在 04-towers.js 之后、06-upgrades.js 之前。
+ * 内容：RARITY/rarityWeight、BUFF_POOL、pickedIds/pickBuffs() 抽卡、showPactChoices() 无尽契约三选一、
+ *   updateBuffHead()/showBuffChoices() 卡面与换牌/禁卡/商店入口；rifts 生成、绘制、重置；
+ *   recalcResonance() 统一重算全塔共鸣并刷新体系缓存。
+ * 调用：16-loop.js 波次结束时调 showBuffChoices()（每 5 波先弹契约）；14-input.js 处理点卡/换牌/禁卡；
+ *   16-loop.js 每 15 波调 spawnRift()；20-book.js 开局/教学调 resetRifts()；12-draw.js 调 drawRifts()。
+ * 依赖：04-towers.js 的 BUFFS、twAdd、SET_COUNT、setOn、PACT_POOL、grantCard 等；01/02 的 ctx、W/H、CELL、cx/cy。
+ * 注意：卡牌 id 必须唯一；专属卡的 elKey 要与 ELEMS 和套装表一致；改动卡池或数值同步 docs/manual.md 与测试；
+ *   面板复用 buffOv，只有真正的三选一才用 setSkipBtnVisible(true) 显示跳过按钮。
+ */
 
-/* ===== v7.4 强化卡稀有度：普通 / 稀有 / 史诗 —— 越到后期越容易出高级卡 ===== */
+/* ===== 强化卡稀有度：普通 / 稀有 / 史诗 —— 越到后期越容易出高级卡 ===== */
 /* RARITY 字段：key 与 BUFF_POOL.rar 对应；name 中文标签、color 卡框/光晕 CSS 颜色、w 基础权重（整数，
  * 相对值不是百分比：普通 100、稀有 34、史诗 7）。pickBuffs 用 rarityWeight() 按当前波次加权。
  */
@@ -100,7 +84,7 @@ var BUFF_POOL = [
   // 元素超载 apply（P1-05 修废卡）：BUFFS.reso += 0.50 且 BUFFS.rate += 0.12。
   // 原实现只加 BUFFS.elBoost，而 BUFFS.el 从未被任何卡写入，实际是永久 0 收益的废卡；改为真实的共鸣+攻速双收益。
   { id:'over',  rar:'epic', name:'元素超载', desc:'元素共鸣效果 +50%、全塔攻速 +12%', apply:function(){ BUFFS.reso += 0.50; BUFFS.rate += 0.12; } },
-  /* —— v7.8 新增通用强化卡：20 张（普通 8 / 稀有 7 / 史诗 5），双效与经济型为主 —— */
+  /* —— 新增通用强化卡：20 张（普通 8 / 稀有 7 / 史诗 5），双效与经济型为主 —— */
   /* —— 普通：小幅稳扎稳打（8 张） —— */
   // 望远校准 apply：BUFFS.range += 0.15，并给狙击塔专属射程 tw.range +0.10（与雷达升级区分：狙击额外收益）。
   { id:'g_scope',  rar:'common', name:'望远校准', desc:'所有塔射程 +15%、狙击塔额外 +10%',     apply:function(){ BUFFS.range += 0.15; twAdd('sniper','range',0.10); } },
@@ -145,9 +129,9 @@ var BUFF_POOL = [
   { id:'g_beacon', rar:'epic',   name:'增幅信标', desc:'辅助塔光环效果 +60%',                 apply:function(){ BUFFS.aura += 0.60; } },
   // 孤注一掷 apply：goldAdd(650)（一次性获得 650 金币，无持续强化）；无参无返回。
   { id:'g_hoard',  rar:'epic',   name:'孤注一掷', desc:'立即获得 650 金币（一次性暴富，无持续加成）', apply:function(){ goldAdd(650); } },
-  /* —— v7.8 炮塔专属强化卡：每座塔 4 张（common×2 / rare×1 / epic×1）——
+  /* —— 炮塔专属强化卡：每座塔 4 张（common×2 / rare×1 / epic×1）——
      只在「玩家已建了对应塔」时才会刷出来；效果由 twAdd 累加进 BUFFS.tw[elem]，可叠加 */
-  /* ===== 🔥 火焰塔：小范围溅射 ===== */
+  /* =====  火焰塔：小范围溅射 ===== */
   // 燃料增效 apply：twAdd('fire','splashR',0.25)，火塔溅射半径 +0.25 格；无参无返回，必须走 twAdd 刷新缓存。
   { id:'t_fire_1', elKey:'fire', rar:'common', name:'燃料增效',
     desc:'🔥 火焰塔溅射半径 +0.25 格', apply:function(){ twAdd('fire','splashR',0.25); } },
@@ -161,7 +145,7 @@ var BUFF_POOL = [
   { id:'t_fire_4', elKey:'fire', rar:'epic', name:'烈焰风暴',
     desc:'🔥 火焰塔溅射半径 +0.9 格、溅射伤害 +55%', apply:function(){ twAdd('fire','splashR',0.9); twAdd('fire','splashK',0.55); } },
 
-  /* ===== ❄️ 冰霜塔：减速控场 ===== */
+  /* ===== ❄ 冰霜塔：减速控场 ===== */
   // 寒潮延展 apply：twAdd('ice','slowT',0.2)，冰塔减速时长 +0.2 秒；无参无返回。
   { id:'t_ice_1', elKey:'ice', rar:'common', name:'寒潮延展',
     desc:'❄️ 冰霜塔减速时长 +0.2 秒', apply:function(){ twAdd('ice','slowT',0.2); } },
@@ -189,7 +173,7 @@ var BUFF_POOL = [
   { id:'t_thunder_4', elKey:'thunder', rar:'epic', name:'万雷落顶',
     desc:'⚡ 雷电塔链弹 +3 个目标、每跳衰减改善 +0.12', apply:function(){ twAdd('thunder','chain',3); twAdd('thunder','chainK',0.12); } },
 
-  /* ===== ☠️ 剧毒塔：大范围持续毒 ===== */
+  /* ===== ☠ 剧毒塔：大范围持续毒 ===== */
   // 毒液加浓 apply：twAdd('poison','dotFlat',3)，剧毒塔毒伤基础值 +3/秒（先加在毒伤括号内再乘其它乘区）；无参无返回。
   { id:'t_poison_1', elKey:'poison', rar:'common', name:'毒液加浓',
     desc:'☠️ 剧毒塔毒伤 +3/秒', apply:function(){ twAdd('poison','dotFlat',3); } },
@@ -203,7 +187,7 @@ var BUFF_POOL = [
   { id:'t_poison_4', elKey:'poison', rar:'epic', name:'瘟疫之源',
     desc:'☠️ 剧毒塔毒伤乘区 +70%、毒伤 +12/秒', apply:function(){ twAdd('poison','dotMul',0.7); twAdd('poison','dotFlat',12); } },
 
-  /* ===== 🔨 物理塔：单体破甲 ===== */
+  /* =====  物理塔：单体破甲 ===== */
   // 破甲锤击 apply：twAdd('phys','antiArmor',0.15)，物理塔对带甲目标额外伤害比例 +15%；无参无返回。
   { id:'t_phys_1', elKey:'phys', rar:'common', name:'破甲锤击',
     desc:'🔨 物理塔对有护甲目标伤害 +15%', apply:function(){ twAdd('phys','antiArmor',0.15); } },
@@ -217,7 +201,7 @@ var BUFF_POOL = [
   { id:'t_phys_4', elKey:'phys', rar:'epic', name:'碎甲屠戮',
     desc:'🔨 物理塔对有护甲目标伤害 +55%、对 BOSS 伤害 +90%', apply:function(){ twAdd('phys','antiArmor',0.55); twAdd('phys','boss',0.9); } },
 
-  /* ===== 📡 辅助塔：光环增益 ===== */
+  /* =====  辅助塔：光环增益 ===== */
   // 共鸣指挥 apply：twAdd('support','auraDmg',0.08)，辅助塔对相邻塔的伤害光环比例 +8%；无参无返回。
   { id:'t_support_1', elKey:'support', rar:'common', name:'共鸣指挥',
     desc:'📡 辅助塔光环伤害加成 +8%', apply:function(){ twAdd('support','auraDmg',0.08); } },
@@ -231,7 +215,7 @@ var BUFF_POOL = [
   { id:'t_support_4', elKey:'support', rar:'epic', name:'全域共鸣',
     desc:'📡 辅助塔光环伤害加成 +28%、光环攻速加成 +22%', apply:function(){ twAdd('support','auraDmg',0.28); twAdd('support','auraRate',0.22); } },
 
-  /* ===== 🎯 狙击塔：超远点杀高价值 ===== */
+  /* =====  狙击塔：超远点杀高价值 ===== */
   // 远端校准 apply：twAdd('sniper','range',0.15)，狙击塔专属射程加成 +0.15（statAt 乘进 range）；无参无返回。
   { id:'t_sniper_1', elKey:'sniper', rar:'common', name:'远端校准',
     desc:'🎯 狙击塔射程 +0.15 格', apply:function(){ twAdd('sniper','range',0.15); } },
@@ -245,7 +229,7 @@ var BUFF_POOL = [
   { id:'t_sniper_4', elKey:'sniper', rar:'epic', name:'斩首密令',
     desc:'🎯 狙击塔对高价值目标伤害 +70%、对 BOSS 伤害 +90%', apply:function(){ twAdd('sniper','hv',0.7); twAdd('sniper','boss',0.9); } },
 
-  /* ===== 💥 榴弹塔：大范围爆破 ===== */
+  /* =====  榴弹塔：大范围爆破 ===== */
   // 弹药扩容 apply：twAdd('mortar','splashR',0.25)，榴弹塔溅射半径 +0.25 格；无参无返回。
   { id:'t_mortar_1', elKey:'mortar', rar:'common', name:'弹药扩容',
     desc:'💥 榴弹塔溅射半径 +0.25 格', apply:function(){ twAdd('mortar','splashR',0.25); } },
@@ -258,7 +242,7 @@ var BUFF_POOL = [
   // 饱和轰炸 apply：twAdd mortar 的 splashR +1.2 与 splashK +0.35（大幅扩大爆破范围并增伤）；无参无返回。
   { id:'t_mortar_4', elKey:'mortar', rar:'epic', name:'饱和轰炸',
     desc:'💥 榴弹塔溅射半径 +1.2 格、溅射伤害 +35%', apply:function(){ twAdd('mortar','splashR',1.2); twAdd('mortar','splashK',0.35); } },
-  /* ===== v8.21 机枪塔（第 9 座）专属卡 4 张：common×2 / rare×1 / epic×1 ===== */
+  /* ===== 机枪塔（第 9 座）专属卡 4 张：common×2 / rare×1 / epic×1 ===== */
   // 枪管散热 apply：twAdd('gatling','rate',0.12)，机枪塔攻速乘区 +12%；无参无返回。
   { id:'t_gatling_1', elKey:'gatling', rar:'common', name:'枪管散热',
     desc:'🔫 机枪塔攻速 +12%', apply:function(){ twAdd('gatling','rate',0.12); } },
@@ -272,8 +256,7 @@ var BUFF_POOL = [
   { id:'t_gatling_4', elKey:'gatling', rar:'epic', name:'金属风暴',
     desc:'🔫 机枪塔伤害 +40%（高频低伤，专治单次减伤）', apply:function(){ twAdd('gatling','dmg',0.40); } },
 ];
-/* v7.8：本局已经出现过的卡 id —— 抽卡时优先给玩家「没见过的卡」，
-   否则 70+ 张的卡池会反复只刷那几张，专属强化也永远看不见 */
+/* 本局已经出现过的卡 id —— 抽卡时优先给玩家「没见过的卡」，否则 70+ 张的卡池会反复只刷那几张，专属强化也永远看不见 */
 // pickedIds 是普通对象 {卡id:1}：由 pickBuffs 每抽到一张就写入（包括三选一、禁卡重抽等），只用于
 // 优先展示未出现过的卡，不是玩家已拥有的计数（拥有/套装计数在 runCards/SET_COUNT）；新一局需清空。
 var pickedIds = {};
@@ -317,9 +300,9 @@ function buffWeightOf(b){
   return w;
 }
 /* 强化卡抽取核心：先保底一张「已建炮塔」的专属强化，其余按稀有度权重抽，且优先未抽过的卡；返回 n 张卡 */
-// @param {number} n 期望返回张数（正常 3）；@param {object} [excludeIds] 本次刷新额外排除的卡 id 集合（如换一批时的当前手牌）。
+// @param {number} n 期望返回张数（正常 3）；@param {object} [excludeIds] 当次刷新额外排除的卡 id 集合（如换一批时的当前手牌）。
 // @returns {Array<object>} 抽出的卡对象数组（引用 BUFF_POOL 元素），数量可能少于 n（可选池耗尽）；无卡时返回 []。
-// 副作用：向 pickedIds 写入本次抽中的 id（跨次偏好未抽过的卡）；不执行 apply，不直接改 BUFFS/手牌。
+// 副作用：向 pickedIds 写入当次抽中的 id（跨次偏好未抽过的卡）；不执行 apply，不直接改 BUFFS/手牌。
 // 流程：① 无塔时不发专属卡（0 塔首手不死卡）；有塔时从“已建对应元素塔”的专属卡里保底 1 张（不再放宽到未建塔的专属卡）；
 // ② 通用卡先按 usefulBuffCard 过滤掉当前无落点的废卡（无冰/无毒/无溅射/无辅助/下一波无 BOSS 等）；
 // ③ 优先未抽过的卡；④ 加权不放回抽样，BOSS 卡在 BOSS 前加权。
@@ -356,7 +339,7 @@ function pickBuffs(n, excludeIds){
   }
   return out;
 }
-/* v8.0：无尽契约三选一（复用强化卡面板；契约界面隐藏「跳过」——这是必须做的抉择） */
+/* 无尽契约三选一（复用强化卡面板；契约界面隐藏「跳过」——这是必须做的抉择） */
 // 无参数、无返回值。副作用：lastPanel='pact'、running=false、paused=true、setSkipBtnVisible(false)；
 // 从 PACT_POOL 副本无放回随机抽最多 3 个（splice 保证不重复），重写 #buffList 标题与选择按钮，最后显示 #buffOv。
 // 点击某契约按钮：p.apply() 应用代价/收益并 PACT.taken.push(p.name)；recalcResonance()、updateHud()；
@@ -365,7 +348,7 @@ function pickBuffs(n, excludeIds){
 function showPactChoices(){
   lastPanel = 'pact';
   running = false; paused = true;
-  setSkipBtnVisible(false);           /* v8.12：契约面板隐藏并且不允许跳过 */
+  setSkipBtnVisible(false);           /* 契约面板隐藏并且不允许跳过 */
   var pool = PACT_POOL.slice(), picks = [];
   while (picks.length < 3 && pool.length) picks.push(pool.splice(Math.floor(Math.random() * pool.length), 1)[0]);
   var el = document.getElementById('buffList');
@@ -393,15 +376,15 @@ function showPactChoices(){
     });
     el.appendChild(btn);
   });
-  tdOvShow('buffOv');   // 2026-12-26：无尽契约（复用 #buffOv）出现淡入
+  tdOvShow('buffOv');   // 无尽契约（复用 #buffOv）出现淡入
 }
 /* 只刷新强化卡面板的顶部文案与按钮高亮，不重抽卡（切详略/进出禁卡模式时调用）*/
 // 无参数、无返回值。副作用：lastPanel='buff'；读 #buffTitle/#buffSub/#banBtn，改标题（禁卡模式 vs 选择强化）、
 // 副标题（archetypeNow() 的倾向文案、换牌/禁卡剩余次数），以及 #banBtn 的 outline。不读写 curPicks，
 // 不调用 pickBuffs()，是避免“每次刷新界面都重抽”的关键。
 function updateBuffHead(){
-  lastPanel = 'buff';                    /* v8.14：登记当前面板，切换文字详略时能就地重渲染 */
-  /* 只刷新顶部文案与按钮高亮，**不重抽卡**（v8.12 修无限刷新 bug 的关键） */
+  lastPanel = 'buff';                    /* 登记当前面板，切换文字详略时能就地重渲染 */
+  /* 只刷新顶部文案与按钮高亮，**不重抽卡**（修无限刷新 bug 的关键） */
   var _bt = document.getElementById('buffTitle'), _bs = document.getElementById('buffSub');
   var _ar = archetypeNow();
   if (_bt) _bt.textContent = banMode ? '🚫 选一张禁掉（本局不再出现）' : '选择强化';
@@ -420,7 +403,7 @@ function updateBuffHead(){
   if (_bb) _bb.style.outline = banMode ? '2px solid #ffd76a' : 'none';
 }
 /* 打开强化卡选择面板：reuse=true 且手上已有卡时原样沿用，否则重新抽卡；同时生成换一批/禁卡/商店按钮 */
-// @param {object} [excludeIds] 传给 pickBuffs 的本次排除卡 id 集合（换一批时排除当前手牌）；
+// @param {object} [excludeIds] 传给 pickBuffs 的当次排除卡 id 集合（换一批时排除当前手牌）；
 // @param {boolean} [reuse] 为真且 curPicks 非空时沿用当前 3 张，不重抽（从商店返回时使用；否则重抽）。
 // 无返回值。副作用：running=false、paused=true、setSkipBtnVisible(true)（只有这里开放跳过换金币）；
 // 必要时 curPicks=pickBuffs(3,excludeIds).slice()；清空并重写 #buffList：每张卡按钮按稀有度着色/光晕，
@@ -432,9 +415,8 @@ function updateBuffHead(){
 function showBuffChoices(excludeIds, reuse){
   if (typeof hideHint === 'function') hideHint();
   running = false; paused = true;
-  setSkipBtnVisible(true);            /* v8.12：强化卡界面才显示「跳过」，并且它是唯一可用的场景 */
-  /* v8.26 修毛毛报的「退出商店也会刷新」：从商店回来时必须**沿用原来的 3 张**，
-     不能重抽（v8.12 修的「禁一张进出会重抽」是同一个坑，当时只改了禁卡那条路径）。
+  setSkipBtnVisible(true);            /* 强化卡界面才显示「跳过」，并且它是唯一可用的场景 */
+  /* 从商店回来时必须**沿用原来的 3 张**，不能重抽；否则退出商店一次就等于免费刷新。
      reuse=true 且手上已有卡 → 原样渲染；其余情况才真的抽新卡。 */
   if (!reuse || !curPicks || !curPicks.length) curPicks = pickBuffs(3, excludeIds).slice();
   var picks = curPicks;
@@ -456,7 +438,7 @@ function showBuffChoices(excludeIds, reuse){
     // 正常模式走统一 grantCard(b) 生效，并负责教学标记、重算共鸣、刷新 HUD、关闭弹层、恢复对局、音效/飘字。
     btn.addEventListener('click', function(ev){
       ev.stopPropagation();
-      if (banMode && banLeft > 0){             /* v8.7 禁卡模式：只禁掉并替换这一张，保留另外两张 */
+      if (banMode && banLeft > 0){             /* 禁卡模式：只禁掉并替换这一张，保留另外两张 */
         bannedIds[b.id] = 1; banLeft--; banMode = false;
         var keep = [], ex = {};
         curPicks.forEach(function(c){ if (c.id !== b.id) keep.push(c); ex[c.id] = 1; });
@@ -466,7 +448,7 @@ function showBuffChoices(excludeIds, reuse){
         showTip('已禁掉「' + b.name + '」，只替换这一张（还剩 ' + banLeft + ' 次）');
         SFX.upgrade(); showBuffChoices(undefined, true); return;
       }
-      grantCard(b);                            /* v8.6：走统一入口（含套装计数） */
+      grantCard(b);                            /* 走统一入口（含套装计数） */
       recalcResonance(); updateHud();
       closeBuffPanel();
       running = true; paused = false; last = 0;
@@ -475,7 +457,7 @@ function showBuffChoices(excludeIds, reuse){
     });
     el.appendChild(btn);
   });
-  /* v8.1 商店入口 ｜ v8.7 追加「换一批」「禁一张」（合并成一行，避免撑高面板） */
+  /* 商店入口 ｜ 追加「换一批」「禁一张」（合并成一行，避免撑高面板） */
   var toolRow = document.createElement('div');
   toolRow.style.cssText = 'display:flex;gap:6px;width:100%;margin-top:7px;';
   var rerollBtn = document.createElement('button');
@@ -492,7 +474,7 @@ function showBuffChoices(excludeIds, reuse){
     rerollLeft--;
     var ex = {};
     // 匿名遍历回调：把当前每张卡的 id 标进 ex，作为下一次抽卡必须排除的集合，避免原样换回同一批。
-    curPicks.forEach(function(c){ ex[c.id] = 1; });     /* 本次刷新排除当前这 3 张，避免换了个寂寞 */
+    curPicks.forEach(function(c){ ex[c.id] = 1; });     /* 当次刷新排除当前这 3 张，避免换了个寂寞 */
     SFX.upgrade(); showBuffChoices(ex);
     showTip('已换一批（还剩 ' + rerollLeft + ' 次）');
   });
@@ -507,8 +489,7 @@ function showBuffChoices(excludeIds, reuse){
   banBtn.addEventListener('click', function(ev){
     ev.stopPropagation();
     if (banLeft <= 0){ showTip('没有「禁卡」次数了'); return; }
-    /* v8.12 修「无限刷新」：原来这里直接调 showBuffChoices() → 每次进出禁卡模式都会重抽 3 张，
-       等于无限刷新。现在只切换模式并刷新界面文案，绝不重抽。 */
+    /* 修「无限刷新」：原来这里直接调 showBuffChoices() → 每次进出禁卡模式都会重抽 3 张，等于无限刷新。现在只切换模式并刷新界面文案，绝不重抽。 */
     banMode = !banMode;
     updateBuffHead();
     showTip(banMode ? '点一张卡把它禁掉（本局不再出现）' : '已取消禁卡');
@@ -525,13 +506,11 @@ function showBuffChoices(excludeIds, reuse){
   });
   toolRow.appendChild(rerollBtn); toolRow.appendChild(banBtn); toolRow.appendChild(shopBtn);
   el.appendChild(toolRow);
-  tdOvShow('buffOv');   // 2026-12-26：强化卡三选一出现/换一批重播公共淡入
+  tdOvShow('buffOv');   // 强化卡三选一出现/换一批重播公共淡入
 }
-/* ===== v8.21 共鸣裂隙（无尽专属）=====
-   原方案是「裂隙格无法触发共鸣」，但那等于惩罚玩家精心布局，太硬。
-   改成**取舍**：站在裂隙格上的塔 **伤害 +50%，但完全不参与任何共鸣**（孤立）。
-   → 高伤 vs 失去共鸣/共振/增幅场，玩家要自己权衡把哪座塔放上去。
-   每 15 波生成 1 个（最多同时 3 个），只在无尽模式出现，不影响已校准的 15 个正式关卡。 */
+/* ===== 共鸣裂隙（无尽专属）=====
+   原方案是「裂隙格无法触发共鸣」，但那等于惩罚玩家精心布局，太硬。改成**取舍**：站在裂隙格上的塔 **伤害 +50%，但完全不参与任何共鸣**（孤立）。
+   → 高伤 vs 失去共鸣/共振/增幅场，玩家要自己权衡把哪座塔放上去。每 15 波生成 1 个（最多同时 3 个），只在无尽模式出现，不影响已校准的 15 个正式关卡。 */
 // rifts 是字符串坐标数组（每项 key 为 'c,r'；由 riftKey 生成）；每 15 波由 16-loop 调 spawnRift() 尝试生成，
 // 无尽开局/教学重置时 resetRifts() 清空。上限 3 个；效果由 recalcResonance()/statAt 实现，与旧式占位不同。
 var rifts = [];
@@ -540,17 +519,17 @@ var rifts = [];
 function riftKey(c, r){ return c + ',' + r; }
 /* 判断 (c,r) 上是否有裂隙（建塔时拦截：裂隙格不能建）*/
 // @param {number} c 列号；@param {number} r 行号；@returns {boolean} rifts 是否包含该坐标键；纯查询。
-// 注：旧注释说“建塔时拦截”，但当前代码里 onRift() 只在 recalcResonance() 中被调用判断孤立塔；
+// onRift() 只在 recalcResonance() 中被调用判断孤立塔；
 // 建塔交互没有检查它，因此裂隙格实际可以建塔，建成的塔会被孤立并获得 +50% 伤害（见 recalcResonance/statAt）。
 function onRift(c, r){ return rifts.indexOf(riftKey(c, r)) >= 0; }
 /* 清空所有裂隙（开新关/重开一局时调用）*/
 // 无参数、无返回值；副作用：把全局 rifts 换成新的空数组；不主动重算已有塔（新局本来就会重置棋盘）。
 function resetRifts(){ rifts = []; }
-/* 随机生成一个元素裂隙（占用非路径空格，最多 3 个）：塔建在裂隙上可获得双元素。返回是否生成成功 */
+/* 随机生成一个元素裂隙（占用非路径空格，最多 3 个）：塔建在裂隙上会获得 +50% 伤害并被孤立。返回是否生成成功 */
 // @returns {boolean} 成功找到合法空格并追加裂隙返回 true；已有 3 个或随机尝试耗尽返回 false。
 // 无参数。副作用：在内部网格随机试最多 80 个候选（c=1..COLS-2，r=1..ROWS-2，外圈不出现裂隙），跳过路径格、
 // 已有塔格、已有裂隙；成功后 push riftKey、飘字“⚡ 共鸣裂隙”+紫色 burst+showTip，并 recalcResonance() 重算全塔。
-// 现行实际效果：伤害 +50%，但不参与任何共鸣（不是旧注释/旧文案所说的“双元素/不可建塔”）；本函数也不检查
+// 实际效果：建在裂隙上的塔伤害 +50%，但不参与任何共鸣；本函数也不检查
 // 格子是否可建塔，只避开路径/占用；80 次循环上限防止满盘时死循环，失败静默返回 false。
 function spawnRift(){
   if (rifts.length >= 3) return false;
@@ -600,7 +579,7 @@ function drawRifts(){
     ctx.restore();
   }
 }
-/* v8.21：裂隙格上的塔「孤立」—— 自身不吃任何共鸣（换来伤害 +50%，见 statAt） */
+/* 裂隙格上的塔「孤立」—— 自身不吃任何共鸣（换来伤害 +50%，见 statAt） */
 // 无参数、无返回值；副作用：遍历 towers 逐座重写 t.rift 与 t.res，然后 refreshSysCache() 更新四体系等级加成缓存。
 // 若塔位于裂隙格：t.rift=true，t.res 直接给中性结果 {dmgMul:1,rateMul:1,rangeMul:1,tags:['裂隙+50%'],combo:0}
 // （不调用 resonanceOf，故自身不吃任何两两/三/四元素共鸣）；否则 t.rift=false 并

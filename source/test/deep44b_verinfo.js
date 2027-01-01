@@ -1,12 +1,12 @@
 /*
- * v8.23 版本信息面板与横屏小高度专项：点主界面版本号开/关版本面板、关闭按钮与复制文本（含版本/构建号/Android UA 机型/WebView 版本/MIT/存档进度），并检查首页版本号可点样式与 max-height:640px 压缩档覆盖 logo、战绩胶囊、菜单瓦片。
+ * 版本信息面板与横屏小高度专项：点主界面版本号开/关版本面板、关闭按钮与复制文本（含版本/构建号/Android UA 机型/WebView 版本/MIT/存档进度），并检查首页版本号可点样式与 max-height:640px 压缩档覆盖 logo、战绩胶囊、菜单瓦片。
  * 运行：node test/deep44b_verinfo.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与文件内自带假 DOM/Canvas；用内存注入导出 showVerInfo/hideVerInfo/toggleVerInfo/verInfoText/gameVerStr/BUILD_CODE 等，不写文件。
  * 判定：ok 记录失败数，任何断言失败最终退出 1；测试用 Android 15/PJZ110/Chrome 128 的 UA 桩、1181×540 视口与 2 倍像素比模拟横屏小高度手机，并还原真实 DOM 初态（verOv 默认隐藏、homeVer 有注入版本文本）。
  * 改版注意：版本号展示、UA 解析正则、CSS 压缩档或复制文案模板变化需同步核对；不要靠删掉 Android 15 断言或放宽正则让测试通过。假 DOM 的 classList 只让类名 'hidden' 影响 _hidden，与真实 DOM 一致（remove('mm-fade-out') 不再误清 _hidden）。
  */
 
-// v8.23 专项：版本信息面板（点版本号开/关）+ 横屏小高度压缩规则
+// 专项：版本信息面板（点版本号开/关）+ 横屏小高度压缩规则
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -35,7 +35,7 @@ var cache={};
 global.document={getElementById:function(id){ if(!cache[id])cache[id]=mkEl(); return cache[id]; },createElement:function(t){return mkEl(t);},
   querySelector:function(){return mkEl();},querySelectorAll:function(){return[];},body:mkEl('body'),addEventListener:function(){},readyState:'complete'};
 global.window={innerWidth:1181,innerHeight:540,devicePixelRatio:2,addEventListener:function(){}};
-/* ⚠️ Node 21+ 里 global.navigator 是内建只读对象，直接赋值会被忽略（读到的还是 Node 的 UA）
+/* ⚠ Node 21+ 里 global.navigator 是内建只读对象，直接赋值会被忽略（读到的还是 Node 的 UA）
 // 紧接原注释：因此下面用 defineProperty 定义假 navigator，带 Android 15、PJZ110、Chrome/128 的 UA 与空 getGamepads，才能验证面板的环境信息解析；不要改回直接赋值。
    → 必须用 defineProperty 强制覆盖，否则测的就不是真实行为 */
 Object.defineProperty(global, 'navigator', { configurable: true, writable: true,
@@ -46,11 +46,10 @@ global.performance={now:function(){return Date.now();}}; global.requestAnimation
 // localStorage 用内存 LS，performance.now 回退 Date.now，requestAnimationFrame 是返回 0 的桩；置 NO_INTRO 跳过开场，errs 收集未捕获异步异常。
 global.NO_INTRO = true;
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-// 执行游戏源码并取 window.__T；随后按真实 index.html 的初始状态设置 verOv 初始隐藏、homeVer 文本为构建注入的 v8.23 ▾（桩默认值不同会测到假行为）。
+// 执行游戏源码并取 window.__T；随后按真实 index.html 的初始状态设置 verOv 初始隐藏、homeVer 文本为构建注入的版本号加 ▾（桩默认值不同会测到假行为）。
 eval(code);
 var T = global.window.__T;
-/* 还原真实 DOM 的初始状态：index.html 里 #verOv 是 class="ov hidden"、#homeVer 有打包注入的版本号文本。
-   桩默认 textContent 为空、_hidden 为 false，不还原的话测的就不是真实行为。 */
+/* 还原真实 DOM 的初始状态：index.html 里 #verOv 是 class="ov hidden"、#homeVer 有打包注入的版本号文本。桩默认 textContent 为空、_hidden 为 false，不还原的话测的就不是真实行为。 */
 T.el('verOv')._hidden = true;
 T.el('homeVer').textContent = 'v8.23 ▾';
 // fail 为累计失败断言数；下面 ok 的 c 必须是真，失败打印 ❌ 并自增 fail。
@@ -101,5 +100,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v8.23 版本信息面板 + 横屏自适应专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

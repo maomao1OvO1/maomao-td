@@ -1,41 +1,21 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 04-towers.js —— 塔：9 座塔数据表 ELEMS、全局加成 BUFFS、连杀状态、技能/套装/成就状态
- *
- * 来源：game.html 第 1337-2592 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- * 名词解释：HUD 是屏幕上的状态信息栏；BigInt 是 JS 的任意精度大整数类型（数字后缀 n）；
- *          localStorage 是浏览器提供的本地键值存储（关闭页面后仍保留）；IIFE 是定义后立即执行一次的函数表达式。
- *
- * 【用途】塔防的数据与规则总表：9 座塔 ELEMS、场上塔 towers/grid、全局加成账本 BUFFS、
- *         专属强化 twAdd()、连杀/选卡/流派、主动技能、元素套装与成就、金币双账本、天气/
- *         每日挑战、敌人词缀表、转生天赋、关内提示与商店/契约数据池、共鸣结算、动态造价
- *         与建塔入口 addTower()。其中也有多处 UI 面板渲染函数（技能说明、天气说明、天赋、商店等）。
- * 【加载顺序 / 被谁调用】第 4 个加载，位于 03-utils.js 之后、05-cards.js 之前；稍后各模块
- *         与 14-input.js、16-loop.js、17-flow.js、19-endless.js、20-book.js 等共同调用。典型入口：
- *         16-loop 的 frame()/stepSim() 调 skillTick()、checkAch() 等；14-input 处理建塔/升级/
- *         技能点击后调 addTower()/releaseSkill()；05-cards 抽卡后调 grantCard()；06/09 读取
- *         BUFFS、setOn()、wxEff()、twOf() 等；12-draw/13-hud/22-boot 等读取数据并绑定相关 DOM。
- * 【依赖】DOM：主画布上下文/逻辑尺寸 W/H/CELL/cx/cy（由 01/02 提供，供特效定位）、#skillBar、
- *         #buffOv、#buffList、#skipBuffBtn、#buffTitle/#buffSub/#banBtn、#lvName 等；
- *         其他模块函数/状态（运行时已加载）：ELEMS 被 06/09/12 等读取；SFX、hintOnce、showTip、
- *         showBanner、updateHud、saveProg、saveSettings、startLevel、reroll 等来自后续脚本；
- *         全局 localStorage（td_talents/td_starcore）、prog/endless/tutorial/running/paused 等。
- * 【主要流程】塔表/状态 → 加成与技能/抽卡工具 → 套装/成就 → 技能栏与说明/天气/详略面板 →
- *         金币、天气与每日 → 词缀/天赋 → 开局提示/商店/契约池 → 共鸣与动态造价 → addTower()。
- * 【修改注意点】塔数值、成就/套装/天气/敌人词缀等改动须同步 docs/manual.md，并检查
- *         ELEMS、waveComp、ENEMIES 的登场波次、图鉴与 test/ 的一致性；改完重新构建
- *         `node src/build.js` 并跑 `test/` 测试（测试读 `game.html`）。src/ 是唯一源码，不要直接
- *         编辑 game.html，也不要碰外部音频。twAdd() 必须走缓存失效；金币变动必须走 goldAdd/
- *         goldSub/goldSet 以维持 BigInt 账本；选卡弹层复用 buffOv 时用 setSkipBtnVisible() 管
- *         跳过按钮，避免别的面板被当成三选一刷金币。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 04-towers.js —— 塔防核心数据与规则总表。
+ * 加载：第 4 个模块，在 03-utils.js 之后、05-cards.js 之前；14-input.js、16-loop.js、17-flow.js、20-book.js 等都会调用。
+ * 内容：9 座塔 ELEMS、场上塔 towers/grid、全局加成账本 BUFFS、专属强化 twAdd()、连杀与选卡、主动技能 SKILLS、
+ *   元素套装 ELEM_SETS、成就 ACHIEVEMENTS、金币双账本（BigInt 大整数，避免大额金币丢精度）、
+ *   天气/每日挑战/敌人词缀/转生天赋，以及技能说明、天气说明、天赋、商店等面板渲染。
+ * 主要入口：addTower()（建塔）、releaseSkill()（放技能）、goldAdd()/goldSub()/goldSet()（金币收支）、
+ *   grantCard()（发卡）、skillTick()/checkAch()（主循环调用）；05/06/09/12/13 等读取这里的数据。
+ * 依赖：页面 #skillBar、#buffOv、#buffList、#skipBuffBtn 等节点；SFX、showTip、updateHud、saveProg 等后续模块函数。
+ * 注意：塔数值、成就、套装、天气、词缀改动要同步 docs/manual.md、ELEMS/ENEMIES/图鉴与测试；
+ *   金币变动必须走 goldAdd/goldSub/goldSet 维持双账本；twAdd() 后要失效属性缓存；
+ *   复用 buffOv 显示别的面板时不要打开跳过按钮（只有三选一才放）。
+ */
 
 /* ================= 塔 ================= */
 /* ===== 9 座塔的数值与机制总表（8 座攻击塔 + 1 座辅助塔）=====
    通用字段：name 中文名 · icon 图标 · color 主色 · cost 建造成本 · dmg 单发伤害 · rate 攻击间隔(秒) ·
             range 射程(格) · sys 所属体系(solo/group/ctrl/support) · role 定位 · soloStar/groupStar 展示星级
-            upXxx 每级成长值 · upName 升级说明文案
-   机制字段：slow/slowT 减速 · dot/dotT 中毒 · chain/chainK 链弹 · aura 光环 · splash 溅射 · crit 暴击 等 */
+            upXxx 每级成长值 · upName 升级说明文案机制字段：slow/slowT 减速 · dot/dotT 中毒 · chain/chainK 链弹 · aura 光环 · splash 溅射 · crit 暴击 等 */
 /* 塔表字段成组说明（ELEMS 以元素 key 为下标，键名同时被建塔面板、图鉴、卡片与图鉴等引用）：
  * 1) 展示/身份：name 中文名、icon 图标、color 主色（也是部分弹道/飘字颜色）、sys 所属体系
  *    （solo 单体 / group 群体 / ctrl 控场 / support 支援，决定 SYS_TIER 体系加成）、role 定位文案、
@@ -57,8 +37,7 @@
  */
 var ELEMS = {
   /* ===== TOWERS_V6_PATCH：炮塔定位重构（对单 / 对群分工明确）+ 新增狙击 / 榴弹 =====
-     每条统一追加 role / soloStar / groupStar 三个展示字段（面板与图鉴直接读，不另建表）
-     机制字段：splashR 溅射半径(格) / splashK 溅射伤害系数 / dotR 中毒范围(格) / slowR 减速范围(格)
+     每条统一追加 role / soloStar / groupStar 三个展示字段（面板与图鉴直接读，不另建表）机制字段：splashR 溅射半径(格) / splashK 溅射伤害系数 / dotR 中毒范围(格) / slowR 减速范围(格)
                antiArmor 对有甲目标加伤 / highValue 优先锁定高价值目标 / chainK 链弹每跳衰减 */
   fire:    { name:'火焰', icon:'🔥', color:'#ff5a2a', cost:76,  dmg:15, rate:0.80, range:2.5,
              splashR:1.0, splashK:0.6, sys:'group',
@@ -94,11 +73,8 @@ var ELEMS = {
              upRange:0.25, upHV:0.10, upName:'射程 +0.25 格 / 对高价值目标 +10%/级',
              role:'点杀', soloStar:5, groupStar:1,
              fx:'超远点杀：只打单体（射程 4.5 格）；优先锁定医疗兵 / 精英队长 / BOSS' },
-  /* ===== v8.21 第 9 座塔：机枪（🎯 一次「只加数据、不改代码」的示范）=====
-     整座塔**只加了这条数据**：建塔面板、图鉴、升级面板、专属强化卡池全部自动收录
-     （因为它们都是遍历 ELEMS 生成的）。定位是现有 8 座塔都没覆盖的「高频低伤」：
-     单次伤害极小 → 天然绕过「壁垒兵」的单次伤害减免（>25% 血量才触发减伤）与「硬化」词缀
-     （25% 概率只吃 40% 伤害，多段小伤害的期望损失更小）。 */
+  /* ===== 第 9 座塔：机枪（ 一次「只加数据、不改代码」的示范）=====
+     整座塔**只加了这条数据**：建塔面板、图鉴、升级面板、专属强化卡池全部自动收录（因为它们都是遍历 ELEMS 生成的）。定位是现有 8 座塔都没覆盖的「高频低伤」：单次伤害极小 → 天然绕过「壁垒兵」的单次伤害减免（>25% 血量才触发减伤）与「硬化」词缀（25% 概率只吃 40% 伤害，多段小伤害的期望损失更小）。 */
   gatling: { name:'机枪', icon:'🔫', color:'#d8cff0', cost:96, dmg:6, rate:0.16, range:2.3,
              sys:'solo', role:'速射', soloStar:3, groupStar:2,
              fx:'高频低伤：单次伤害极小，专克「壁垒兵」的单次减伤与「硬化」词缀',
@@ -114,8 +90,7 @@ var ELEMS = {
 // 塔对象字段（建/改时参考 addTower）：c/r 格坐标、elem 元素 key、lv 等级、exp、cd 攻击冷却秒、ang 朝向弧度、
 // res 缓存的共鸣结果、buildT/flash 视觉计时、fresh 全额退款剩余秒、paid 实际建塔花费、affix 随机词条、spec 精通分支。
 var towers = [], grid = {};
-/* 本局所有全局加成与特殊状态的总账本（倍率默认 1、加法项默认 0）。
-   字段示例：dmg 全塔伤害 / rate 攻速 / range 射程 / gold 金币收益 / crit 暴击率 / reso 共鸣强度 /
+/* 本局所有全局加成与特殊状态的总账本（倍率默认 1、加法项默认 0）。字段示例：dmg 全塔伤害 / rate 攻速 / range 射程 / gold 金币收益 / crit 暴击率 / reso 共鸣强度 /
    sets 已激活的元素套装 / tw 各元素塔的专属加成 / shieldHP 基地护盾 等 */
 /* BUFFS 各字段口径（乘法项默认 1，加法项默认 0；具体读取位置见 06/09/08/16-loop）：
  * dmg 全塔伤害倍率；rate 攻速倍率（分母，越大越快）；range 射程倍率；gold 击杀金币倍率；
@@ -133,11 +108,9 @@ var BUFFS = { dmg:1, rate:1, range:1, gold:1, crit:0, combo:0, reso:1, splash:1,
               costCut:0, interest:0, regen:0, bossDmg:0, pierceAdd:0, slowAdd:0, shieldHP:0,
               splashDmg:0, dotAdd:0, elBoost:0,
               el:{ fire:1, ice:1, thunder:1, poison:1, phys:1 },
-              tw:{}, sets:{} };                       /* v8.6 套装激活标记 */                       // v7.8 炮塔专属强化：tw[elem] = 该塔的专属加成（全部加性累加）
-/* ===== v7.8 炮塔专属强化接口 =====
-   BUFFS.tw[elem] 存单座塔的专属加成（key = fire/ice/thunder/poison/phys/support/sniper/mortar）。
-   专属卡的 apply 必须通过 twAdd() 写入 → 自动 bump twStamp 让 elemAt 缓存失效，
-   避免「抽了卡但塔的数据还是旧的」这类缓存不刷新问题。 */
+              tw:{}, sets:{} };                       /* 套装激活标记 */                       // 炮塔专属强化：tw[elem] = 该塔的专属加成（全部加性累加）
+/* ===== 炮塔专属强化接口 =====
+   BUFFS.tw[elem] 存单座塔的专属加成（key = fire/ice/thunder/poison/phys/support/sniper/mortar）。专属卡的 apply 必须通过 twAdd() 写入 → 自动 bump twStamp 让 elemAt 缓存失效，避免「抽了卡但塔的数据还是旧的」这类缓存不刷新问题。 */
 var twStamp = 0;
 /* 累加某元素炮塔的专属加成（BUFFS.tw[elem][field] += v），并清空元素数值缓存 —— 抽到「火塔伤害 +10%」这类卡时调用 */
 // @param {string} elem 塔元素 key；@param {string} field 专属加成字段名；@param {number} v 增量（按加法累加）。
@@ -161,10 +134,10 @@ var comboCount = 0, comboT = 0, comboTxt = '', bgmT = 0;
 /* —— 连杀提示重做（A 路）状态：弹入/档位判定全靠 gameT 打时间戳，不新增任何计时器 —— */
 // 这三个量只给绘制/提示做动画与档位判断，不参与伤害；comboShownTier 默认 -1 表示还没播过任何档位。
 var COMBO_T_MAX = 2.4;                       // 连杀提示存活基准秒数（与 killEnemy 保持一致）
-var comboShown = -99;                        // 本次「弹入」起始的 gameT 时间戳（不是计时器）
+var comboShown = -99;                        // 当次「弹入」起始的 gameT 时间戳（不是计时器）
 var comboShownN = -1, comboShownTier = -1;   // 已处理过的连杀数 / 档位：用于判定弹入与切档时机
-/* ===== v8.5 主动技能扩展 =====
-   毛毛发的方案里「让玩家有事可做」那一条：后期不该只是看塔打。
+/* ===== 主动技能扩展 =====
+   后期不只是看塔打，玩家可以主动放技能改变战局。
    4 个技能各有独立冷却；需要指定目标的技能会先进入「选择模式」，再点战场上的敌人/塔生效。 */
 /* SKILLS 字段：key 唯一键（也是按钮 id 后缀）；icon/name/desc 用于技能栏和说明面板；cd 冷却秒数（释放成功
  * 后写满）；need 目标类型：'none' 直接释放、'enemy' 需点敌人、'tower' 需点已有塔；t 当前剩余冷却秒数
@@ -183,21 +156,20 @@ var SKILLS = [
   { key:'repair',   icon:'🔧', name:'维修', cd:30, need:'none',  t:0,
     desc:'立刻回 3 点基地血，并清除所有塔的眩晕' }
 ];
-/* ===== v8.7 肉鸽闭环补强 =====
-   ① 抽卡可控：换一批 + 禁卡（纯随机很劝退，要让玩家觉得「运气重要但我的决策也重要」）
-   ② 流派识别：告诉玩家「你现在凑的是什么流派、还差多少」，给构筑一个目标感 */
+/* ===== 肉鸽闭环补强 =====
+   ① 抽卡可控：换一批 + 禁卡（让运气和策略都起作用，而不是纯随机）
+   ② 流派识别：显示当前凑成的流派与还差的卡，给构筑一个目标 */
 // rerollLeft/banLeft 是本局剩余“换一批/禁一张”次数（每局 resetDraftTools 重置，每 5 波 addDraftTools 补换牌 1 次）；
 // bannedIds 是禁卡 id 表；curPicks 是当前面板的 3 张手牌；banMode 是否等待玩家点一张禁掉。
 var rerollLeft = 3, banLeft = 2, bannedIds = {}, curPicks = [], banMode = false;
-/* v8.12：只有「波次结束的三选一」才允许用跳过换金币；其它复用同一弹层的面板（商店/技能说明/天赋）一律不算 */
+/* 只有「波次结束的三选一」才允许用跳过换金币；其它复用同一弹层的面板（商店/技能说明/天赋）一律不算 */
 // 由 setSkipBtnVisible() 维护：只有真正的强化卡三选一为 true，防止其它弹层借跳过按钮刷金币。
 var buffChoiceOpen = false;
-/* v8.13：任何关闭这个复用弹层的地方都走这里 —— 一次性把「选卡状态 / 禁卡模式」清干净，
-   避免出现「面板关了但状态还留着」的残留（审计脚本发现的隐患：现在无害，但以后加新面板一定会踩坑）*/
+/* 任何关闭这个复用弹层的地方都走这里 —— 一次性把「选卡状态 / 禁卡模式」清干净，避免出现「面板关了但状态还留着」的残留（审计脚本发现的隐患：现在无害，但以后加新面板一定会踩坑）*/
 // 无参数、无返回值；把 #buffOv 加回 hidden、隐藏跳过按钮并关闭禁卡模式；改 DOM class 与 buffChoiceOpen。
 // 只关闭弹层与选卡状态，不负责重置 running/paused（由各调用流程自行恢复）。
 function closeBuffPanel(){
-  /* 2026-12-26：复用弹层改走 tdOvHide（淡出 150ms 后再 hidden）；调用方紧接着改的 running/paused
+  /* 复用弹层改走 tdOvHide（淡出 150ms 后再 hidden）；调用方紧接着改的 running/paused
    * 等状态照旧同步生效，不等动画。 */
   tdOvHide(document.getElementById('buffOv'));
   setSkipBtnVisible(false);
@@ -216,7 +188,7 @@ function setSkipBtnVisible(on, key){
 // 记录本局已得强化卡的 runCards（12-draw 的侧栏会读它）。不改 BUFFS 或套装的已得卡计数。
 function resetDraftTools(){
   rerollLeft = 3; banLeft = 2; bannedIds = {}; curPicks = []; banMode = false;
-  runCards = [];                                  /* v8.18：新一局清空「本局已获得的强化卡」 */
+  runCards = [];                                  /* 新一局清空「本局已获得的强化卡」 */
 }
 // 每过一档波次补 1 次换牌：无参数、无返回值；只让 rerollLeft++，不直接刷新当前手牌。
 function addDraftTools(){ rerollLeft += 1; }                       /* 每 5 波补一次「换一批」 */
@@ -286,13 +258,12 @@ function archetypeNow(){
   if (!best || bs <= 0) return { name:'未成型', hint:'多抽同系卡 / 多建同系塔就会成型', score:0 };
   return { name:best.name, hint:best.hint + '（强度 ' + bs + '）', score:bs };
 }
-/* ===== v8.6 元素套装卡（构筑联动）=====
-   毛毛发的方案里「让卡牌选择更有意义」那一条：集齐 3 张同元素的专属强化卡 → 激活该元素套装。
-   套装是「构筑目标」：逼玩家在抽卡时主动往某个方向凑，而不是无脑拿最高稀有度。 */
+/* ===== 元素套装卡（构筑联动）=====
+   集齐 3 张同元素的专属强化卡 → 激活该元素套装。套装是「构筑目标」：逼玩家在抽卡时主动往某个方向凑，而不是无脑拿最高稀有度。 */
 /* ELEM_SETS 字段：key（fire/ice/thunder/poison/phys/support/sniper/mortar，必须与 BUFFS.sets、
  * SET_COUNT 和 BUFF_CARDS 的 elKey 对齐；9 座塔各有一套）；name 激活横幅/提示名；desc 展示说明。
  * 激活：grantCard() 为 card.elKey 增加 SET_COUNT，checkElemSets() 在 SET_COUNT[k] >= SET_NEED(3) 时
- * 把 BUFFS.sets[k]=1（“3 张同元素专属卡”，不是 3 座塔——旧注释口径以实际代码为准）。实际效果分散在：
+ * 把 BUFFS.sets[k]=1（“3 张同元素专属卡”，不是 3 座塔）。实际效果分散在：
  * fire 溅射半径×1.3（09-fire hitEnemy）、ice 对被减速目标暴击率+20%、thunder elemAt 中 chainK=1、
  * poison 中毒死亡传播 1.5 格（08-boss killEnemy）、phys 对护甲目标额外+30%、support 光环×1.5、
  * sniper 暴击倍率 2.5→3.2、mortar 溅射半径×1.3/伤害×1.25、gatling 对带甲目标无视 30% 护甲。新增/改 key 必须同时补对应分支和强化卡池，
@@ -309,10 +280,8 @@ var ELEM_SETS = {
   mortar:  { name:'💥 轰炸套装', desc:'榴弹塔溅射半径 +30%、溅射伤害 +25%' },
   gatling: { name:'🔫 弹链套装', desc:'机枪塔无视敌人 30% 护甲' }
 };
-/* ===== v8.21 成就系统（方案里的「缺少长期目标系统」→ 补齐）=====
-   14 个成就，覆盖通关 / 无尽 / 构筑 / 收藏四条线。
-   存储：prog.ach = { key:1 }（跟着 td_prog 存档走，无需新的存储键）
-   判定：checkAch() 遍历未解锁的逐个 test()，由主循环节流调用（每 2 秒一次，成本可忽略）。 */
+/* ===== 成就系统（方案里的「缺少长期目标系统」→ 补齐）=====
+   14 个成就，覆盖通关 / 无尽 / 构筑 / 收藏四条线。存储：prog.ach = { key:1 }（跟着 td_prog 存档走，无需新的存储键）判定：checkAch() 遍历未解锁的逐个 test()，由主循环节流调用（每 2 秒一次，成本可忽略）。 */
 /* ACHIEVEMENTS 字段：key 唯一键（也是 prog.ach 的属性名）；icon/name/desc 展示；test 是无参回调，
  * 返回真值表示条件已达成，false/假值表示未达成，建议由 checkAch() 统一调用，不要直接在这里改存档。
  * 逐条 test 的判定：tutorial 看 prog.tutorialDone；first 看 unlocked>=2（解锁第 2 关=已通第 1 关）；
@@ -348,7 +317,7 @@ var ACHIEVEMENTS = [
   // test 匿名回调（无参→bool）：e100 看无尽最高波数 endlessBest() >= 100。
   { key:'e100',     icon:'🔥', name:'撑住 100 波', desc:'无尽模式打到第 100 波', test:function(){ return endlessBest() >= 100; } },
   // test 匿名回调（无参→bool）：rebirth 看星核 starcore() > 0（首次转生拿到至少 1 颗）。
-  { key:'rebirth',  icon:'🌟', name:'第一次转生', desc:'无尽转生拿到第 1 颗星核', test:function(){ return starcore() > 0; } },   /* v9.17：删掉 prog.starTotal 分支 —— 该字段全项目只读不写，恒为 false（死代码） */
+  { key:'rebirth',  icon:'🌟', name:'第一次转生', desc:'无尽转生拿到第 1 颗星核', test:function(){ return starcore() > 0; } },   /* 删掉 prog.starTotal 分支 —— 该字段全项目只读不写，恒为 false（死代码） */
   // test 匿名回调（无参→bool）：sets3 遍历 ELEM_SETS 用 setOn(k) 数当前已激活套装，>=3 即真。
   { key:'sets3',    icon:'🧩', name:'套装大师',  desc:'一局同时激活 3 个元素套装',
     test:function(){ var n = 0; for (var k in ELEM_SETS) if (setOn(k)) n++; return n >= 3; } },
@@ -369,7 +338,7 @@ function achCount(){ var n = 0, a = prog.ach || {}; for (var k in a) if (a[k]) n
 // @param {string} k 成就 key；@returns {boolean}；纯查询；prog.ach 缺失时安全返回 false。
 function achUnlocked(k){ return !!(prog.ach && prog.ach[k]); }
 /* 解锁一个成就：写入存档、弹飘字与提示、触发音效；已解锁则直接返回 false 不重复播 */
-// @param {string} key 成就 key；@returns {boolean} 本次是否新解锁（已解锁返回 false，未知 key 仍会写入记录并返回 true）。
+// @param {string} key 成就 key；@returns {boolean} 当次是否新解锁（已解锁返回 false，未知 key 仍会写入记录并返回 true）。
 // 副作用：确保 prog.ach 存在并写 1、saveProg() 持久化、运行中时 addFloat 顶部飘成就名、尝试 SFX.upgrade()
 // （音效异常被吞）；key 不在 ACHIEVEMENTS 时不会播飘字/音效，但记录仍会保存。
 function unlockAch(key){
@@ -405,15 +374,14 @@ var SET_NEED = 3;
 /* 本局各元素已获得的专属强化卡张数统计（checkElemSets 用它判定套装是否激活）*/
 // 普通对象：key→张数（仅 elKey 强化卡计数；通用卡不计数）；每局需由流程重置，grantCard 累加。
 var SET_COUNT = {};
-/* v8.18 左侧信息栏要显示的「本局已获得的强化卡」——所有抽卡都走 grantCard()，在那里统一记一笔 */
+/* 左侧信息栏要显示的「本局已获得的强化卡」——所有抽卡都走 grantCard()，在那里统一记一笔 */
 // 元素为 {id,name,rar,elKey} 的快照，供侧栏列本局所得卡；与 SET_COUNT（按元素计数）分开维护。
 var runCards = [];
 /* 某元素套装是否已激活（判定与显示都读它）*/
 // @param {string} k 套装 key；@returns {boolean} BUFFS.sets[k] 是否为真。纯查询。
 // 激活条件看 grantCard() 累加的 SET_COUNT（已获得的同元素专属强化卡张数），不是场上塔的数量。
 function setOn(k){ return !!(BUFFS.sets && BUFFS.sets[k]); }
-/* 检查元素套装：本局已获得 3 张同元素专属强化卡（SET_COUNT 满 SET_NEED）即激活并永久生效，同时飘字提示。
-   调用点只有 grantCard()（抽到带 elKey 的卡时）；拆塔/卖塔不会撤销已点亮的 BUFFS.sets[k]。 */
+/* 检查元素套装：本局已获得 3 张同元素专属强化卡（SET_COUNT 满 SET_NEED）即激活并永久生效，同时飘字提示。调用点只有 grantCard()（抽到带 elKey 的卡时）；拆塔/卖塔不会撤销已点亮的 BUFFS.sets[k]。 */
 // 无参数、无返回值。实际触发条件是 SET_COUNT[k] >= SET_NEED（3 张同元素专属卡），且之前未激活；
 // 对每个新激活套装：BUFFS.sets[k]=1（本局持续），在画面中央上方飘名字、burst 粒子、SFX.upgrade()、
 // 横幅、showTip 效果说明，并立即 checkAch() 让“套装大师”等成就跟上；不重算塔属性缓存，由调用链决定。
@@ -426,7 +394,7 @@ function checkElemSets(){
       burst(W / 2, H * 0.36, '#ffd76a', 26);
       SFX.upgrade();
       showBanner(w.name + ' 激活');
-      checkAch();                              /* v8.21：套装类成就（如一局凑齐 3 套） */
+      checkAch();                              /* 套装类成就（如一局凑齐 3 套） */
       showTip(w.name + '：' + w.desc);
     }
   }
@@ -439,7 +407,7 @@ function checkElemSets(){
 function grantCard(card){
   hintOnce('card', '集齐 3 张同元素专属卡会激活【套装】—— 卡面下方会亮起来');
   if (!card) return;
-  /* v8.18：记进「本局已抽卡」列表（左侧信息栏要按稀有度列出来）——
+  /* 记进「本局已抽卡」列表（左侧信息栏要按稀有度列出来）——
      这是所有抽卡的统一入口（波次三选一 / 商店战术档案 / 苦行契约），所以记在这里不会漏 */
   runCards.push({ id: card.id || card.name, name: card.name, rar: card.rar || 'common', elKey: card.elKey || null });
   card.apply();
@@ -448,8 +416,7 @@ function grantCard(card){
     checkElemSets();
   }
 }
-/* 技能解锁进度：第几关开始有这个技能（毛毛要求「每关增加一个，到后期才全部有」）
-   无尽模式视为「后期」→ 4 个技能全开 */
+/* 技能解锁进度：第几关开始有这个技能（每关增加一个，到后期才全部开放）。无尽模式视为后期 → 4 个技能全开 */
 var SKILL_UNLOCK = { freeze:1, mark:3, overload:6, repair:10 };
 /* 某技能需要打到第几关才解锁（查 SKILL_UNLOCK 表）*/
 // @param {string} key 技能 key；@returns {number} 解锁所需关卡号（1 起），未知 key 退化为 1；纯查询。
@@ -615,11 +582,9 @@ function skHowTo(key){
   if (key === 'overload') return '点按钮 → 再点一座已建好的塔';
   return '点按钮直接释放（不需要选目标）';
 }
-/* 技能说明面板（技能栏「?」按钮打开）—— 毛毛要求「标一下怎么用」 */
-/* ===== v8.14 全局「文字详略」开关 =====
-   毛毛要求：所有文本型界面都要有「简易模式」。
-   做法：说明类文字统一打上 class="udesc"，简易模式下用 CSS 隐藏；面板底部与设置里都能一键切换，
-   切换后当前面板立即重渲染，状态存进 td_settings。 */
+/* 技能说明面板（技能栏「?」按钮打开）：说明每个技能的用法 */
+/* ===== 全局「文字详略」开关 =====
+   所有文本型界面都提供「简易模式」：说明类文字统一打上 class="udesc"，简易模式下用 CSS 隐藏；面板底部与设置里都能一键切换，切换后当前面板立即重渲染，状态存进 td_settings。 */
 var UI_BRIEF = true;            /* true = 简易（默认）：只显示要点；false = 详细：显示全部说明 */
 var lastPanel = null;           /* 最近打开的面板类型，用于切换详略后就地重渲染 */
 // 应用文字详略全局开关：无参数、无返回值；副作用是给 document.body 加上/移除 CSS 类 `brief`
@@ -669,7 +634,7 @@ function appendBriefToggle(container){
   container.appendChild(b);
   return b;
 }
-var skillHelpBrief = true;      /* v8.12：技能说明默认「简短版」，可一键切「完整版」 */
+var skillHelpBrief = true;      /* 技能说明默认「简短版」，可一键切「完整版」 */
 // 渲染/打开主动技能说明面板：@param {boolean|undefined} brief 是否简短版；undefined 时沿用 skillHelpBrief。
 // 无返回值。副作用：记 lastPanel='skill'、running=false、paused=true；setSkipBtnVisible(false) 禁止误用跳过；
 // 重写 #buffList 的标题与每个技能卡片（简短版只留用法/冷却/解锁，完整版加 desc 与冷却文字），追加切换详略
@@ -678,7 +643,7 @@ var skillHelpBrief = true;      /* v8.12：技能说明默认「简短版」，�
 function showSkillHelp(brief){
   lastPanel = 'skill';
   running = false; paused = true;
-  setSkipBtnVisible(false);     /* v8.12：技能说明面板不算选卡状态（原来在这里能点跳过刷钱） */
+  setSkipBtnVisible(false);     /* 技能说明面板不算选卡状态（原来在这里能点跳过刷钱） */
   if (brief === undefined) brief = skillHelpBrief;
   skillHelpBrief = brief;
   var el = document.getElementById('buffList');
@@ -710,7 +675,7 @@ function showSkillHelp(brief){
     }
     el.appendChild(box);
   });
-  /* 简短 / 完整 一键切换（v8.14：改为全局「文字详略」开关，所有面板共用一套） */
+  /* 简短 / 完整 一键切换（改为全局「文字详略」开关，所有面板共用一套） */
   var sw = document.createElement('button');
   sw.className = 'btn';
   sw.id = 'skillHelpSw';
@@ -731,12 +696,10 @@ function showSkillHelp(brief){
     running = true; paused = false; last = 0;
   });
   el.appendChild(close);
-  tdOvShow('buffOv');   // 2026-12-26：技能说明（复用弹层）出现时播公共淡入
+  tdOvShow('buffOv');   // 技能说明（复用弹层）出现时播公共淡入
 }
-/* ===== v8.18 天气说明面板 =====
-   毛毛：「天气也没有介绍啊，而且我都不知道天气有什么用」→ 原来 HUD 只有一个图标 + title。
-   现在点 HUD 上的天气框就弹出完整说明：每种天气逐条列出（图标 / 名称 / 效果 / 应对建议），
-   当前生效的那一条高亮。**效果文案直接读 WEATHERS[x].desc**，应对建议读 WX_ADVICE ——
+/* ===== 天气说明面板 =====
+   点 HUD 上的天气框弹出完整说明：每种天气逐条列出（图标 / 名称 / 效果 / 应对建议），当前生效的那一条高亮。**效果文案直接读 WEATHERS[x].desc**，应对建议读 WX_ADVICE ——
    以后往 WEATHERS 里加天气，这里自动多一条，不用改代码。 */
 /* WX_ADVICE 字段：key 必须与 WEATHERS 的 key 一一对应（含 none 平稳）；value 是纯展示的应对建议文案，
  * 不参与数值计算。改 WEATHERS.eff 的真实效果时必须一起改这里/desc，避免教玩家错误的打法。
@@ -780,8 +743,7 @@ function showWeatherHelp(brief){
     + '逼你每 3 波重新想想布局与共鸣搭配<br>'
     + '<span style="color:#cfc4ff;">' + wxSwitchNote() + '</span></div>';
   el.innerHTML = h;
-  /* 注意：必须把「平稳」也算上 —— 前 3 波 HUD 上就是它，只列 6 种真实天气会让玩家打开面板后
-     发现「一条都没高亮」，反而更困惑。与图鉴天气页用同一口径。 */
+  /* 注意：必须把「平稳」也算上 —— 前 3 波 HUD 上就是它，只列 6 种真实天气会让玩家打开面板后发现「一条都没高亮」，反而更困惑。与图鉴天气页用同一口径。 */
   // 匿名遍历回调：按固定顺序（先 none 再 WEATHER_KEYS）为每个天气 key 建卡片，on 决定当前项高亮；
   // brief 为真只显示应对建议，否则显示效果 desc 与应对建议。
   ['none'].concat(WEATHER_KEYS).forEach(function(k){
@@ -820,7 +782,7 @@ function showWeatherHelp(brief){
     running = true; paused = false; last = 0;
   });
   el.appendChild(close);
-  tdOvShow('buffOv');   // 2026-12-26：天气说明（复用弹层）出现时播公共淡入
+  tdOvShow('buffOv');   // 天气说明（复用弹层）出现时播公共淡入
 }
 /* 选择模式下点战场：找最近的敌人 / 对应的塔 */
 // @param {number} px/py 点击的逻辑像素坐标；@param {number} [maxPx] 初始命中窗口半径（像素，默认 46）。
@@ -843,11 +805,9 @@ var coinFly = [], shakeT = 0;   // grid['c,r'] = tower
 // 全部是全局可写的 Number 状态：gold 当前金币（快速计算用，显示/存档以 goldBig 为准）；hp 当前基地血量、
 // MAXHP 上限（默认 20，天赋/无尽可提高）；wave 当前波次（从 1 起）；kills 本局击杀数；built 本局建塔数（成就在读）。
 var gold = 150, hp = 20, MAXHP = 20, wave = 1, kills = 0, built = 0;
-/* ===== v7.9 金币精确记账（修「无尽后期钱变化不对」）=====
+/* ===== 金币精确记账（修「无尽后期钱变化不对」）=====
    JS 的 Number 超过 2^53（9007 万亿）就无法精确表示整数：金币涨到 10^18 量级时，
-   ±512 以内的收支会被静默吃掉 —— 击杀 +22 看不见、买塔扣 200 等于白送。
-   解法：所有金币变动统一走 goldAdd / goldSub / goldSet，同时维护一份 BigInt 精确账本 goldBig，
-   显示与存档一律用 goldBig（永远精确）；游戏内判断仍用 Number 的 gold（性能一致，差异 < 0.0001%）。 */
+   ±512 以内的收支会被静默吃掉 —— 击杀 +22 看不见、买塔扣 200 等于白送。解法：所有金币变动统一走 goldAdd / goldSub / goldSet，同时维护一份 BigInt 精确账本 goldBig，显示与存档一律用 goldBig（永远精确）；游戏内判断仍用 Number 的 gold（性能一致，差异 < 0.0001%）。 */
 // goldBig 用 BigInt（大整数，后缀 n）保存精确余额，默认 150n；所有改动余额的入口必须同时更新 gold 与 goldBig。
 var goldBig = 150n;
 /* 加金币：gold（Number，用于快速计算）与 goldBig（BigInt，用于显示）双账本同时加，并防 NaN */
@@ -897,8 +857,8 @@ function goldSync(){
 // 不修改 gold。UI 显示与存档应采用本函数结果，不要直接 String(gold)。
 function goldText(){ goldSync(); return goldBig.toString(); }
 
-/* ===== v8.0 无尽契约（PACT）=====
-   毛毛反馈「无尽后期就是挂机」，方案：不动普通关卡，只给无尽加「代价与收益并存」的抉择。
+/* ===== 无尽契约（PACT）=====
+   不动普通关卡，只给无尽加「代价与收益并存」的抉择。
    PACT 存的是「敌方强度 / 收益」的全局倍率，由每 5 波一次的契约三选一累积而来。 */
 var PACT = { hp:1, speed:1, armor:0, gold:1, count:1, bossEvery:10, taken:[] };
 /* 无尽契约账本字段：hp 敌人血量倍率（默认 1，乘进 spawnEnemy）；speed 敌人移速倍率（默认 1）；
@@ -909,14 +869,12 @@ var PACT = { hp:1, speed:1, armor:0, gold:1, count:1, bossEvery:10, taken:[] };
 /* 重置无尽契约的全部强度/收益倍率（无尽模式开局时调用）*/
 // 无参数、无返回值；直接以新对象覆盖全局 PACT（hp/speed/gold/count=1、armor=0、bossEvery=10、taken=[]）。
 function pactReset(){ PACT = { hp:1, speed:1, armor:0, gold:1, count:1, bossEvery:10, taken:[] }; }
-/* ===== v8.1 波间商店：给金币一个「花得掉」的出口 =====
-   毛毛那边金币滚到 10^18 却没处花 —— 用商店替代粗暴的「维护费式扣钱」：
-   想花钱就花，不想花就留着，但物价随波次上涨，后期囤钱没有额外好处。 */
-/* ===== v8.2 随机词条：每座塔建成时随机获得一个词条 =====
+/* ===== 波间商店：给金币一个「花得掉」的出口 =====
+   无尽后期金币大量积累却没有出口；用商店代替粗暴的「维护费式扣钱」：想花钱就花，不想花就留着，但物价随波次上涨，后期囤钱没有额外好处。 */
+/* ===== 随机词条：每座塔建成时随机获得一个词条 =====
    目的：破除「固定一套点满」，同一局里两座火焰塔也可能强弱不同 → 逼玩家按手里的牌打。 */
-/* ===== v8.3 元素天气（元素战场）=====
-   每 3 波切换一次战场元素倾向：**有得有失**，逼玩家每 3 波重新思考布局与共鸣搭配，
-   而不是「铺一种塔海吃到底」。前 3 波固定「平稳」当新手缓冲，切换前一波会在预告栏提示。 */
+/* ===== 元素天气（元素战场）=====
+   每 3 波切换一次战场元素倾向：**有得有失**，逼玩家每 3 波重新思考布局与共鸣搭配，而不是「铺一种塔海吃到底」。前 3 波固定「平稳」当新手缓冲，切换前一波会在预告栏提示。 */
 /* WEATHERS 字段：每个 key 的 name/icon/desc 用于 HUD/说明面板/预告展示；eff 是实际机制加成表（可省略，缺省按 0）。
  * eff 可出现的键及含义/读取处（改前先对照 06-upgrades.js、07-enemies.js、08-boss.js、09-fire.js）：
  *  fireDmg fire 塔伤害倍率加值（+0.35 = 火塔伤害 +35%）；splash 溅射半径乘数加值（1+0.20）；
@@ -959,9 +917,7 @@ function wx(){ return WEATHERS[weather] || WEATHERS.none; }
 // @param {string} k eff 中的效果键（见 WEATHERS 注释）；@returns {number} 当前天气该项数值，未定义/平稳返回 0。
 // 纯查询；调用方把它当加值或乘数加值使用，所以“没有效果”必须是数值 0，不能返回 undefined。
 function wxEff(k){ var e = wx().eff; return (e && e[k] !== undefined) ? e[k] : 0; }
-/* 天气按**固定顺序**循环（灼热→寒潮→雷暴→瘴气→铁潮→静默），而不是每波随机：
-   这样玩家看一眼预告就能提前规划卖塔/补塔/换共鸣，也便于回归测试复现。
-   测试或「每日挑战」可以用全局 WX_LOCK 把天气钉死（例如 WX_LOCK = 'none'）。 */
+/* 天气按**固定顺序**循环（灼热→寒潮→雷暴→瘴气→铁潮→静默），而不是每波随机：这样玩家看一眼预告就能提前规划卖塔/补塔/换共鸣，也便于回归测试复现。测试或「每日挑战」可以用全局 WX_LOCK 把天气钉死（例如 WX_LOCK = 'none'）。 */
 // 无参数；@returns {string} 下一个天气 key。若全局调试开关 WX_LOCK 为真则原样返回它且不推进 wxIdx；
 // 否则按 WEATHER_KEYS[wxIdx % 6] 取一个并 wxIdx++（固定顺序循环，非随机）。读全局，副作用为推进 wxIdx。
 function pickWeather(){
@@ -974,11 +930,8 @@ function pickWeather(){
 // 无参数、无返回值；副作用：weather='none'、wxIdx=0，然后调用 pickWeather() 预取并消耗第一个键存入
 // nextWeather（默认即 heat），为后续每 3 波切换和提前一波预告做准备；若 WX_LOCK 生效则 nextWeather 被锁值。
 function wxReset(){ weather = 'none'; wxIdx = 0; nextWeather = pickWeather(); }
-/* ===== v8.9 每日挑战（含种子）=====
-   毛毛发的方案里「短局 + 长线、每日挑战、种子分享」那一条。
-   每天一个固定种子：固定天气 + 固定的敌人/经济修正 + 指定的关卡；
-   通关给奖励（当天首次通关才给）—— **v9.16 起星核只从无尽模式获取**（毛毛：「把星核和无尽模式绑死」），
-   每日挑战的奖励改成「下一局开局金币」，同一天所有玩家的挑战完全相同 → 可分享、可比拼。 */
+/* ===== 每日挑战（含种子）=====
+   每天一个固定种子：固定天气 + 固定的敌人/经济修正 + 指定的关卡；通关给奖励（当天首次通关才给）—— **星核只从无尽模式获取**，每日挑战的奖励是「下一局开局金币」，同一天所有玩家的挑战完全相同 → 可分享、可比拼。 */
 // isDaily 是否正在每日挑战；dailySeed 今日种子（年月日整数）；dailyMods 今日修正对象（见 buildDailyMods）；
 // dailyWeatherLock 每日锁定的天气 key（独立于调试 WX_LOCK，startWave 优先读它）。
 var isDaily = false, dailySeed = 0, dailyMods = null, dailyWeatherLock = null;
@@ -1037,10 +990,8 @@ function startDaily(fromNode){
   showBanner('📅 每日挑战 #' + dailySeed);
   showTip('今日挑战：' + dailyDesc(m) + (dailyDoneToday() ? '（今天已领过奖励，重打不再给）' : '　通关可得金币奖励'));
 }
-/* ===== v8.8 敌人词缀 =====
-   毛毛发的方案里「敌人必须有变化，不能一套阵容到底」那一条。
-   部分敌人生成时会随机带 1 个词缀（越到后期越常见），行为和应对方式都要跟着变，
-   而不是单纯加血 —— 逼玩家调整塔种与站位。 */
+/* ===== 敌人词缀 =====
+   部分敌人生成时会随机带 1 个词缀（越到后期越常见），行为和应对方式都要跟着变，而不是单纯加血 —— 逼玩家调整塔种与站位。 */
 /* ENEMY_AFFIXES 字段：key 唯一键（08/09 的效果分支按它判断）；name/icon/color 展示用；minWave 从第几波
  * 起才有资格被随机到（整数）；chance 该波基础随机概率（0~1）；fx/tip 图鉴与首次提示的说明文字。
  * 效果落点：rage 由 08-boss.js updateEnemies 在血量<50%时移速×1.6；tough 由 09-fire.js hitEnemy 每击 25%
@@ -1076,7 +1027,7 @@ function rollEnemyAffix(w){
   }
   return null;
 }
-/* 炮塔随机词条池（v8.2）：每座塔建成时随机抽 1 个，字段为各项加成的系数（dmg/rate/range/crit/pierce/splashR/dot/slowT 等）*/
+/* 炮塔随机词条池：每座塔建成时随机抽 1 个，字段为各项加成的系数（dmg/rate/range/crit/pierce/splashR/dot/slowT 等）*/
 /* AFFIX_POOL 字段：id 唯一键；name/desc 展示；dmg/rate/range 是单塔基础乘区加值（如 0.12=+12%）；
  * crit 暴击率加法；pierce 无视护甲比例（加到 pierceAll 再封顶 1）；splashR 溅射半径加法（格，在 hitEnemy 加进 spR）；
  * dot 毒伤乘区加值；slowT 减速时长乘区加值；boss 对 BOSS 伤害加值。均通过塔对象 affix 在 statAt/hitEnemy 生效。
@@ -1097,9 +1048,8 @@ var AFFIX_POOL = [
 // 修改池内容会影响每座新塔的初始随机词条与平衡；旧塔保留已有 affix 引用。
 function rollAffix(){ return AFFIX_POOL[Math.floor(Math.random() * AFFIX_POOL.length)]; }
 
-/* ===== v8.2 转生 / 巅峰：给「撑不下去」之后一个长期目标 =====
-   无尽撑到 50 波起可以转生，按波数拿到「星核」，星核换成永久天赋（每局开局自动生效）。
-   注意：天赋是永久成长，只影响「你自己变强」，不改敌人曲线 —— 曲线仍然会赢你，只是把极限往后推。 */
+/* ===== 转生 / 巅峰：给「撑不下去」之后一个长期目标 =====
+   无尽撑到 50 波起可以转生，按波数拿到「星核」，星核换成永久天赋（每局开局自动生效）。注意：天赋是永久成长，只让己方变强，不改敌人曲线 —— 曲线仍会超过己方，只是把极限往后推。 */
 /* 无尽失败结算可获得的星核数：与 gameOver 的结算共用同一口径。
  * 20~49 波每 20 波 1 颗；50 波起每 10 波 1 颗（按当前波次向下取整，不是增量）。
  * @param {number} w 当前波数（整数，1 起）；@returns {number} 非负整数；纯计算、无副作用。 */
@@ -1194,7 +1144,7 @@ function renderTalents(){
       + (maxed ? '已满级 Lv' + lv : ('Lv' + lv + '/' + td.max + '　升级 ' + td.cost + ' 星核')) + '</span>'
       + '<br><span class="udesc" style="font-size:12px;color:#FBF9FE">' + td.desc + '</span>';
     // 天赋购买按钮点击回调：阻止冒泡；满级或星核不足时只提示并返回；否则扣星核、升级并保存、
-    // 播升级音效、就地重渲染面板，并提示提升要到下一局才生效（闭包里的 lv 是本次渲染时的旧等级）。
+    // 播升级音效、就地重渲染面板，并提示提升要到下一局才生效（闭包里的 lv 是当次渲染时的旧等级）。
     btn.addEventListener('click', function(ev){
       ev.stopPropagation();
       if (lv >= td.max){ showTip('已满级'); return; }
@@ -1205,7 +1155,7 @@ function renderTalents(){
     });
     el.appendChild(btn);
   });
-  appendBriefToggle(el);                    /* v8.14：天赋面板底部也能切详略 */
+  appendBriefToggle(el);                    /* 天赋面板底部也能切详略 */
   var close = document.createElement('button');
   close.className = 'btn';
   close.style.cssText = 'padding:10px 14px;font-size:13px;width:100%;margin-top:6px;';
@@ -1227,26 +1177,23 @@ function renderTalents(){
 // 重写列表、移除 #buffOv 的 hidden；不改 running/paused（由调用流程决定）。
 var talentReturnOv = null;             /* 天赋面板关闭后要恢复的层：'overOv' 或 'startOv' */
 function openTalents(){
-  /* 根因修复（P1-03）：天赋复用 #buffOv，原来只显示 #buffOv，没有隐藏后置同 z-index 的 #overOv，
-     导致无尽失败页点「传承天赋」后仍被失败层盖住。进入前记住来源，先 hideAll() 收起失败页/首页，
-     再显示天赋；关闭后按来源恢复对应层。 */
+  /* 根因修复（P1-03）：天赋复用 #buffOv，原来只显示 #buffOv，没有隐藏后置同 z-index 的 #overOv，导致无尽失败页点「传承天赋」后仍被失败层盖住。进入前记住来源，先 hideAll() 收起失败页/首页，再显示天赋；关闭后按来源恢复对应层。 */
   var overEl = document.getElementById('overOv');
   var startEl = document.getElementById('startOv');
   var from = (overEl && !overEl.classList.contains('hidden')) ? 'overOv'
            : ((startEl && !startEl.classList.contains('hidden')) ? 'startOv' : null);
   talentReturnOv = from;
   hideAll();                          /* 收起 overOv/startOv 等全屏层并复位 menuPause */
-  setSkipBtnVisible(false);           /* v8.12：天赋面板不算选卡状态 */
+  setSkipBtnVisible(false);           /* 天赋面板不算选卡状态 */
   var bt = document.getElementById('buffTitle');
   if (bt) bt.textContent = '🌟 传承天赋';
   var bs = document.getElementById('buffSub');
   if (bs) bs.innerHTML = '星核来自无尽模式失败结算 · 永久生效，每局开局自动应用';
   renderTalents();
-  tdOvShow('buffOv');                 /* 2026-12-26：淡入 */
+  tdOvShow('buffOv');                 /* 淡入 */
 }
-/* ===== v8.4 关卡开幕提示 =====
-   毛毛要求：每关开始前把「这一关比上一关多出来的东西」讲清楚（新敌人/新机制）。
-   下面的登场波次表与 waveComp() 里的条件保持同步 —— 改那里记得同步这里。 */
+/* ===== 关卡开幕提示 =====
+   每关开始前说明这一关比上一关多出来的内容（新敌人/新机制）。下面的登场波次表与 waveComp() 里的条件保持同步 —— 改那里记得同步这里。 */
 /* ENEMY_INTRO_WAVE 字段：敌人类型 key → 首次登场波次（整数，1 起）。只用于开局提示/图鉴式的“新敌人登场”
  * 与关卡开幕提示；真正每波出不出怪看 10-waves.js waveComp()。enemy_spawnOnly（spawn2）不在此表。
  * 改 waveComp 的阈值必须同步此表（以及 ENEMY_INTRO_ORDER），否则“新敌人”会在错波提示或根本不说。
@@ -1294,10 +1241,10 @@ function levelNewEnemies(idx){
   return out;
 }
 /* ══════════════════════════════════════════════════════════════════════════
- * v9.14（毛毛：「为啥这游戏每一关都有新手提示啊😡」）
- * 把原来「每关开局弹层」里的新东西，改成**打到这里才飘一行顶部小字**：
+ * （每关都弹新手提示会打断开局节奏）
+ * 把每关开局弹层里的新内容改成**打到这里才飘一行顶部小字**：
  *   · 不阻塞、不用点掉（弹层要按「开始战斗」才开打，每关都弹等于每关被塞一遍教程）
- *   · 每类提示一辈子只说一次（hintOnce 记账）—— 见过了就不再打扰
+ *   · 每类提示只出现一次（hintOnce 记账），见过了就不再提示
  *   · 由 startWave() 每波开始时调用；无尽模式同样生效
  * ══════════════════════════════════════════════════════════════════════════ */
 // 波次顶部小字提示入口：@param {number} w 当前波次（1 起）；无返回值。
@@ -1336,25 +1283,14 @@ function waveIntroTips(w){
     }
   }
 }
-/* 关卡开幕弹层 —— v9.15 起**已停用**（毛毛：「只有新手教程有，第一关没有对吧」）：
-   普通关卡（含第 1 关）一律**直接开打**，不再弹这个阻塞式弹层；
-   「新手提示」只属于「🎓 新手教学」模式（教学关自带弱指引 + 顶部小字）。
-   本关的新敌人 / 新机制 / 新解锁技能 / 双入口地图，改由 waveIntroTips() 在对应波次飘一行小字。
-   这里保留一个空壳函数，避免旧调用点（startLevel 等）报错。 */
-// @param {number} idx 关卡下标（历史参数，当前未使用）；无返回值。副作用：仅把 running=true、paused=false、
-// last=0（恢复对局并重置帧时间戳），不再显示旧的开局弹层；正常关卡开局直接开打，提示改由 waveIntroTips() 负责。
+/* 普通关卡开局入口：不弹阻塞式开幕层，只恢复 running=true、paused=false、last=0 直接开打。新手教学使用独立弱指引；新敌人/新机制/新解锁技能/双入口的提示由 waveIntroTips() 在对应波次飘字。
+   @param {number} idx 关卡下标（历史参数，当前未使用）；无返回值。 */
 function showLevelIntro(idx){
   running = true; paused = false; last = 0;
 }
-/* ===== v8.19 无尽模式的专属开场 =====
-   毛毛报的 bug：「点无尽模式进去是有一个第 1 关的提示，点开始游戏才是无尽模式」。
-   根因：startEndless() 内部调 startLevel(0)（借用第 1 关的地图），而 startLevel 末尾**无条件**
-   调 showLevelIntro(0) → 弹出来的就是「第 1 关 · 直廊」的模板（第 1 关的波数、金币、新敌人）。
-   无尽本来就不是「第 1 关」，而且它有一大堆普通关卡没有的机制（契约/商店/维护费/盗金贼/双BOSS/转生），
-   原样借用第 1 关的模板等于一句都没告诉玩家。
-   修法：按模式分派弹层 —— 普通关卡走 showLevelIntro、无尽走这个 showEndlessIntro。
-   注意：下面写的数值全部与代码同源，改动时请同步核对（契约 wave%5、维护费 lvSum*3、
-   盗金贼 thief:12、双 BOSS 每 20 波、转生 50 波起每 10 波 1 星核、血上限每 10 波 +5 封顶 50）。 */
+/* ===== 无尽模式的专属开场 =====
+   无尽模式曾借用第 1 关的开局提示，进入后看到的却是「第 1 关 · 直廊」模板。根因：startEndless() 内部调 startLevel(0)（借用第 1 关的地图），而 startLevel 末尾**无条件**
+   调 showLevelIntro(0) → 弹出来的就是「第 1 关 · 直廊」的模板（第 1 关的波数、金币、新敌人）。无尽本来就不是「第 1 关」，而且它有一大堆普通关卡没有的机制（契约/商店/维护费/盗金贼/双BOSS/转生），原样借用第 1 关的模板等于一句都没告诉玩家。处理方式：按模式分派弹层 —— 普通关卡走 showLevelIntro、无尽走这个 showEndlessIntro。注意：下面写的数值全部与代码同源，改动时请同步核对（契约 wave%5、维护费 lvSum*3、盗金贼 thief:12、双 BOSS 每 20 波、转生 50 波起每 10 波 1 星核、血上限每 10 波 +5 封顶 50）。 */
 // 无尽模式专属开场弹层：无参数、无返回值。若全局 NO_INTRO 为真（测试/跳过开场），只恢复 running=true、
 // paused=false 并返回；否则重写 #introTitle/#introSub/#introBody 的 HTML（7 条无尽机制说明 + 本局便利），
 // 将 running=false、paused=true 并移除 #introOv 的 hidden 来阻塞等待玩家点开始。文案数值须与 waveComp/
@@ -1392,7 +1328,7 @@ function showEndlessIntro(){
     + '❤ 基地血上限每 10 波 +5（封顶 50），每 5 波回 2 血。</div>';
   document.getElementById('introBody').innerHTML = h;
   running = false; paused = true;
-  tdOvShow('introOv');                /* 2026-12-26：无尽开幕提示淡入 */
+  tdOvShow('introOv');                /* 无尽开幕提示淡入 */
 }
 /* 波间商店的商品池：base 价（实际售价随波次上涨由 shopPrice 计算），apply 是购买效果函数 */
 /* SHOP_POOL 字段：name 展示名；desc 说明；cost 基础价格（金币，shopPrice 按当前波次加价）；apply 是购买时
@@ -1424,8 +1360,8 @@ var SHOP_POOL = [
   // 毒素储备 apply（无参无返回）：BUFFS.dotAdd += 0.25，毒伤乘区 +25%。
   { name:'☣ 毒素储备',    desc:'中毒伤害 +25%（可叠加）',        cost:300, apply:function(){ BUFFS.dotAdd += 0.25; } }
 ];
-/* 本次商店的三件随机库存（每件带 sold 标记，卖光后刷新）*/
-// 实际 rollShop() 循环上限是 4 件（旧注释写“三件”以代码为准）；每项是拷贝 {name,desc,cost,apply,sold}。
+/* 当前商店的随机库存（最多 4 件，每件带 sold 标记，卖光后刷新）*/
+// rollShop() 逐项不放回抽取，每项是拷贝 {name,desc,cost,apply,sold}。
 var shopStock = [];
 // 商店定价：@param {number} base 基础价；@returns {number} 四舍五入后的现价（金币）。加价系数 = 1+min(3,wave*0.05)，
 // 每波 +5%，到第 60 波达到 +300% 封顶；纯计算无副作用；读取全局 wave。
@@ -1497,9 +1433,9 @@ function renderShop(){
   lv.addEventListener('click', function(ev){
     ev.stopPropagation();
     closeBuffPanel();
-    showBuffChoices(undefined, true);   /* v8.26：回去看**原来那 3 张**，绝不重抽（毛毛报的 bug）*/
+    showBuffChoices(undefined, true);   /* 回去看**原来那 3 张**，绝不重抽*/
   });
-  appendBriefToggle(el);                    /* v8.14：商店面板底部也能切详略 */
+  appendBriefToggle(el);                    /* 商店面板底部也能切详略 */
   row.appendChild(rf); row.appendChild(lv);
   el.appendChild(row);
 }
@@ -1508,13 +1444,13 @@ function renderShop(){
 // （匿名 every 回调逐项检查 i2.sold）时调用 rollShop() 补货；renderShop() 重写内容，再移除 #buffOv 的 hidden。
 function openShop(){
   running = false; paused = true;
-  setSkipBtnVisible(false);           /* v8.12：商店面板不算选卡状态（防止借此刷金币） */
+  setSkipBtnVisible(false);           /* 商店面板不算选卡状态（防止借此刷金币） */
   // 匿名 every 回调：只要发现一件未售罄商品就返回 false，表示仍需保留库存；空库存/全售罄时才整轮补货。
   if (!shopStock.length || shopStock.every(function(i2){ return i2.sold; })) rollShop();
   renderShop();
-  tdOvShow('buffOv');                 /* 2026-12-26：商店（复用 #buffOv）淡入 */
+  tdOvShow('buffOv');                 /* 商店（复用 #buffOv）淡入 */
 }
-/* 无尽契约池（v8.0）：每 5 波三选一，用「敌方变强」换「自己收益变高」的取舍选项 */
+/* 无尽契约池：每 5 波三选一，用「敌方变强」换「自己收益变高」的取舍选项 */
 /* PACT_POOL 字段：name 契约名、desc 展示说明、apply 是选中后立即执行的无参回调（无返回值，副作用是累积
  * 改 PACT 与 BUFFS，永久影响本局后续所有波）。各 apply：血祭→PACT.hp*=1.25 且 PACT.gold+=0.30；
  * 钢铁→PACT.armor+=0.12 且 BUFFS.shieldHP+=3；疾风→PACT.speed*=1.10 且 BUFFS.rate+=0.10；
@@ -1553,8 +1489,7 @@ var PACT_POOL = [
 
 /* ================= 共鸣系统（核心原创机制）=================
    相邻两座「不同元素」的塔触发具名共鸣，同元素相邻则算「共振」。
-   resonanceOf() 负责结算，结果缓存在每座塔的 res 字段里供 statAt 读取；
-   具名对应关系同时登记在 BOOK_RESO / RESO_NAMED（图鉴用），改一处记得同步另一处。 */
+   resonanceOf() 负责结算，结果缓存在每座塔的 res 字段里供 statAt 读取；具名对应关系同时登记在 BOOK_RESO / RESO_NAMED（图鉴用），改一处记得同步另一处。 */
 /* 取 (c,r) 格子上的炮塔对象（没有则 null）：命中判定、共鸣、面板选择都靠它 */
 // @param {number} c 列号；@param {number} r 行号；@returns {object|null} grid 中对应塔对象或 null；纯查询。
 function towerAt(c, r){ return grid[c + ',' + r] || null; }
@@ -1594,7 +1529,7 @@ function resonanceOf(t){
       else if (pair === 'fire+thunder'){ res.dmgMul += 0.80; res.rateMul += 0.25; res.tags.push('等离子'); }
       else if (pair === 'ice+thunder'){ res.slowMul = 3; res.freeze = true; res.tags.push('超导'); }
       else if (pair === 'fire+poison'){ res.dotInstant = 2.0; res.tags.push('燃爆'); }
-      /* —— 物理塔参与的组合（v5）：让 🔨 不再只是「穿甲单体」 —— */
+      /* —— 物理塔参与的组合（v5）：让不再只是「穿甲单体」 —— */
       else if (pair === 'phys+thunder'){ res.dmgMul += 0.60; res.pierceFull = true; res.tags.push('电磁炮'); }
       else if (pair === 'fire+phys'){ res.dmgMul += 0.50; res.armorBreak = 1.4; res.tags.push('熔铁'); }
       else if (pair === 'ice+phys'){ res.dmgMul += 0.55; res.critAdd = 0.15; res.tags.push('碎冰'); }
@@ -1605,7 +1540,7 @@ function resonanceOf(t){
       else if (pair === 'ice+mortar'){ res.splashSlow = 0.5; res.tags.push('冰爆'); }
       else if (pair === 'sniper+thunder'){ res.dmgMul += 0.60; res.pierceFull = true; res.tags.push('电磁狙击'); }
       else if (pair === 'phys+sniper'){ res.pierceFull = true; res.armorBreak = 1.4; res.tags.push('破甲弹'); }
-      /* ===== v8.15：补全此前缺失的 8 种两两共鸣（8 座塔的 21 种非辅助两两组合现已全覆盖）===== */
+      /* ===== 补全此前缺失的 8 种两两共鸣（8 座塔的 21 种非辅助两两组合现已全覆盖）===== */
       else if (pair === 'fire+sniper'){ res.dmgMul += 0.55; res.splashBurn = 6; res.tags.push('燃烧狙击'); }
       else if (pair === 'ice+sniper'){ res.critAdd = (res.critAdd || 0) + 0.20; res.freeze = true; res.tags.push('冻结狙击'); }
       else if (pair === 'ice+poison'){ res.dotMul = 1.6; res.slowMul = 1.5; res.tags.push('霜毒'); }
@@ -1623,10 +1558,8 @@ function resonanceOf(t){
       else { res.dmgMul += 0.25; res.tags.push('共鸣'); }
     }
   }
-  /* ===== v8.15 三元素共鸣 =====
-     网格里三座塔两两相邻只能构成 L 形（不存在三角形），所以检查「右/左 + 上/下」四种 L 即可。
-     要求三座塔元素互不相同、且都不是辅助塔（辅助走增幅场，不参与三元素）。
-     三元素比两两更强，是「精心布局」的回报。 */
+  /* ===== 三元素共鸣 =====
+     网格里三座塔两两相邻只能构成 L 形（不存在三角形），所以检查「右/左 + 上/下」四种 L 即可。要求三座塔元素互不相同、且都不是辅助塔（辅助走增幅场，不参与三元素）。三元素比两两更强，是「精心布局」的回报。 */
   var LSHAPES = [[1,1],[1,-1],[-1,1],[-1,-1]], trioDone = {};
   for (var li = 0; li < 4; li++){
     var dc = LSHAPES[li][0], dr = LSHAPES[li][1];
@@ -1665,7 +1598,7 @@ function resonanceOf(t){
       res.dmgMul += 0.45; res.tags.push('⭐三元素共鸣');
     }
   }
-  /* ===== v8.16 四元素共鸣（上限：一座塔最多连 4 座）=====
+  /* ===== 四元素共鸣（上限：一座塔最多连 4 座）=====
      中心塔的上下左右四座都存在、元素互不相同、且都不是辅助塔 → 触发四元素共鸣。 */
   // 匿名立即执行函数（IIFE）：立即扫描并写 res，不对外暴露 q/list/seen 临时量；用 return 提前退出
   // “缺邻座/含辅助/元素重复”的情况，成立时按排序后的四元素组合写入对应加成与标签。
@@ -1712,10 +1645,9 @@ var FRESH_TIME = 5;   // 建塔悔棋窗口（秒）：这段时间内拆塔全�
 // 注意分母只数已建塔数量（不数候选位置），改公式会影响所有建塔/商店经济与测试平衡。
 function towerCost(elem){
   var base = ELEMS[elem].cost;
-  /* 每多建一座贵一点，且斜率随波次提高（4% → 最高 10%，第 30 波封顶）：
-     后期钱多也堆不出塔海，只能去升级 / 精选位置 / 凑共鸣 */
+  /* 每多建一座贵一点，且斜率随波次提高（4% → 最高 10%，第 30 波封顶）：后期钱多也堆不出塔海，只能去升级 / 精选位置 / 凑共鸣 */
   var slope = 0.040 + Math.min(0.060, Math.max(0, wave - 1) * 0.0021);
-  /* v7.8 专属强化 tw.cost：只让「这一座塔」更便宜（与全局塔位折扣乘算，总折扣封顶 50%） */
+  /* 专属强化 tw.cost：只让「这一座塔」更便宜（与全局塔位折扣乘算，总折扣封顶 50%） */
   var twCut = Math.min(0.5, (BUFFS.costCut || 0) + ((twOf(elem) && twOf(elem).cost) || 0));
   return Math.round(base * (1 + towers.length * slope) * (1 - twCut));
 }
@@ -1734,7 +1666,7 @@ function addTower(c, r, elem){
   if (gold < cost) return false;
   goldSub(cost); built++;
   var t = { c: c, r: r, elem: elem, lv: 1, exp: 0, cd: 0, ang: -Math.PI/2, res: null, buildT: 0.45, flash: 0, fresh: FRESH_TIME, paid: cost,
-            affix: rollAffix(), spec: null };   /* v8.2 随机词条 + 精通分支（互斥） */
+            affix: rollAffix(), spec: null };   /* 随机词条 + 精通分支（互斥） */
   t.res = resonanceOf(t);
   towers.push(t); grid[c + ',' + r] = t;
   recalcResonance();

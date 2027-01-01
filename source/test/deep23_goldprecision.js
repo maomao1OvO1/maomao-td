@@ -1,12 +1,12 @@
 /*
- * v7.9 金币精确记账专项：防无尽后期大额金币用 Number 表示时小额收支被浮点精度吃掉。固定 BIG='8017754859530213000' 先展示 Number +22/-200 不变；验证 goldSet/goldAdd/goldSub/goldText 精确逐位加减；真实建塔链路扣 BigInt(cost)；HUD 显示与精确账本一致、大位数会缩字号；无尽存档以字符串保存/读取 BigInt 不丢位；兼容旧数字存档、扣光停在 0、忽略 NaN/Infinity 增量、脏字符串回退 0；普通第 1 关仍从 150 金币按旧公式扣费。
+ * 金币精确记账专项：防无尽后期大额金币用 Number 表示时小额收支被浮点精度吃掉。固定 BIG='8017754859530213000' 先展示 Number +22/-200 不变；验证 goldSet/goldAdd/goldSub/goldText 精确逐位加减；真实建塔链路扣 BigInt(cost)；HUD 显示与精确账本一致、大位数会缩字号；无尽存档以字符串保存/读取 BigInt 不丢位；兼容旧数字存档、扣光停在 0、忽略 NaN/Infinity 增量、脏字符串回退 0；普通第 1 关仍从 150 金币按旧公式扣费。
  * 运行：node test/deep23_goldprecision.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 localStorage 字典 LS；内存注入 window.__T 导出 startLevel/startEndless/resumeEndless/saveEndless/loadEndlessSave/clearEndlessSave/frame/addTower/towerCost/upgradeCost/updateHud/goldAdd/goldSub/goldSet/goldText/startWave、getS 快照（同时返回 gold 与 BigInt 账本 goldBig、波次/血量/塔）与 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)；所有大数用十进制字符串逐位比较，不用 Number 相等；BigInt(BIG) 只做期望值计算。数字旧存档 8888 应能读回 '8888'；NaN/Infinity/非数字字符串不得污染账本，set 非数字回退 '0'。
  * 改版注意：金币 API 改名/类型变化、存档序列化方式或 HUD 字号策略变了要同步测试；不要用 Number 比较宽松替代字符串精确校验，否则正事就是防的精度 bug 会漏过。
  */
 
-// v7.9 金币精确记账专项：无尽后期大额金币下，小额收支不再被浮点吃掉（毛毛反馈「钱变化的不太一样」）
+// 金币精确记账专项：无尽后期大额金币下，小额收支不被浮点精度吃掉
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -41,14 +41,14 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常并即时打印；NO_INTRO 置真跳过开场，eval 源码后取 window.__T；ok(c,m) 在 c 假时累计 fail。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! 未捕获异常: ' + e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
 // BIG 是用户截图反馈时的真实大额金币，作为回归向量固定下来；以字符串保存避免 JS 数字字面量自身先丢精度。
-var BIG = '8017754859530213000';     /* 毛毛截图里那笔钱 */
+var BIG = '8017754859530213000';     /* 2^53 以上的大额金币回归向量，Number 已无法精确表示 */
 
 // ① 背景对照：Number(BIG) 因尾数精度间隔已大于 200，加 22、减 200 仍等于原数；断言这两件事为真，证明为何不能用 Number，不是验证新代码失败。
 console.log('=== ① 对比：老式 Number 会在这一档吃掉多少 ===');
@@ -133,5 +133,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v7.9 金币精确记账专项全部通过（0 失败）' : '  ❌ v7.9 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

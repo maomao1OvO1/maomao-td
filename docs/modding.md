@@ -1,14 +1,14 @@
 # 《共鸣之塔》改造指南 —— 怎么改、怎么加东西
 
-> **这个游戏是完全开放的。** v8.20 起已移除所有加固：APK 里就是明文 HTML，没有任何加密、没有签名校验。你可以随便改数值、改界面、加塔、加关卡、加敌人、加卡、加机制 —— 改完重新打包就是你的版本，不需要征求任何人同意。
+> **这个游戏是完全开放的。** 自 v8.20 起已移除所有加固：APK 里就是明文 HTML，没有加密、没有签名校验。数值、界面、塔、关卡、敌人、卡与机制都可以自由修改，改完重新打包即成为独立版本，不需要征求任何人同意。
 > 配套文档：[完整游戏设计文档](manual.md)（所有数值与机制的权威说明）。当前版本 v9.22 / versionCode 112（以 [version.json](../version.json) 为准）；旧版本注见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。
 > **APK / 源码包**已外置到 GitHub Releases（仓库不再保存二进制）：APK `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.22/maomao-td-latest.apk` · 源码包 `https://github.com/maomao1OvO1/maomao-td/releases/download/td-v9.22/maomao-td-source.zip`（源码包是 v9.22 快照，当前仓库 `source/src/` 为准）。**APK v9.22 已去掉「返回主站」按钮，网页版保留**；APK 使用新签名（与旧 v9.19 不同，旧版需先卸载；v9.21 与 v9.20 同签名可覆盖）；v9.21 起 targetSdk 36（Android 16），修复 Android 15/16 安装拦截。
 
 ---
 
-## 一、先搞清楚你手里的是什么
+## 一、先搞清楚手里拿到的文件是什么
 
-解包 APK（把 `.apk` 后缀改成 `.zip` 再解开），你会看到：
+解包 APK（把 `.apk` 后缀改成 `.zip` 再解开），可以看到：
 
 ```
 assets/index.html      ← 页面骨架（HTML，引用下面的 css / js）
@@ -21,13 +21,13 @@ assets/js/*.js         ← 逻辑（旧包 21 个；仓库当前 src/ 为 22 个
 
 ### ⭐ 关键：不打包 APK 也能改和玩
 
-因为它是纯 HTML5，**你根本不需要 Android 工具链**：
+因为它是纯 HTML5，**不需要 Android 工具链**：
 
 1. 解包拿到 `assets/` 整个文件夹
 2. 用**任何文本编辑器**打开 `index.html` 改
 3. **直接用浏览器打开 `index.html`** —— 就能玩、就能测
 
-只有当你**想装到手机上变成 APK** 时，才需要下面的打包工具链（见第七节）。
+只有**需要装到手机上变成 APK** 时，才需要下面的打包工具链（见第七节）。
 
 > 💡 在电脑上开发时，推荐用 Chrome 打开，按 F12 开控制台 —— 报错会直接显示，改起来快得多。
 
@@ -158,8 +158,8 @@ slime: { name:'史莱姆', hp:300, speed:0.9, gold:20, color:'#8f8', r:13, fx:'�
 2. **敌人要两处同步**：只在 `ENEMIES` 里加，它不会自己出现在关卡里（见 3.7）。
 3. **别改 `data-mk` / `id=` 这些属性名**：界面的事件绑定靠它们，改了按钮就点不动了。
 4. **存的是 localStorage**：改测试用浏览器开控制台执行 `localStorage.clear()` 就能重置进度。
-5. **体积会变大**：`index.html` 是明文单文件，你自己加的东西直接加上去；但注意别把大图片塞进去（原版全靠纯 CSS 和 Canvas 画，没有图片资源）。
-6. **想自己发版本**：记得改 `var BUILD_CODE`（当前值 110，发新版本时 +1，位置在 `source/src/js/20-book.js`；同时更新 `version.json` 的 `versionCode` 与 APK Release 资产）（游戏内「检查更新」靠它和线上 `https://maomaowang.top/maomao-td/version.json` 比大小）——当然，你要是不用那个功能就无所谓。
+5. **体积会变大**：`index.html` 是明文单文件，自行添加的内容会直接并入；不要把大图片塞进去（原版全靠纯 CSS 和 Canvas 画，没有图片资源）。
+6. **需要自行发版本**：记得改 `var BUILD_CODE`（当前值 110，发新版本时 +1，位置在 `source/src/js/20-book.js`；同时更新 `version.json` 的 `versionCode` 与 APK Release 资产）（游戏内「检查更新」靠它和线上 `https://maomaowang.top/maomao-td/version.json` 比大小）——当然，你要是不用那个功能就无所谓。
 
 ---
 
@@ -214,11 +214,11 @@ aapt2 link -o base.apk -I android.jar --manifest AndroidManifest.xml --java gen 
 javac -encoding UTF-8 -source 8 -target 8 -classpath android.jar -d classes $(find src gen -name "*.java")
 d8 --output . $(find classes -name "*.class")     # 生成 classes.dex
 cd build && zip -q -j unsigned.apk classes.dex
-keytool -genkeypair -keystore my.jks -alias me -keyalg RSA -keysize 2048 -validity 10000   # 你自己的签名
+keytool -genkeypair -keystore my.jks -alias me -keyalg RSA -keysize 2048 -validity 10000   # 自行生成的签名
 apksigner sign --ks my.jks --out 我的共鸣之塔.apk unsigned.apk
 ```
 
-> ⚠️ **签名不同的包不能覆盖安装**：如果你手机上装的是官方版，要先卸载才能装你改的版本。
+> **签名不同的包不能覆盖安装**：手机上装的是官方版时，要先卸载才能安装修改后的版本。
 > （v8.20 已移除签名校验，所以**改完重签一定能启动** —— 不需要和任何内置指纹一致。官方 v9.20 起也换用了新签名，与旧 v9.19 不同；装 v9.20 前若已装旧官方版需先卸载。）
 
 ---
@@ -226,6 +226,6 @@ apksigner sign --ks my.jks --out 我的共鸣之塔.apk unsigned.apk
 ## 八、改完想分享？
 
 完全欢迎。这份文档和游戏源码都以「可自由修改」的方式给出。
-如果做了有意思的版本，欢迎告诉作者 —— 但**没有这个义务**，你想怎么改就怎么改。
+做了有意思的版本可以告诉作者，但**没有这个义务**；修改方式不受限制。
 
 *当前版本以 [version.json](../version.json) 为准（当前 v9.22 / versionCode 112）；旧版本注（v9.16 / versionCode 106）见 [`docs/归档-文档长文.md`](https://github.com/maomao1OvO1/maomao1OvO1.github.io/blob/main/docs/归档-文档长文.md) 第八节。数值权威说明见 [manual.md](manual.md)，有出入时以 `source/src/` 为准。*

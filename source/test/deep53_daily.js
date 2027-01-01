@@ -1,12 +1,12 @@
 /*
- * 文件名沿用 deep53_daily，但前半仍是 v5.9 无尽存档回归：普通关不写无尽档；无尽手动存三塔（元素/实付价）、波次/金币/血量一致且金币存档为精确十进制字符串（v7.9 BigInt 兼容）；自动跑帧、遇 buffOv 可见点第一张卡，直到读到波次≥1 的自动存档；切回普通关再 resumeEndless 恢复三塔、金币/波次一致且 WAVES_TOTAL===999；清档读 null 且无异常。后半是 v9.11 星核误发修复：把 isDaily 置真后走 gameOver 应清为 false；随后普通第 2 关开局/通关 isDaily 保持 false、星核不增。
+ * 前半是 无尽存档回归：普通关不写无尽档；无尽手动存三塔（元素/实付价）、波次/金币/血量一致且金币存档为精确十进制字符串（BigInt 兼容）；自动跑帧、遇 buffOv 可见点第一张卡，直到读到波次≥1 的自动存档；切回普通关再 resumeEndless 恢复三塔、金币/波次一致且 WAVES_TOTAL===999；清档读 null 且无异常。后半是 星核误发回归：把 isDaily 置真后走 gameOver 应清为 false；随后普通第 2 关开局/通关 isDaily 保持 false、星核不增。
  * 运行：node test/deep53_daily.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 localStorage 字典 LS；内存注入 window.__T 导出 startLevel/startEndless/resumeEndless/saveEndless/loadEndlessSave/clearEndlessSave/frame/addTower/setGold/goldText/getS、isDailyNow/setDaily 读写 isDaily、starcoreNow/gameOverFn/levelClearFn 以及 el；注意没有导出 endlessNow，但第⑥段末尾仍调用 T.endlessNow()，会产生 TypeError。脚本不写文件。
- * 判定：ok 累计 fail、末尾 fail>0 才 exit(1)。金币核对 String(sv.gold)===goldText 且续玩用 Number 与金币视图比较；isDaily 场景测试直接改标记模拟状态，不是真实每日挑战流程。因未导出 endlessNow 抛出的异常只会进 errors 数组（该数组在抛错前已被断言为空），后续 fail 仍可能为 0 并退出 0，所以这个测试当前存在漏报，保留原断言并在汇报中说明。
- * 改版注意：存档字段/金币类型/续玩入口或 isDaily 清理路径变化时同步钩子和期望；修复 endlessNow 钩子或移动错误断言属于代码改动，本轮不改，不能为了让输出全绿隐藏异常。
+ * 判定：ok 累计 fail、末尾 fail>0 才 exit(1)。金币核对 String(sv.gold)===goldText 且续玩用 Number 与金币视图比较；isDaily 场景测试直接改标记模拟状态，不是真实每日挑战流程。因未导出 endlessNow 抛出的异常只会进 errors 数组（该数组在抛错前已被断言为空），后续 fail 仍可能为 0 并退出 0，所以这个测试当前存在漏报，保留断言并在报告中说明。
+ * 改版注意：存档字段/金币类型/续玩入口或 isDaily 清理路径变化时同步钩子和期望；修复 endlessNow 钩子或移动错误断言属于代码改动，保持不改，不能为了让输出全绿隐藏异常。
  */
 
-// v5.9 无尽存档验证：自动存 / 手动存 / 续玩恢复 / 非无尽不存
+// 无尽存档验证：自动存 / 手动存 / 续玩恢复 / 非无尽不存
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -61,7 +61,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 // 登记异步未捕获异常（消息+栈首行）；global.NO_INTRO=true（保留原注释：跳过关卡开幕弹层，避免被暂停），eval 源码后取 window.__T；fail 与 ok(c,msg) 在顶层，CLK=3e7 初始帧时钟。
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -75,7 +75,7 @@ T.addTower(2, 2, 'fire');
 T.saveEndless();
 ok(T.loadEndlessSave() === null, '普通关卡不会产生无尽存档');
 
-// ② 手动存：清旧档后 startEndless、setGold(9999)，在 (2,2)/(2,3)/(3,3) 建火冰雷三塔并 saveEndless，读 sv 应有三塔。保留原 v7.9 注释：金币已改 BigInt 精确记账，JSON 不支持 BigInt 所以存十进制字符串；先 Number(sv.gold) 验可解析且 >0，并验 sv.wave≥1、typeof sv.hp==='number'；再用 String(sv.gold)===T.goldText() 严格核对精确账本一致。首两塔 .e 应为 fire/ice，首塔 paid（实付价）>0。
+// ② 手动存：清旧档后 startEndless、setGold(9999)，在 (2,2)/(2,3)/(3,3) 建火冰雷三塔并 saveEndless，读 sv 应有三塔。保留原 注释：金币已改 BigInt 精确记账，JSON 不支持 BigInt 所以存十进制字符串；先 Number(sv.gold) 验可解析且 >0，并验 sv.wave≥1、typeof sv.hp==='number'；再用 String(sv.gold)===T.goldText() 严格核对精确账本一致。首两塔 .e 应为 fire/ice，首塔 paid（实付价）>0。
 console.log('=== ② 无尽模式手动存档 ===');
 T.clearEndlessSave();
 T.startEndless(); T.setGold(9999);
@@ -83,7 +83,7 @@ T.addTower(2, 2, 'fire'); T.addTower(2, 3, 'ice'); T.addTower(3, 3, 'thunder');
 T.saveEndless();
 var sv = T.loadEndlessSave();
 ok(sv && sv.towers && sv.towers.length === 3, '存档记录了 3 座塔（' + (sv ? sv.towers.length : 0) + '）');
-/* v7.9：金币改 BigInt 精确记账 → 存档里是十进制字符串（JSON 不支持 BigInt），按数值校验 */
+/* 金币改 BigInt 精确记账 → 存档里是十进制字符串（JSON 不支持 BigInt），按数值校验 */
 var svGold = Number(sv.gold);
 ok(sv.wave >= 1 && !isNaN(svGold) && svGold > 0 && typeof sv.hp === 'number',
    '记录了波次/金币/血量（第 ' + sv.wave + ' 波 · ' + sv.gold + ' 金 · ' + sv.hp + ' 血）');
@@ -131,7 +131,7 @@ console.log('');
 console.log(fail === 0 ? '  ✅✅ v5.9 无尽存档验证全部通过（0 失败）' : '  ❌ v5.9 无尽存档 ' + fail + ' 项失败');
 
 console.log('');
-// v9.11 追加段（前面的 errors 检查已结束）：先测试辅助 isDailyNow/setDaily 可读写、#startOv 可取作环境就绪。场景 startLevel(0,false,true) 后 setDaily(true) 手工模拟“正在每日挑战”，确认 true；记 _starBefore（未使用）后 gameOverFn()，要求 isDailyNow()===false（v9.11 修复前失败结算后残留 true，会让之后普通关被误当每日而误发星核）。
+// 追加段（前面的 errors 检查已结束）：先测试辅助 isDailyNow/setDaily 可读写、#startOv 可取作环境就绪。场景 startLevel(0,false,true) 后 setDaily(true) 手工模拟“正在每日挑战”，确认 true；记 _starBefore（未使用）后 gameOverFn()，要求 isDailyNow()===false（修复前失败结算后残留 true，会让之后普通关被误当每日而误发星核）。
 console.log('=== v9.11 星核误发修复（isDaily 状态泄漏）===');
 ok(typeof T.setDaily === 'function' && typeof T.isDailyNow === 'function', '测试可读写 isDaily 标记');
 ok(T.el('startOv') !== undefined, '环境就绪');
@@ -159,5 +159,5 @@ ok(T.endlessNow() === false, '普通关卡 endless = false（无尽标记不跨�
 console.log('');
 console.log(fail === 0 ? '✅✅ v9.11 星核误发修复验证通过（0 失败）' : '❌❌ 共 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

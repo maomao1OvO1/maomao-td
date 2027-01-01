@@ -1,12 +1,12 @@
 /*
- * v4.1 专项：无尽模式（不弹通关结算、波次越过 WAVES_TOTAL 仍继续、死亡按历史最高写 td_endless_best 并显示结算行、解锁与动态选关入口）和三星评价（按剩余血量阈值 MAXHP=20 给 3/2/1 星、★ 字符串、历史最好星数不被低星覆盖、本次星数单独显示）；另含旧存档兼容（TD_OLD_SAVE 环境变量注入不含 stars 字段的 td_prog，读档兜底不崩且保留原有进度）。
+ * 专项：无尽模式（不弹通关结算、波次越过 WAVES_TOTAL 仍继续、死亡按历史最高写 td_endless_best 并显示结算行、解锁与动态选关入口）和三星评价（按剩余血量阈值 MAXHP=20 给 3/2/1 星、★ 字符串、历史最好星数不被低星覆盖、当次星数单独显示）；另含旧存档兼容（TD_OLD_SAVE 环境变量注入不含 stars 字段的 td_prog，读档兜底不崩且保留原有进度）。
  * 运行：node test/deep6_a4.js game.html（process.argv[2] 为已构建单文件 HTML，必需）；旧存档分支：设置环境变量 TD_OLD_SAVE=1 后再跑，例如 PowerShell 先 $env:TD_OLD_SAVE='1'（该轮会少跑常规新档的占位断言）。
  * 依赖：仅 Node 内置 fs、process.env、内存 LS 假 localStorage 与文件内假 DOM/Canvas；内存注入 window.__T 暴露 startLevel/startEndless/frame/addTower/showLevels/levelClear/gameOver/starsForHp/starStr/endlessUnlocked/saveEndlessBest、setWave/setHp 与测试辅助 forceWaveDone（清空敌人/队列并设波次激活以快进波次结算）、getS/setGold、LEVELS、el，不写文件也不读真实浏览器存储。
  * 判定：ok 累计 fail，末尾只打印总结、没有非零退出分支；血量 20/18→3 星、17/12→2 星、11/1→1 星；第 998/999 波无尽不能显示 clearOv 而要弹 buffOv；历史最高 1000 不被 5 覆盖；普通关仍按 WAVES_TOTAL=10 结算；全程异步异常为 0。
  * 改版注意：星级阈值、无尽波数标记 999、选关节点结构（LEVELS+无尽+每日共 +2 个节点）、LS 存档键/结构变化时同步更新测试；不能为了过测放宽历史最高校验或改写 LS 里的 td_prog。
  */
 
-// deep6_a4.js —— v4.1 补丁专项：① 无尽模式（不结算/记录最高波次）② 三星评价
+// deep6_a4.js —— 补丁专项：① 无尽模式（不结算/记录最高波次）② 三星评价
 // 用法: node test/deep6_a4.js <被测html>
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -69,7 +69,7 @@ global.alert = function(){};
 // 未捕获异步异常既入 errors 数组又立即打印，防静默跳过波次回调里的错误。
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); console.log('!!! 未捕获异常: ' + e.message + ' @ ' + (e.stack||'').split('\n')[1]); });
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；var T、fail、ok(c,msg) 在全局脚本作用域。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -93,7 +93,7 @@ if (process.env.TD_OLD_SAVE){
 var CLK = 2e6;
 function step(n){ for (var i = 0; i < n; i++){ CLK += 50; T.frame(CLK); } }   // 50ms/帧：dt 取上限 0.05，便于快进 waveBreak
 
-// ① 星级规则：starsForHp(20/18)=3、17/12=2、11/1=1（边界按当前 MAXHP=20 百分段），starStr 3→★★★、2→★★☆、1→★☆☆。随后第 1 关补 99999 金币轮换四元素铺 20 座塔，再把波次设为 WAVES_TOTAL、血量 18 调 levelClear()（直接触发结算，不是实战打完）；要求 prog.stars[0]===3 且 #clearStars 文案 ★★★、#clearInfo 含「通关」。再以 11 血同关 levelClear，历史最好仍 3，但本次显示 ★☆☆，非新纪录提示需含“历史最好 3”。新开第 2 关 14 血→2 星、第 3 关 3 血→1 星；最后检查内存 LS['td_prog'] 的 stars['0']===3 已持久化。
+// ① 星级规则：starsForHp(20/18)=3、17/12=2、11/1=1（边界按当前 MAXHP=20 百分段），starStr 3→★★★、2→★★☆、1→★☆☆。随后第 1 关补 99999 金币轮换四元素铺 20 座塔，再把波次设为 WAVES_TOTAL、血量 18 调 levelClear()（直接触发结算，不是实战打完）；要求 prog.stars[0]===3 且 #clearStars 文案 ★★★、#clearInfo 含「通关」。再以 11 血同关 levelClear，历史最好仍 3，但当次显示 ★☆☆，非新纪录提示需含“历史最好 3”。新开第 2 关 14 血→2 星、第 3 关 3 血→1 星；最后检查内存 LS['td_prog'] 的 stars['0']===3 已持久化。
 console.log('=== ① 三星评价：按剩余血量判定（MAXHP=20） ===');
 ok(T.starsForHp(20) === 3 && T.starsForHp(18) === 3, '血量 20/18 → 3 星');
 ok(T.starsForHp(17) === 2 && T.starsForHp(12) === 2, '血量 17/12 → 2 星');
@@ -122,7 +122,7 @@ T.startLevel(2); T.setHp(3); T.levelClear();
 ok(T.getS().prog.stars[2] === 1, '第 3 关血量 3 → 1 星');
 ok(LS['td_prog'] && JSON.parse(LS['td_prog']).stars && JSON.parse(LS['td_prog']).stars['0'] === 3, '星数已写入 td_prog 存档');
 
-// ② 无尽解锁与入口：startLevel(0) 后 endlessUnlocked()===true（前面已经通关过第 1 关），showLevels() 后节点数仍为 LEVELS.length+2；因为 v8.4 的无尽按钮是动态创建的，用两层 forEach 遍历 #lvList 的 children 找 id==='endlessBtn' 的孙子节点 ebtn（找不到则下面属性访问会暴露）。要求 ebtn.textContent==='♾'、style.cssText 含 255,200,90（金色高亮），其外层节点第三个子文案匹配 /无尽模式/；模拟点击后 endless===true、WAVES_TOTAL===999、lvIndex===0、wave===1，顶栏 #lvName 文案为 '♾ 无尽'。
+// ② 无尽解锁与入口：startLevel(0) 后 endlessUnlocked()===true（前面已经通关过第 1 关），showLevels() 后节点数仍为 LEVELS.length+2；因为 的无尽按钮是动态创建的，用两层 forEach 遍历 #lvList 的 children 找 id==='endlessBtn' 的孙子节点 ebtn（找不到则下面属性访问会暴露）。要求 ebtn.textContent==='♾'、style.cssText 含 255,200,90（金色高亮），其外层节点第三个子文案匹配 /无尽模式/；模拟点击后 endless===true、WAVES_TOTAL===999、lvIndex===0、wave===1，顶栏 #lvName 文案为 '♾ 无尽'。
 console.log('=== ② 无尽模式：解锁条件 + 入口 ===');
 T.startLevel(0);
 ok(T.endlessUnlocked() === true, '通关过第 1 关后 endlessUnlocked() = true');
@@ -130,7 +130,7 @@ T.showLevels();
 var wrap = T.el('lvList');
 var nodeCount = wrap.children.filter(function(c){ return c.children && c.children.length >= 4; }).length;
 ok(nodeCount === T.LEVELS.length + 2, '选关地图 = ' + T.LEVELS.length + ' 个关卡 + 无尽 + 每日挑战（共 ' + nodeCount + ' 个节点）');
-var ebtn = null;                       /* v8.4：无尽节点是动态创建的，按 id 遍历找 */
+var ebtn = null;                       /* 无尽节点是动态创建的，按 id 遍历找 */
 wrap.children.forEach(function(c){ if (c.children && c.children.length) c.children.forEach(function(g){ if (g && g.id === 'endlessBtn') ebtn = g; }); });
 ok(!!ebtn && String(ebtn.textContent) === '♾', '无尽节点图标：' + (ebtn ? ebtn.textContent : '未找到'));
 ok(String(ebtn.style.cssText).indexOf('255,200,90') >= 0, '解锁后为金色高亮样式（暗色科幻风）');

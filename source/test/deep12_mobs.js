@@ -1,12 +1,12 @@
 /*
- * v5.5 新怪物专项（医疗兵 healer / 分裂虫 splitter / 自爆兵 bomber / 精英队长 elite / 重装冲锋 charger）：① spawnEnemy 生成后血量/速度符合当前波次成长公式、颜色/半径/金币与表一致、特性标记 heal/split/bomb/aura/charge 为 true；重装冲锋护甲 0.5、精英 dblGold、分裂虫 split、幼体基础血是母体 1/3、ENEMIES 全部有 name/hp/speed/gold/color/r。② 医疗兵 5 秒内治疗 1.2 格内残血怪（增幅 2%~40% 最大血之间；5.6 起爆发+光环持续），6 格外的怪与医疗兵自身不回血，初始 healT 3.0，按 4×1 秒 dt 累计仍触发一次。③ 分裂虫 hp 置 0 跑 2 帧后消失、多出 2 只幼体（约母体 1/3 血、更快 >1.5 倍、继承路径进度 done 误差 <6 格）且无遍历异常。④ 自爆兵到终点扣 2 血、普通怪 1 血；半程不冲刺、75% 进度进入冲刺且位移倍率 2.2±0.05。⑤ 精英 1.5 格内友军 auraF=1.3，范围外/精英自己不享受，移走光环源后增速前后比≈1.3±0.05，两个精英重叠仍 1.3（只取最强、不叠加）；击杀精英掉双倍金币；⑥ 重装冲锋被减速时 cd 到点起冲 1.5 秒，速度×1.8 且无视 0.2 减速（总倍率≈9），slowF 字段仍保留；10 秒左右周期冲锋至少 2 次、单次约 1.5±0.06 秒、结束后冷却 3.5±0.02。⑦ 1–4 波 waveComp 与冻结的旧公式 oldComp JSON 逐字段一致、无新怪；1..LEVELS.length 每关全部波次都出现五种新怪，5/6/7/8/9 波分别首见 healer/splitter/bomber/elite/charger；w20 总数 <w10×2.6。⑧ 第 1 关 2 倍速铺 24 塔自动选卡长跑（最多 40000 帧/7 张卡），cards≥6、实战真刷到 healer/splitter/bomber、全程无异常。
+ * 新怪物专项（医疗兵 healer / 分裂虫 splitter / 自爆兵 bomber / 精英队长 elite / 重装冲锋 charger）：① spawnEnemy 生成后血量/速度符合当前波次成长公式、颜色/半径/金币与表一致、特性标记 heal/split/bomb/aura/charge 为 true；重装冲锋护甲 0.5、精英 dblGold、分裂虫 split、幼体基础血是母体 1/3、ENEMIES 全部有 name/hp/speed/gold/color/r。② 医疗兵 5 秒内治疗 1.2 格内残血怪（增幅 2%~40% 最大血之间；5.6 起爆发+光环持续），6 格外的怪与医疗兵自身不回血，初始 healT 3.0，按 4×1 秒 dt 累计仍触发一次。③ 分裂虫 hp 置 0 跑 2 帧后消失、多出 2 只幼体（约母体 1/3 血、更快 >1.5 倍、继承路径进度 done 误差 <6 格）且无遍历异常。④ 自爆兵到终点扣 2 血、普通怪 1 血；半程不冲刺、75% 进度进入冲刺且位移倍率 2.2±0.05。⑤ 精英 1.5 格内友军 auraF=1.3，范围外/精英自己不享受，移走光环源后增速前后比≈1.3±0.05，两个精英重叠仍 1.3（只取最强、不叠加）；击杀精英掉双倍金币；⑥ 重装冲锋被减速时 cd 到点起冲 1.5 秒，速度×1.8 且无视 0.2 减速（总倍率≈9），slowF 字段仍保留；10 秒左右周期冲锋至少 2 次、单次约 1.5±0.06 秒、结束后冷却 3.5±0.02。⑦ 1–4 波 waveComp 与冻结的旧公式 oldComp JSON 逐字段一致、无新怪；1..LEVELS.length 每关全部波次都出现五种新怪，5/6/7/8/9 波分别首见 healer/splitter/bomber/elite/charger；w20 总数 <w10×2.6。⑧ 第 1 关 2 倍速铺 24 塔自动选卡长跑（最多 40000 帧/7 张卡），cards≥6、实战真刷到 healer/splitter/bomber、全程无异常。
  * 运行：node test/deep12_mobs.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；内存注入 window.__T 导出 startLevel/frame/spawnEnemy/addTower/waveComp/updateMobSkills（固定 dt 直接调怪物技能，可不走 frame）/updateEnemies、ENEMIES/LEVELS/pathLenToWp、setGold/setHp/getHP/setWave、cell() 取 CELL、getS（金币/血/波/敌塔/击杀/运行/总波数/关卡索引）与 el，不写文件。
  * 判定：ok 累计 fail，末尾用 process.exitCode=fail===0?0:1（原注释：不用 process.exit，避免管道截断未刷 stdout）。数值成长用严格 1e-6 浮点等价、冲锋/光环/冲刺用比例容差 0.05/0.3/0.06；clean(w) 开普通第 1 关、金币 0、血量 20，并把 wave 设 w 隔离测试。阶段序号重复（如 ④b/⑤b）是原脚本结构，非遗漏。
  * 改版注意：新增怪会改变波次组成与前期公式，先核真实设计再更新 oldComp/成长式/时间阈值；不要为让测试过去掉“前期不放新怪”“光环不叠加”“精英双倍金币”等断言。
  */
 
-// v5.5 新增 5 种怪物专项验证：医疗兵 / 分裂虫 / 自爆兵 / 精英队长 / 重装冲锋
+// 新增 5 种怪物专项验证：医疗兵 / 分裂虫 / 自爆兵 / 精英队长 / 重装冲锋
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -62,7 +62,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' ::  ' + (e.stack||'').split('\n')[1]); });
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；取 window.__T，fail/ok(c,msg) 在顶层定义，失败累计。CLK 从 3e7 起，step(n) 每帧 +16.7ms 调 T.frame(CLK)（参数 n 为帧数，无返回值）。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -104,7 +104,7 @@ var structOk = Object.keys(T.ENEMIES).every(function(k){
 });
 ok(structOk, 'ENEMIES 全部条目结构统一（name/hp/speed/gold/color/r）→ 图鉴可自动生成');
 
-// ② 医疗：clean(0) 开第 1 关，spawn healer + normal + normal 取最后三只 H/V/FAR；H 放 (300,300) 速 0，V 放 1.2 格右 (300+CELL×1.2,300)，FAR 放 6 格右；V 与 FAR 都设成 50% 血，记治疗前；H.healT 初值 healT0（注释 v5.6 为 3.0 秒）。调用 step(300)（约 5 秒，首次治疗在 4 秒）后：V.hp>vBefore；增量占 maxhp 比例 >2% 且 <40%（5.6 起爆发 15% 与光环持续回血合计，范围宽）；FAR 血量差 <1e-6 未受治；医疗兵自身 H.hp===maxhp 不回血；healT0===3.0。再把 V 设 30% 后连续四次 updateMobSkills(1.0)（固定 dt 直接推进），血量仍要严格增加，证明计时按 dt 累加，不只每帧调用一次才生效。
+// ② 医疗：clean(0) 开第 1 关，spawn healer + normal + normal 取最后三只 H/V/FAR；H 放 (300,300) 速 0，V 放 1.2 格右 (300+CELL×1.2,300)，FAR 放 6 格右；V 与 FAR 都设成 50% 血，记治疗前；H.healT 初值 healT0（注释 为 3.0 秒）。调用 step(300)（约 5 秒，首次治疗在 4 秒）后：V.hp>vBefore；增量占 maxhp 比例 >2% 且 <40%（5.6 起爆发 15% 与光环持续回血合计，范围宽）；FAR 血量差 <1e-6 未受治；医疗兵自身 H.hp===maxhp 不回血；healT0===3.0。再把 V 设 30% 后连续四次 updateMobSkills(1.0)（固定 dt 直接推进），血量仍要严格增加，证明计时按 dt 累加，不只每帧调用一次才生效。
 console.log('=== ② 医疗兵真的治疗附近怪（半径 2 格内，各自 8% 最大血）===');
 clean(0);
 T.spawnEnemy('healer'); T.spawnEnemy('normal'); T.spawnEnemy('normal');

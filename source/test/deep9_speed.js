@@ -1,12 +1,12 @@
 /*
- * v5.3 倍速档位专项：普通关卡只允许 1x/2x 循环；无尽模式点速度为 1→2→5→10→100→1；对比 1x 与 100x 下 5 帧推进的游戏时间是否近似倍率；100x 下建塔后生成 12 只 normal，要求 90 帧内击杀 ≥6，确认子步推进不丢开火/命中判定。
+ * 倍速档位专项：普通关卡只允许 1x/2x 循环；无尽模式点速度为 1→2→5→10→100→1；对比 1x 与 100x 下 5 帧推进的游戏时间是否近似倍率；100x 下建塔后生成 12 只 normal，要求 90 帧内击杀 ≥6，确认子步推进不丢开火/命中判定。
  * 运行：node test/deep9_speed.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与文件内假 DOM/Canvas；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower/spawnEnemy、setGold、speed 读 speedMul、time 读 gameT、getS 状态和 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 时 process.exit(1)。倍速用严格序列 '2,5,10,100,1'；1x 5 帧推进需在 0.06–0.12 秒（约 5×16.7ms 的窗口）且 100x 的推进 g100>g1×50（不要求精确 100 倍，留出上限/帧率误差）；击杀下限 ≥6/12。
  * 改版注意：若倍速档位、关卡默认移速/时间步长、塔平衡或按钮文案改变，应按设计复核阈值；不能放宽成宽松范围或直接改 gameT 来让测试过。
  */
 
-// v5.3 倍速档位验证：无尽模式 1/2/5/10/100x，子步推进不丢判定
+// 倍速档位验证：无尽模式 1/2/5/10/100x，子步推进不丢判定
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -60,7 +60,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 保留原注释：置 NO_INTRO 跳过开场弹层，防止还没测就暂停。eval(code) 执行源码后取 window.__T；加载错会直接暴露。
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 // fail 计失败断言，ok(c,msg) 打印 ✅/❌ 且 c 假时 fail++；CLK 从 2e7ms 起，step(n) 每次加 16.7ms 并 T.frame；clickSpeed() 对 #speedBtn 派发 click 事件，走真实按钮处理逻辑。
@@ -118,5 +118,5 @@ if (errors.length) errors.forEach(function(x){ console.log('     ' + x); });
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v5.3 倍速档位验证全部通过（0 失败）' : '  ❌ v5.3 倍速档位 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

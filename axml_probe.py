@@ -3,7 +3,7 @@
 # 运行方式：python axml_probe.py <APK 路径>；路径由 sys.argv[1] 传入（相对当前 cwd），没有默认文件，不接收其它选项。
 # 工作方式：zipfile 只读打开 APK → 读其中的 AndroidManifest.xml（Android 编译后的二进制 AXML，不是普通 XML）→
 # 解析字符串池和 START_TAG 的属性 → 打印 manifest 的 package/versionCode/versionName 与 uses-sdk 的 minSdk/targetSdk。
-# 脚本不写 APK、不改 manifest，也没有显式 close（依赖进程退出）；本任务只读源码加中文注释，不运行它去扫描任何 APK。
+# 脚本只读 APK、不修改文件，也没有显式 close（依赖进程退出）；缺少参数或 manifest 缺失时异常直接抛出。
 import zipfile, struct, sys
 
 def parse_axml(data):

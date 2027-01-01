@@ -1,26 +1,11 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 01-base.css —— 基础样式：布局骨架 / 主题色 / 顶部 HUD / 战场 / 各类弹层
- *
- * 来源：game.html 第 65-494 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：独立样式表，由 index.html 按序号引入
- *
- * 【构建与加载】本文件是四个本地样式表中的第一个，由 src/index.html 用 link 按序引入；
- *   build.js 按 CSS 数组顺序读入、strip() 去掉本头部块注释后，拼进 game.html 的单个内联 style。
- *   因此文件必须以块注释开头，头注释之后的普通规则注释会保留到产物。要改游戏请改本文件后重建
- *   产物，不要直接编辑构建出的 game.html。
- * 【主题】这是纯深色固定配色，没有亮/暗主题切换，也没有全站 --mm-* 变量或亮色媒体查询。
- *   主要固定色：深蓝黑底 #070a12、正文 #dfe8f5、信息蓝 #9fc4f0/#8fb4dc、金色 #ffd76a、
- *   增益绿 #7cf5c0、危险红 #ff9a8a、亮白 #FBF9FE。04-pixel.css 最后加载，用一套紫色变量加
- *   !important 覆盖本文件的许多颜色、圆角与阴影；改这里时要对照它，别以为只改一处就生效。
- * 【布局】#wrap 固定铺满视口，用 flex 竖排：#top 顶部 HUD → 文档流中的 #waveInfo /
- *   #tutBar（它们的显隐与样式由 index.html 行内 style 给）→ #canvasWrap 占满剩余高度。
- *   网格边长、画布像素尺寸、面板坐标都由 JS 计算，CSS 只给容器尺寸、定位上下文和外观。
- * 【低画质】低画质由 JS 的 LOWFX 开关控制，只让 canvas 绘制时的发光半径归零；本文件没有低画质
- *   专用选择器，DOM 面板的描边、阴影和过渡照常存在。不要为了低画质改动或删掉这里的定位规则。
- * 【层叠】#sideWin（z-index:22）< #sel 建塔面板（30）< .ov 全屏弹层（50）；04-pixel.css 里
- *   #hintLine 是 70（只在游戏内短暂出现）。#tip 在 #canvasWrap 内未设 z-index，层级低于上述浮层。
- *   手机横屏/小屏的压缩在 02-responsive.css，主界面的动效与 640px 高的压缩在 03-home.css。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 01-base.css —— 基础样式：整页重置、深色配色、顶部 HUD、战场容器与各类弹层布局。
+ * 加载：src/index.html 按 01→04 顺序用 link 引入，build.js 同样按此顺序内联进 game.html 的 <style>。
+ * 主题：固定深色（深蓝黑底 #070a12、正文 #dfe8f5、金色 #ffd76a、增益绿 #7cf5c0、危险红 #ff9a8a），无亮暗主题切换。
+ * 层叠：04-pixel.css 最后加载并用紫色变量与 !important 覆盖本文件许多颜色、圆角与阴影；改这里要同时核对它。
+ * 布局：#wrap 铺满视口并竖排 #top → #waveInfo/#tutBar → #canvasWrap；网格与面板坐标由 JS 计算，CSS 只给尺寸和定位上下文。
+ * 层级：#sideWin（z-index:22）< #sel 建塔面板（30）< .ov 全屏弹层（50）；#hintLine 在 04-pixel.css 里是 70。
+ * 注意：低画质 LOWFX 只影响 canvas 发光，不改这里的定位规则；文件头会被 build.js 的 strip() 去掉，正文注释保留进产物。
+ */
 
 /* 区块：全局重置（作用于整页，包括 JS 动态创建的节点） */
 /* 清掉浏览器默认外边距/内边距；border-box 让 width/height 包含边框与内边距，面板宽 100% 时不易撑破。
@@ -44,7 +29,7 @@ html,body {
   color:#dfe8f5;
   font-family:-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif;
 }
-/* 战场画布：禁止浏览器的默认手势（2026-09-15 加）。
+/* 战场画布：禁止浏览器的默认手势。
  * 不加的话，手指在画布上拖动会被当成「滚动 / 下拉刷新」，建塔与拖拽操作可能被吞掉；
  * 只加在画布上（不加到 body），页面其它区域的正常滚动不受影响。 */
 /* 补充：touch-action:none 让浏览器把触摸手势交给游戏脚本处理；不要删。 */
@@ -67,7 +52,7 @@ canvas {
    左右内边距用 calc(10px + env(safe-area-inset-*,0px))，在刘海/挖孔屏上躲开安全区，旧浏览器不支持
    env 时用逗号后的 0px 兜底；背景是上亮下暗的深蓝半透明渐变，1px 蓝调下边线与下方条带分界。
    各子元素的字体、圆角等细节由 .stat 或 index.html 行内 style 给；此区块不受低画质影响。 */
-/* v8.23 适配：HUD 两侧躲开刘海/挖孔（横屏时刘海可能在左也可能在右，所以两边都要留）*/ #top {
+/* 适配：HUD 两侧躲开刘海/挖孔（横屏时刘海可能在左也可能在右，所以两边都要留）*/ #top {
   flex:0 0 auto;
   display:flex;
   align-items:center;
@@ -81,7 +66,7 @@ canvas {
 /* 区块：文字详略（body.brief，由 04-towers.js 的 applyUiBrief() 随设置切换；15-settings.js 把 brief 存进
    localStorage 的 td_settings）。.udesc 是 JS 生成的面板说明文字，很多带行内 display:block，
    所以这里必须 !important 才能盖过行内样式把说明隐藏；简易模式只隐藏视觉文字，不改数据与点击区域。 */
-/* v8.14 文字详略：所有文本面板共用的「简易模式」——被标记 .udesc 的说明文字在简易模式下隐藏 */ body.brief .udesc {
+/* 文字详略：所有文本面板共用的「简易模式」——被标记 .udesc 的说明文字在简易模式下隐藏 */ body.brief .udesc {
   display:none !important;
 }
 /* 顶部 HUD 的小胶囊（金币 / 波次 / 地图名 / 天气），b 里的数字用等宽数字避免跳动 */
@@ -147,8 +132,7 @@ canvas {
   width:100%;
   height:100%;
 }
-/* 旧版底部建塔栏样式：现版本建塔改由 #sel 面板承担，页面已无元素引用（保留未删）*/
-/* 区块：旧版底部建塔栏（#bottom、#towers、.tw 系列；现由 #sel 代替，当前 DOM 没有这些元素）。
+/* 区块：历史底部建塔栏（#bottom、#towers、.tw 系列；现由 #sel 代替，当前 DOM 没有这些元素）。
    以下规则是历史样式，保留未删，不要当成现用界面来调；若以后复用，#bottom 是底部渐变条，
    #towers 横排居中，它们都排在 #wrap 的 flex 列中，不参与当前页面显示。 */
 #bottom {
@@ -162,8 +146,7 @@ canvas {
   gap:8px;
   justify-content:center;
 }
-/* 旧版塔按钮样式（同上：当前界面无引用）*/
-/* 旧 .tw 塔按钮：position:relative 给绝对定位的 .badge 做基准；按下时 scale(.95)；
+/* 历史 .tw 塔按钮样式（当前界面无引用）：position:relative 给绝对定位的 .badge 做基准；按下时 scale(.95)；
    .tw.sel 选中态用 inset 白色内描边 + 蓝色外发光；.tw.dis 用 opacity:.42 表示不可选；
    下方 .ic（图标 22px）、.nm（名字 11px）、.pc（金色造价、tabular-nums 等宽数字）是它的子项。 */
 .tw {
@@ -215,8 +198,8 @@ canvas {
   color:#20180a;
   font-weight:700;
 }
-/* ===== v8.18 左侧常驻信息栏 =====
-     毛毛：「选的那个卡片和 debuff 你都列出来，有什么加成有什么 debuff 写到左边」
+/* ===== 左侧常驻信息栏 =====
+     列出本局已得强化卡、天气影响、全局加成、减益与已激活套装。
      默认**折叠**成一条窄图标带（几乎不挡战场），点一下才铺开详情；
      容器整体 pointer-events:none，只有图标带与面板本身可点 → 战场点击不受影响。 */ #sideWin {
   position:absolute;
@@ -573,7 +556,7 @@ h1 {
 }
 
 
-/* ===== v9.22：手机竖屏全屏横屏引导层（#rotateOv；由 01-core.js 的 syncRotateOverlay() 开关）===== */
+/* ===== 手机竖屏全屏横屏引导层（#rotateOv；由 01-core.js 的 syncRotateOverlay() 开关）===== */
 /* 仅在触摸/手机设备且竖屏时由 JS 移除 hidden 并给 body 加 .rot-locked；桌面窄窗口永不触发。 */
 #rotateOv {
   position:fixed; inset:0; z-index:100;

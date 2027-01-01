@@ -1,12 +1,12 @@
 /*
- * v8.0 无尽改造专项：① 敌人血量每波×1.09 的缓慢不封顶曲线（旧版 105 波后冻结；150/105 比值应接近 1.09^45 误差<2%，正式关卡 1 波仍 72×首关 diff）；② 无尽契约 PACT：每 5 波三选一、必选（隐藏跳过），点选立即改倍率并记 taken；血×2/护甲+0.12/数量×1.25 真进敌人；③ 双 BOSS（10 波 1 只、20/40 波 2 只、8 波没有）、悬赏契约 bossEvery=8 提前到 8/16/24 波；盗金贼 12 波起登场且后期更多；④ 盗金贼偷金并击杀吐回，账本仍是精确字符串；⑤ 无尽结束写冲波评分 td_endless_score（>42000）并只保留最高；⑥ 普通/无尽重开清空契约；普通关卡不弹契约且开局仍 20 血/154 金；全程无异常。
+ * 无尽改造专项：① 敌人血量每波×1.09 的缓慢不封顶曲线（旧版 105 波后冻结；150/105 比值应接近 1.09^45 误差<2%，正式关卡 1 波仍 72×首关 diff）；② 无尽契约 PACT：每 5 波三选一、必选（隐藏跳过），点选立即改倍率并记 taken；血×2/护甲+0.12/数量×1.25 真进敌人；③ 双 BOSS（10 波 1 只、20/40 波 2 只、8 波没有）、悬赏契约 bossEvery=8 提前到 8/16/24 波；盗金贼 12 波起登场且后期更多；④ 盗金贼偷金并击杀吐回，账本仍是精确字符串；⑤ 无尽结束写冲波评分 td_endless_score（>42000）并只保留最高；⑥ 普通/无尽重开清空契约；普通关卡不弹契约且开局仍 20 血/154 金；全程无异常。
  * 运行：node test/deep25_endless_v8.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs、自带假 DOM/Canvas、内存 localStorage LS；内存注入 window.__T 导出 startLevel/startEndless/frame/spawnEnemy/killEnemy/updateMobSkills/waveComp/gameOver/showPactChoices/showBuffChoices/pactReset/goldText、getPACT() 取 PACT 对象（可直接改倍率做受控实验）、setWave/setGold（走 goldSet）、clearE、addTower、getS、el、LEVELS/ELEMS/ENEMIES，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。所有倍率为近似容差（血比 0.01、护甲 1e-6、期望血量比 2%），其余多为严格值/文本匹配；波次曲线 1.09 的幂、BOSS 每 10/8 波、盗金贼 12 波起是当前平衡设计。
  * 改版注意：数值曲线或契约规则变更要按设计复核并更新期望；不要调宽 2% 容差或删“不覆盖低分/不清契约”断言掩盖真实 bug。
  */
 
-// v8.0 无尽改造专项：血量曲线不封顶 / 无尽契约 / 双BOSS / 盗金贼 / 冲波评分
+// 无尽改造专项：血量曲线不封顶 / 无尽契约 / 双BOSS / 盗金贼 / 冲波评分
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -43,7 +43,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常并即时打印；置 NO_INTRO 跳过开场，eval 后取 T；ok(c,m) 在 c 假时累计 fail。hpAt(w,type) 会把 wave 设 w、清空敌人、spawn 指定类型（缺省 normal），返回首只敌人 maxhp（没有敌返回 0）；它只检测生成瞬间血量，不推进帧。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -175,5 +175,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.0 无尽改造专项全部通过（0 失败）' : '  ❌ v8.0 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

@@ -1,48 +1,16 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 20-book.js —— 图鉴与选关：怪物/炮塔/共鸣/强化卡/体系/资料，以及关卡地图
- *
- * 来源：game.html 第 6130-7229 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- * ══════════════════════════════════════════════════════════════════════════ */
-
-/* 【模块说明（补充）】
- * 用途：名字叫 book，实际是很大的「界面与流程合集」：① 八页图鉴（怪物、炮塔、共鸣、强化卡、
- * 体系、资料、天气、成就）及选关地图节点；② 版本检查、更新下载与支持作者入口；③ 教学关
- * 配置、开局与 v9.9 弱指引（旧任务步骤/任务推进代码已删除）；④ resetRunState/startLevel/startTutorial 的通用
- * 开局重置；⑤ 无尽战局的本地存档、续玩、最佳纪录及星核；⑥ 暂停/恢复与普通关卡通关、
- * 失败、每日挑战奖励结算。事件绑在 22-boot.js，主循环在 16-loop.js，帧绘制在 12-draw.js。
- * 加载顺序：按序号第 20 个（在 19-endless.js 后、21-pixel.js 前）；加载时定义数据/函数并
- * 立即调用 resize()、注册 window resize 监听。启动后的实际按钮接线与循环入口由 22-boot.js
- * 负责。没有直接 fetch 之外的外部脚本依赖，联网只用于玩家主动检查更新/打开支持页。
- * 依赖的数据与函数：ENEMIES、ELEMS、BOOK_RESO/RESO_LIST、BUFF_POOL、RARITY、SYS_NAME/SYS_TIER、
- * ACHIEVEMENTS/achUnlocked/achCount/unlockAch、WEATHERS/WEATHER_KEYS/WX_ADVICE、LEVELS、
- * SKILLS、buildPath/towerAt、startWave、updateHud、resize/draw、hideSel、hintBar 等
- * 其它全局函数/对象；出兵调度另有 10-waves.js 的 waveComp()（生成怪物组配置）与 startWave()（开始一波）。
- * 结局函数会改 prog、running、paused、tutorial、endless、hp、gold 等。
- * DOM 影响（按功能）：图鉴 #bookList/#bookSub/#bookBriefBtn/#bookOv/#startOv；选关 #lvList/
- * #lvMapWrap/#levelsOv、按钮 #endlessBtn（地图圆形节点）/#endlessQuickBtn（地图下方宽按钮）/#dailyBtn；开局 #lvName、#tutBar、#tip、#startOv 等
- * 经 showTip/showBanner/addFloat/hintBar/hideAll；结算 #clearStars/#clearNewRec/#clearInfo/
- * #clearOv、#ovWave/#ovKills/#ovTowers/#ovBest/#ovEndless/#talentBtn/#overOv；教学
- * #tutBar/#tutDoneOv/#tutDoneInfo/#hintLine/#startBtn/#wrap；版本 #updTitle/#updSub/#updBody/
- * #updOv/#homeVer/#verBody 经辅助函数。画布不由本文件直接 getContext；resize/draw 被本文件
- * 的 resize 监听调用，开局也通过 buildPath/updateHud 间接影响画面。
- * 本地存储键：`td_prog`（经 prog/saveProg；教学字段 tutorialDone/tutReward/tutBonus、每日
- * daily/dailyBonus 也在其中）、`td_best`（普通最高波次，失败时写）、`td_endless_best`
- * （无尽最高波次）、`td_endless_score`（无尽评分王）、`td_endless_save`（ENDLESS_SAVE_KEY，
- * 无尽中途存档 v1）。还有读存档的 `td_endless_save` 字段 v/wave/gold/hp/maxhp/kills/built/
- * towers/buffs/cards/rifts/best/t。星核/天赋/成就的读写由其它模块函数负责，本文件只调用。
- * 主要流程：图鉴按数据表渲染 → 选关按 prog 与存档显示节点 → 开局先 resetRunState 清跨局状态
- * 再重置战场/塔/经济/强化，按模式进入开幕或续玩 → 帧循环推进后在结算函数里合并/保存
- * 星数、最高波次、奖励并显示面板；无尽每波可保存、退出后可恢复；失败面板固定清理每日标记。
- * 修改注意点：① 所有 localStorage 读写都要容忍损坏 JSON/配额或隐私模式异常；新增字段要给
- * 旧档缺省值，无尽存档结构改动要兼容旧 v1（缺 cards/rifts/paid 等按空/默认）；② 星数阈值、
- * 教学奖励、维护费、每日系数、无尽星核分段（<50 每 20 波 1 颗，>=50 每 10 波 1 颗）等改
- * 动必须同步 docs/manual.md 并核查主循环/存档恢复；③ 改完在 source 下
- * 重跑 `node src/build.js`，测试读 game.html，不要直接编辑生成物；④ 文案/数据表与其它
- * 模块有复制关系（如 RESO_LIST/RESO_NAMED/BOOK_RESO 与实际 resonanceOf 实现），改共鸣
- * 数值要核对实现与图鉴多处；⑤ 音效/BGM 全是已有 Web Audio 合成，不要加外部音频；存档
- * 分享/导入在 19-endless.js，别破坏已有玩家码；⑥ 保持纯 ES5 风格（var/function），教学
- * 代码尤其声明只用 ES5；不要顺手改旧任务的既有文案/行为，发现可疑仅记录。
+/* 20-book.js —— 图鉴、选关地图、开局与结算流程的界面合集。
+ * 加载：第 20 个模块（19-endless.js 之后、21-pixel.js 之前）；加载时定义数据/函数并立即调用 resize()、注册 window resize 监听；
+ *   按钮接线在 22-boot.js，主循环在 16-loop.js，逐帧绘制在 12-draw.js。
+ * 内容：① 八页图鉴（怪物/炮塔/共鸣/强化卡/体系/资料/天气/成就）与选关地图节点；② 版本检查、更新提示与支持页入口；
+ *   ③ 教学关配置与弱指引；④ resetRunState()/startLevel()/startTutorial() 的通用开局重置；
+ *   ⑤ 无尽战局本地存档（td_endless_save v1）、续玩、最佳纪录与星核；⑥ 暂停/恢复、普通关通关/失败结算与每日挑战奖励。
+ * 依赖：ENEMIES、ELEMS、BOOK_RESO/RESO_LIST、BUFF_POOL、RARITY、SYS_NAME/SYS_TIER、ACHIEVEMENTS、WEATHERS、LEVELS、
+ *   SKILLS、buildPath()/towerAt()、startWave()、updateHud()、resize()/draw()、hideSel()、hintBar() 等全局。
+ * DOM：图鉴 #bookList/#bookSub/#bookBriefBtn/#bookOv/#startOv；选关 #lvList/#lvMapWrap/#levelsOv/#endlessBtn/#endlessQuickBtn/#dailyBtn；
+ *   结算 #clearStars/#clearNewRec/#clearInfo/#clearOv/#overOv；教学 #tutBar/#tutDoneOv/#hintLine；版本 #updOv/#homeVer。
+ * 存储：td_prog、td_best、td_endless_best、td_endless_score、td_endless_save；所有读写都容忍损坏 JSON/配额/隐私模式异常。
+ * 注意：存档新增字段要给旧档缺省值并保持 兼容；星数阈值、教学奖励、维护费、每日系数、无尽星核分段要同步 docs/manual.md 与测试；
+ *   共鸣图鉴数据（RESO_LIST/RESO_NAMED/BOOK_RESO）与 resonanceOf 实现有多处对应，改数值要一起核对；保持 ES5 风格（var/function）。
  */
 /* ==== BOOK_PATCH_V1 : 主界面图鉴（怪物 + 炮塔）—— 数据驱动，遍历 ENEMIES / ELEMS 生成 ==== */
 /* 共鸣组合表：key 必须与 resonanceOf() 里的 [t.elem,o.elem].sort().join('+') 一致（字母序） */
@@ -63,8 +31,7 @@ var BOOK_RESO = [
   { pair:'phys+sniper',    name:'破甲弹', note:'无视护甲 · 对护甲目标再 +40%' },
   { pair:'support',      name:'增幅场', note:'相邻攻击塔 伤害+20% / 射程+10%' }
 ];
-/* 怪物展示顺序：预设里常见怪在前、BOSS 收尾；未列入的怪由 bookMobKeys() 追加到末尾，
-   所以 BOSS 只是预设 5 条中的最后一条，并非整个图鉴的最后一条。 */
+/* 怪物展示顺序：预设里常见怪在前、BOSS 收尾；未列入的怪由 bookMobKeys() 追加到末尾，所以 BOSS 只是预设 5 条中的最后一条，并非整个图鉴的最后一条。 */
 var BOOK_MOB_ORDER = ['normal', 'fast', 'armor', 'shield', 'boss'];
 var bookTab = 'mob';          /* 当前分页：mob 怪物 / tower 炮塔 / reso 共鸣 / buff 强化卡 / sys 体系 / info 资料 / wx 天气 / ach 成就（见 bookRender 与 bookRenderTabs 的 ids 表） */
 var bookPausePrev = false;    /* 打开图鉴前的 menuPause（关闭时原样恢复，避免把状态搞乱） */
@@ -208,7 +175,7 @@ function bookTowerCard(k){
     + bookResoTags(k).join('</b> · <b style="color:#7cf5c0;">') + '</b></div>'
     + '</div></div>';
 }
-/* ===== v7.7 图鉴扩充：共鸣 / 强化卡 / 体系 / 资料 四页 ===== */
+/* ===== 图鉴扩充：共鸣 / 强化卡 / 体系 / 资料 四页 ===== */
 /* 早期手写共鸣说明行 [元素图标, 名称, 效果]。现在共鸣页的两两/三元素/四元素由
  * resoAllCombos 枚举并查 RESO_NAMED，本表只被 special 分组筛出「共振」「增幅场」两行；
  * 其余历史行仍保留供查阅，不代表图鉴再逐行使用它们。表中说明与战斗实现、BOOK_RESO
@@ -230,7 +197,7 @@ var RESO_LIST = [
   ['🎯 + 🔨', '破甲弹', '无视护甲，并对护甲目标额外 ×1.4'],
   ['同元素相邻', '共振', '伤害 +35%、射程 +15%'],
   ['攻击塔 + 📡', '增幅场', '相邻辅助塔提供：伤害 +20%、射程 +10%'],
-  /* ===== v8.15 补全的两两组合 ===== */
+  /* ===== 补全的两两组合 ===== */
   ['🔥 + 🎯', '燃烧狙击', '伤害 +55%，命中附加持续燃烧'],
   ['❄️ + 🎯', '冻结狙击', '暴击率 +20%，命中附加冻结'],
   ['❄️ + ☠️', '霜毒', '中毒伤害 ×1.6，并附带减速'],
@@ -239,7 +206,7 @@ var RESO_LIST = [
   ['☠️ + 🎯', '毒狙', '伤害 +45%，中毒伤害 ×2'],
   ['🔨 + 💥', '破片重锤', '溅射范围 ×1.3，对有甲目标 ×1.5'],
   ['🎯 + 💥', '抛射狙击', '射程 +30%，溅射范围 ×1.25'],
-  /* ===== v8.15 三元素共鸣（L 形相邻的三座不同元素塔，比两两更强）===== */
+  /* ===== 三元素共鸣（L 形相邻的三座不同元素塔，比两两更强）===== */
   ['🔥+❄️+⚡', '⭐元素风暴', '伤害 +90%、攻速 +30%、减速强度 ×2.5'],
   ['🔥+☠️+💥', '⭐燃烧大地', '溅射范围 ×1.4，区域内持续燃烧 + 中毒'],
   ['🔨+⚡+💥', '⭐电磁风暴', '无视全部护甲，伤害 +50%，溅射范围 ×1.4'],
@@ -254,14 +221,10 @@ var RESO_LIST = [
   ['🔨+☠️+🎯', '⭐腐蚀穿甲', '无视护甲，中毒伤害 ×1.9'],
   ['任意三元素', '⭐三元素共鸣', '伤害 +45%（未列出的三元素组合保底收益）']
 ];
-/* ===== v8.17 一键检查更新 =====
-   开始界面点「🔄 检查更新」→ 拉取网站上的 version.json → 与本地版本号比大小；
-   有新版就弹窗问「要下载吗」，点确定用系统浏览器打开 APK 下载链接，点取消什么都不做。 */
-var BUILD_CODE = 112;                    /* v9.22：APK 强制横屏（Manifest sensorLandscape + Activity 回退）；
-                                           网页版手机竖屏全屏引导横屏（转横屏自动恢复，冻结计时不丢状态）；
-                                           保留 v9.21 targetSdk 36 安装修复与全部游戏内容；与 version.json 同步 */
-/* v8.23：版本号只有「主界面那个占位符」一个来源（打包时 sed 注入），这里解析出来复用，
-   避免以后发版忘了同步第二处（v8.18 就踩过 BUILD_CODE 漏改的坑）。 */
+/* ===== 一键检查更新 =====
+   开始界面点「 检查更新」→ 拉取网站上的 version.json → 与本地版本号比大小；有新版就弹窗问「要下载吗」，点确定用系统浏览器打开 APK 下载链接，点取消什么都不做。 */
+var BUILD_CODE = 112;                    /* APK 强制横屏（Manifest sensorLandscape + Activity 回退）；网页版手机竖屏全屏引导横屏（转横屏自动恢复，冻结计时不丢状态）；保留 targetSdk 36 安装修复与全部游戏内容；与 version.json 同步 */
+/* 版本号只有「主界面那个占位符」一个来源（打包时 sed 注入），这里解析出来复用，避免以后发版忘了同步第二处（就踩过 BUILD_CODE 漏改的坑）。 */
 /* 取界面展示的版本版本号字符串（不含前缀 v）。
  * @returns {string} 从 #homeVer 文本匹配「小写 v 开头的版本数字串」得到的版本（例如 '9.19'，
  *   去掉 v 和后续文字）；元素缺失、无匹配或读取异常时退回 String(BUILD_CODE)。
@@ -274,7 +237,7 @@ function gameVerStr(){
     return m ? m[0].slice(1) : String(BUILD_CODE);
   } catch (e) { return String(BUILD_CODE); }
 }                     /* 本包版本号：每次发版与 version.json 同步更新 */
-/* 2026-12-28 塔防迁到独立仓库 maomao-td：更新清单地址指向新仓库 GitHub Pages（原 maomaowang.top/games/td/version.json 不再使用）。 */
+/* 更新清单地址：指向本仓库 GitHub Pages 上的 version.json。 */
 var UPDATE_JSON_URL = 'https://maomaowang.top/maomao-td/version.json';
 /* 检查更新拿到的新版本信息（下载按钮据此跳转），未检查到新版时为 null */
 var pendingUpdate = null;
@@ -306,7 +269,7 @@ function checkUpdate(){
         + (j.date ? '<br>🗓 发布时间：' + j.date : '')
         + (j.size ? '<br>💾 安装包大小：' + j.size : '')
         + (j.note ? '<br>📝 更新内容：' + j.note : '');
-      tdOvShow('updOv');   // 2026-12-26：发现新版本时淡入
+      tdOvShow('updOv');   // 发现新版本时淡入
       SFX.upgrade();
     } else {
       showTip('✅ 已是最新版 v' + j.version);
@@ -316,15 +279,12 @@ function checkUpdate(){
     showTip('检查更新失败（网络不可用或域名被拦）：' + (e && e.message ? e.message : ''));
   });
 }
-/* ===== v9.16 支持作者入口 =====
-   三处低调小字：主界面页脚 / 通关结算 / 失败结算 → 打开线上「谢谢你玩到这里」页。
-   ⚠️ 历史教训：这个入口在 v8.29 做过，**v9.0 像素风重构时整段丢了**（毛毛 2026-09-13 发现
-   "喜欢这个游戏的按钮去哪里了？"）→ 现在补回，并且加了专项测试 deep44_support.js 看住它。
-   APK 内：走原生桥 Android.openUrl（http/https 交系统浏览器，游戏本体留在后台）；
-   网页版：window.open 新标签页；都没有时退化成提示手动打开。 */
-/* 2026-12-28 同上：支持页地址随塔防迁到新仓库 GitHub Pages（/maomao-td/support.html）。 */
+/* ===== 支持作者入口 =====
+   三处低调小字：主界面页脚 / 通关结算 / 失败结算 → 打开线上支持页（标题为致谢短句）。入口由专项测试 deep44_support.js 守护，不要删除或改坏地址。
+   APK 内：走原生桥 Android.openUrl（http/https 交系统浏览器，游戏本体留在后台）；网页版：window.open 新标签页；都没有时退化成提示手动打开。 */
+/* 支持页地址：本仓库 GitHub Pages 上的 support.html */
 var SUPPORT_URL = 'https://maomaowang.top/maomao-td/support.html';
-/* 打开支持作者页面，优先安卓 WebView 的原生桥 Android.openUrl，其次新标签 window.open。
+/* 打开支持作者页面，优先安卓 WebView 的原生桥 Android.openUrl，再尝试新标签 window.open。
  * @returns {void} 不返回是否成功；成功会 showTip，原生桥抛错则继续尝试网页方式，网页
  *   window.open 抛错才提示手动复制地址。注意弹窗被拦截不一定抛错。不修改游戏状态/存储。 */
 function openSupport(){
@@ -342,18 +302,16 @@ function openSupport(){
  *   不写存储；它不负责清 pendingUpdate（取消按钮会清）。 */
 function doUpdateDownload(){
   var j = pendingUpdate;
-  tdOvHide('updOv');   // 2026-12-26：更新层淡出；后续下载动作照旧同步执行
+  tdOvHide('updOv');   // 更新层淡出；后续下载动作照旧同步执行
   if (!j || !j.url){ showTip('没有可用的下载地址'); return; }
   if (window.Android && Android.openUrl){ Android.openUrl(j.url); showTip('已交给浏览器下载…'); return; }
   try { window.open(j.url, '_blank'); showTip('已尝试在浏览器打开下载链接'); }
   catch (e2){ showTip('请手动打开：' + j.url); }
 }
-/* ===== v8.16 共鸣组合枚举 =====
-   图鉴不再手写列表：两两 / 三元素 / 四元素 的组合**全部程序枚举**（8 座塔里 7 座攻击塔参与），
-   具名组合显示名字与效果，未具名的显示保底效果 —— 保证「能组合出来的都在表里」。 */
+/* ===== 共鸣组合枚举 =====
+   图鉴不再手写列表：两两 / 三元素 / 四元素 的组合**全部程序枚举**（8 座塔里 7 座攻击塔参与），具名组合显示名字与效果，未具名的显示保底效果 —— 保证「能组合出来的都在表里」。 */
 var RESO_NAMED = {};      /* key = 元素字母序拼接，value = [名称, 效果] */
-/* v8.16.1 修复：分组展开状态必须是**全局**变量。原来写在 bookRender 内部（var 局部），
-   点击回调读它时是 undefined → 抛 ReferenceError → 图鉴分组点不动、点不开。 */
+/* 修复：分组展开状态必须是**全局**变量。原来写在 bookRender 内部（var 局部），点击回调读它时是 undefined → 抛 ReferenceError → 图鉴分组点不动、点不开。 */
 var resoOpenGroups = { special:false, two:true, three:false, four:false };
 /* 把一组元素按字母序拼成唯一 key（共鸣查表用，顺序无关）*/
 /* @param {string[]} list 元素 key 数组；@returns {string} 排序后以 '+' 拼接的键。
@@ -386,8 +344,8 @@ function resoIconOf(e){ var d = ELEMS[e]; return d ? d.icon : e; }
 /* 按一组元素查图鉴显示的名称与效果。
  * @param {string[]} list 元素 key 数组（不要求排序）
  * @returns {[string, string]} [名称, 效果文本]。优先用 RESO_NAMED[字母序 key]（需要已由
- *   buildResoNamed 初始化）；未具名时按个数给保底：2→普通共鸣伤害+25%；3→⭐三元素共鸣
- *   伤害+45%；其余（四元素）→🌌四元素共鸣伤害+75%、攻速+20%。只读无副作用。 */
+ *   buildResoNamed 初始化）；未具名时按个数给保底：2→普通共鸣伤害+25%；3→三元素共鸣
+ *   伤害+45%；其余（四元素）→四元素共鸣伤害+75%、攻速+20%。只读无副作用。 */
 function resoNameOf(list){
   var k = resoElemKey(list);
   if (RESO_NAMED[k]) return RESO_NAMED[k];
@@ -457,7 +415,7 @@ function buildResoNamed(){
   add(['fire','mortar','phys','sniper'], '🌌重炮矩阵', '溅射 ×1.5，破甲 ×1.7，暴击 +20%');
   RESO_NAMED['fire+ice'] = RESO_NAMED['fire+ice'];   /* 占位：保持结构清晰 */
 }
-/* v8.16.1：树状分组的点击绑定（抽成独立函数，图鉴打开时与每次渲染后都会确保已绑定） */
+/* 树状分组的点击绑定（抽成独立函数，图鉴打开时与每次渲染后都会确保已绑定） */
 /* 给 #bookList 安装一次性的「事件委托」click 监听（事件委托 = 把许多按钮的点击统一交给
  * 父容器判断，省掉每按钮单独绑）。无参数无返回值；副作用是改容器私有标记 _resoBound
  * 并挂监听；元素不存在则跳过。bookRender 重写的是 innerHTML，容器本身还在，靠 _resoBound
@@ -465,7 +423,7 @@ function buildResoNamed(){
  * @description 点击处理：找最近的 button，不是按钮就不管；按钮 id=resoAllBtn 时判断四个
  *   分组是否全开，全开则全关，否则全开（直接换新对象并重绘）；其他按钮从 data-reso-group
  *   取分组 key 翻转 resoOpenGroups[key] 后重绘。resoOpenGroups 必须为全局变量，否则重绘
- *   后回调读不到状态（v8.16.1 的修复，见上方声明）。每次重绘后监听仍在，因为委托在父节点。 */
+ *   后回调读不到状态（的修复，见上方声明）。每次重绘后监听仍在，因为委托在父节点。 */
 function bindResoTreeClicks(){
   var list2 = document.getElementById('bookList');
   if (!list2 || !list2.addEventListener || list2._resoBound) return;
@@ -508,7 +466,7 @@ function bookResoCard(row, idx){
  * @returns {string} 卡片 HTML：调用 achUnlocked(a.key) 判断已达成则金底金边、图标正常，
  *   未达成用暗底紫边、图标变灰；右侧显示状态。只读展示、无副作用。 */
 function bookAchCard(a){
-  /* v8.21：已达成 → 金色高亮；未达成 → 置灰 */
+  /* 已达成 → 金色高亮；未达成 → 置灰 */
   var got = achUnlocked(a.key);
   return '<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:11px;'
     + 'background:' + (got ? 'rgba(60,48,16,.85)' : 'rgba(28,20,52,.7)') + ';'
@@ -527,7 +485,7 @@ function bookAchCard(a){
  *   描述缺省用破折号；k===cur 时金底并标「当前」；建议取 WX_ADVICE[k]（缺则空串）。
  *   纯只读，不修改当前天气/不写存储。 */
 function bookWeatherCard(k, cur){
-  /* v8.18：天气图鉴卡片 —— 效果读 WEATHERS、建议读 WX_ADVICE，全部数据驱动 */
+  /* 天气图鉴卡片 —— 效果读 WEATHERS、建议读 WX_ADVICE，全部数据驱动 */
   var w = WEATHERS[k] || {};
   var on = (k === cur);
   return '<div style="padding:9px 11px;border-radius:11px;text-align:left;'
@@ -548,7 +506,7 @@ function bookWeatherCard(k, cur){
  *   只读数据、无副作用；不抽卡也不改变概率。 */
 function bookBuffCard(c){
   var rar = RARITY[c.rar] || RARITY.common;
-  /* v7.8：专属卡直接标出「哪座塔专属」，一眼看出这张卡是给谁的 */
+  /* 专属卡直接标出「哪座塔专属」，一眼看出这张卡是给谁的 */
   var kind = c.elKey ? ((ELEMS[c.elKey] ? ELEMS[c.elKey].name + '塔专属' : '专属强化')) : '通用（全塔）';
   return '<div style="display:flex;gap:10px;align-items:center;padding:8px 10px;border-radius:11px;'
     + 'background:rgba(28,20,52,.75);border:1px solid ' + rar.color + '55;">'
@@ -581,10 +539,9 @@ function bookSysCard(sys){
     + (ups.length ? ('<div class="udesc" style="font-size:11.5px;color:#ffb27a;margin-top:4px;">📈 专属成长（每级）：<br>' + ups.join('<br>') + '</div>') : '')
     + '</div>';
 }
-/* 生成图鉴关卡分页：逐关列出波数、难度、地图与解锁状态 */
 /* 资料页 HTML 生成器：无参数。
  * @returns {string} 依次拼出关卡列表（LEVELS 的 name/waves/gold）、主动技能说明（冻结冷却
- *   26 秒等静态文案）、核心机制说明、我的战绩（从 localStorage 读 td_best、td_endless_best，
+ *   26 秒等静态文案）、核心机制说明、战绩摘要（从 localStorage 读 td_best、td_endless_best，
  *   解析失败当 0；累加 prog.stars，显示解锁进度）。只读存储/DOM 无关，不写存储。
  * @description 技能、机制与奖励文案有写死数值，改 SKILLS/关卡/经济时需同时核对；
  *   这里不保证存档数据完整，读取抛错都由 try/catch 兜底。
@@ -657,7 +614,7 @@ function bookRender(){
   var list = document.getElementById('bookList');
   var h = '', i, keys;
   if (bookTab === 'reso'){
-    /* ===== v8.16 树状分组：点哪个看哪个，也能一键全部展开 ===== */
+    /* ===== 树状分组：点哪个看哪个，也能一键全部展开 ===== */
     if (!RESO_NAMED['fire+ice']) buildResoNamed();
     if (!resoOpenGroups) resoOpenGroups = { special:false, two:true, three:false, four:false };
     /* 共鸣页四个可折叠分组：special 取旧手写 RESO_LIST 中的「共振/增幅场」两行；two/three/
@@ -709,12 +666,12 @@ function bookRender(){
     h += '<div style="font-size:11.5px;color:#a894d8;text-align:left;margin-bottom:4px;">'
        + '每波三选一 · 越到后期越容易抽到高级卡（稀有 +1.6/波、史诗 +3.2/波 权重）<br>'
        + '🗼 <b>专属强化</b>只强化对应那一座塔，且只会从「你已经建了的塔」里刷出来</div>';
-    /* —— v7.8 ① 通用卡 —— */
+    /* —— ① 通用卡 —— */
     /* filter 回调：无 elKey 的是通用卡（全塔可用）；再按稀有度排序展示。 */
     var genCards = BUFF_POOL.filter(function(b){ return !b.elKey; }).sort(byRar);
     h += bTitle('🌐 通用强化卡', genCards.length);
     for (i = 0; i < genCards.length; i++) h += bookBuffCard(genCards[i]);
-    /* —— v7.8 ② 炮塔专属卡：按塔分组，每塔 4 张 —— */
+    /* —— ② 炮塔专属卡：按塔分组，每塔 4 张 —— */
     /* filter 回调：有 elKey 的卡是某座塔专属，按 ELEMS 登记顺序分组、组内按稀有度排。 */
     var expAll = BUFF_POOL.filter(function(b){ return b.elKey; });
     h += bTitle('🗼 炮塔专属强化卡', expAll.length);
@@ -730,7 +687,7 @@ function bookRender(){
     var sysKeys = ['solo', 'group', 'ctrl', 'support'];
     for (i = 0; i < sysKeys.length; i++) h += bookSysCard(sysKeys[i]);
   } else if (bookTab === 'wx'){
-    /* v8.18 天气页：全部由 WEATHERS 生成，当前生效的那一条标出来 */
+    /* 天气页：全部由 WEATHERS 生成，当前生效的那一条标出来 */
     var _wcur = (typeof weather === 'string') ? weather : 'none';
     /* 顶部说明把切换规则（前 3 波平稳、第 4 波起每 3 波换）写死为文案；下面的 map 回调
      * 把 WEATHER_KEYS 中每个 key 变成「图标+名称」，显示天气循环顺序。实际轮换由
@@ -744,7 +701,7 @@ function bookRender(){
     var _wkeys = ['none'].concat(WEATHER_KEYS);
     for (i = 0; i < _wkeys.length; i++) h += bookWeatherCard(_wkeys[i], _wcur);
   } else if (bookTab === 'ach'){
-    /* v8.21 成就页：已达成的高亮，未达成的置灰并给出条件 */
+    /* 成就页：已达成的高亮，未达成的置灰并给出条件 */
     h += '<div style="font-size:11.5px;color:#a894d8;text-align:left;margin-bottom:6px;">'
        + '已达成 <b style="color:#ffd76a;">' + achCount() + ' / ' + ACHIEVEMENTS.length + '</b>'
        + '　·　成就跟着存档走，删档会一起清掉</div>';
@@ -760,7 +717,7 @@ function bookRender(){
     for (i = 0; i < keys.length; i++) h += (bookTab === 'mob') ? bookMobCard(keys[i]) : bookTowerCard(keys[i]);
   }
   if (list) list.innerHTML = h;
-  var _bt2 = document.getElementById('bookList');        /* v8.14：图鉴顶部也能切详略（文字最多的界面） */
+  var _bt2 = document.getElementById('bookList');        /* 图鉴顶部也能切详略（文字最多的界面） */
   if (_bt2 && !document.getElementById('bookBriefBtn')){
     /* 详情/简略切换按钮在 #bookList 外层只创建一次（判断 id 是否存在），所以重绘 innerHTML
      * 不会删掉它。点击回调阻止冒泡并 toggleUiBrief()，由该函数更新全局文字模式/各界面文案；
@@ -799,7 +756,7 @@ function bookShow(tab){
   if (tab) bookTab = tab;
   bookPausePrev = menuPause;                  /* 记录打开前的状态 */
   if (running) menuPause = true;              /* 战场在跑 → 冻结（首页打开时 running=false，不动状态） */
-  /* 2026-12-26：首页淡出、图鉴淡入；menuPause 已在本函数开头同步冻结战场。 */
+  /* 首页淡出、图鉴淡入；menuPause 已在本函数开头同步冻结战场。 */
   var so = document.getElementById('startOv'); if (so) tdOvHide(so);
   var bv = document.getElementById('bookOv'); if (bv) tdOvShow(bv);
   bookRender();
@@ -810,7 +767,7 @@ function bookShow(tab){
  * 播点击音。它不重置 running/paused，也不重新渲染图鉴；从首页打开时只是回首页，从游戏
  * 暂停菜单打开则恢复此前是否冻结。 */
 function bookHide(){
-  /* 2026-12-26：图鉴淡出、首页淡入；menuPause 照旧在这里同步恢复。 */
+  /* 图鉴淡出、首页淡入；menuPause 照旧在这里同步恢复。 */
   var bv = document.getElementById('bookOv'); if (bv) tdOvHide(bv);
   var so = document.getElementById('startOv'); if (so) tdOvShow(so);
   menuPause = bookPausePrev;                  /* 恢复成打开之前的状态 */
@@ -828,7 +785,7 @@ function showLevels(){
   tutorialExit();      /* TUTORIAL_PATCH_V1：回到选关页 = 教学结束（不在教学中时为空操作）*/
   hideAll();
   var wrap = document.getElementById('lvList'); wrap.innerHTML = '';
-  /* ===== v8.4 关卡地图（PVZ 风格）：可左右滑动的一串关卡节点，上下蜿蜒起伏，节点之间用连线串起来 ===== */
+  /* ===== 关卡地图（PVZ 风格）：可左右滑动的一串关卡节点，上下蜿蜒起伏，节点之间用连线串起来 ===== */
   var nodes = [];
   for (var i = 0; i < LEVELS.length; i++){
     /* 立即执行函数把循环变量 i 按值捕获成每轮独立的参数：按钮点击是异步的，若闭包直接
@@ -902,7 +859,7 @@ function showLevels(){
     node.appendChild(wv);
     nodes.push(node);
   })();
-  /* v8.9 每日挑战节点（放在无尽之后，金色描边 + 今日种子） */
+  /* 每日挑战节点（放在无尽之后，金色描边 + 今日种子） */
   /* 每日节点 IIFE：todaySeed 生成今日确定性种子，buildDailyMods 取得今日规则（tooltip 用
    * dailyDesc 摘要），dailyDoneToday 判断是否已通关。点击始终 startDaily(true) 进入今日挑战；
    * 底部编号只取种子字符串后四位，是展示用短码，不参与每日判定。 */
@@ -959,7 +916,7 @@ function showLevels(){
     if (nodes[target]) w.scrollLeft = Math.max(0, nodes[target].offsetLeft - w.clientWidth / 2 + 40);
   }, 40);
   /* ♾ 无尽模式：至少通关过第 1 关才解锁（prog.unlocked >= 2 或 prog.best[0] 存在） */
-  /* 2026-12-27 修：上方地图里已经有一个圆形节点使用 #endlessBtn，这里原先也给全宽按钮写同一个 id，
+  /* 上方地图里已经有一个圆形节点使用 #endlessBtn，这里原先也给全宽按钮写同一个 id，
    * 造成 DOM 里两个 #endlessBtn（getElementById 只会拿到第一个，CSS/无障碍关联也可能串）。
    * 现在全宽按钮改用唯一 id #endlessQuickBtn；两处仍是各管各的文案和点击监听（同为继续/开始无尽），
    * 只是 id 不再冲突。现有样式都按 .btn + 内联 style 写，没有 #endlessBtn 的 CSS 选择器；
@@ -984,9 +941,9 @@ function showLevels(){
     }
     wrap.appendChild(eb2);
   })();
-  tdOvShow('levelsOv');   // 2026-12-26：关卡地图构建完毕后再淡入（首帧就是完整节点）
+  tdOvShow('levelsOv');   // 关卡地图构建完毕后再淡入（首帧就是完整节点）
 }
-/* ==== TUTORIAL_PATCH_V1 : 新手教学关（独立配置 + v9.9 弱指引；旧 5 步引导代码已删除）====
+/* ==== TUTORIAL_PATCH_V1 : 新手教学关（独立配置 + 弱指引；旧 5 步引导代码已删除）====
    设计约束：
      · 教学配置独立于 LEVELS 数组（不新增关卡项 → 选关页仍是「15 关 + 无尽 + 每日挑战」三个入口）；
      · 教学模式全部走本段新增代码：startLevel 只在「有待发放的教学奖励」时多结算一次金币；
@@ -996,30 +953,29 @@ function showLevels(){
 var TUTORIAL = {
   name: '🎓 新兵训练',
   waves: 8,                                /* 教学关波数：够玩家自由练建塔/共鸣/升级/抽卡（现行无强制步骤） */
-  gold: 720,                               /* v9.9 教学关初始金币：够「建塔+共鸣+升 Lv3 精通+卖塔+补塔」，不卡进度 */
+  gold: 720,                               /* 教学关初始金币：够「建塔+共鸣+升 Lv3 精通+卖塔+补塔」，不卡进度 */
   diff: 0.90,                              /* 与 LEVELS 结构对齐（波次公式与关卡无关，当前不读取）*/
   /* 三段直廊（右行 → 下行 → 左行，共 22 格）：路径够长、转折简单，两侧留出大块空地便于演示共鸣 */
   path: [[0,3],[12,3],[12,7],[0,7]]
 };
 var tutorial = false;      /* true = 当前处于教学关（教学关之外恒为 false）*/
-/* 旧 TUT_STEPS/TUT_TOTAL 任务清单与 tutStep/tutBuffCount/tutSellBase 等步骤计数在 v9.9 弱指引
- * 改造后已无读写方；2026-12-27 清理轮确认安全，连同 tutAdvance/tutTick 等旧步骤代码一并删除。 */
-var TUT_HINT_TXT = '（建议先过教学）';   /* 仅用于清理可能残留的旧后缀，不再追加（毛毛要求：主按钮就叫「开始防御」）*/
+/* 任务清单与步骤计数的旧变量已移除，仅保留弱指引提示相关状态。 */
+var TUT_HINT_TXT = '（建议先过教学）';   /* 仅用于清理可能残留的旧后缀，不再追加（主按钮文案固定为「开始防御」）*/
 /* 教学关常驻底部提示：用一句短话覆盖 4 个核心操作，弱指引、不强制、不新增波次。 */
 var TUT_COACH_TIP = '先点空地建火焰塔 · ⏸暂停 / ⏩2倍速 / ❄️冰冻在顶部 · 每波结束选一张强化卡';
 /* ══════════════════════════════════════════════════════════════════════════
- * v9.9 弱指引（毛毛要求：「要弱指引，不要强制，让玩家一种是他自己发现的感觉」）
+ * 弱指引（不强制，让玩家自己发现）
  *
  * 做法：**没有任务清单、不挡任何操作、不做任何判定**。
  *   只在玩家【第一次做出某个动作之后】，从屏幕顶部飘一行小字，4 秒自己淡掉。
  *   所以顺序永远是「玩家先做，系统后提一句」—— 提示是回响，不是要求。
- *   每类提示一辈子只出现一次（HINT_SEEN 记账），不刷屏、不啰嗦。
+ *   每类提示只出现一次（HINT_SEEN 记账），不刷屏。
  * ══════════════════════════════════════════════════════════════════════════ */
 var HINT_SEEN = {};
 var hintEl = null, hintTimer = 0;
 /* 顶部弱提示：淡入 → 停留 4 秒 → 淡出；pointer-events:none，不挡点击 */
 /* 在屏幕顶部显示一行弱引导提示（不是强制任务）。
- * @param {string} text 提示正文（调用方会自行加上 💡 等前缀）
+ * @param {string} text 提示正文（调用方会自行加上等前缀）
  * @returns {void} 首次调用创建/追加 #hintLine 到 #wrap（缺省 body），后续复用同一元素；
  *   设 className='on' 触发淡入，清掉上一个定时器，再预约 4200ms 后把 className 清空淡出。
  *   CSS 负责 pointer-events:none 不挡点击；不写存档、不改教学状态/战场状态。 */
@@ -1056,7 +1012,7 @@ function hideHint(){
   hintEl.className = '';
 }
 /* 在顶部 HUD 下方显示一行弱引导提示（不是强制任务）。
- * @param {string} text 提示正文（调用方会自行加上 💡 等前缀）；@param {number} [ms] 停留毫秒数（默认 4200）。
+ * @param {string} text 提示正文（调用方会自行加上等前缀）；@param {number} [ms] 停留毫秒数（默认 4200）。
  * @returns {void} 首次调用创建/追加 #hintLine 到 #wrap（缺省 body），后续复用同一元素；
  *   设 className='on' 触发淡入，清掉上一个定时器，再预约 ms 后把 className 清空淡出。
  *   CSS 负责 pointer-events:none 不挡点击；不写存档、不改教学状态/战场状态。 */
@@ -1077,14 +1033,14 @@ function showHint(text, ms){
 }
 /* 同一类弱提示只触发一次。
  * @param {string} key 内存去重键（调用方按提示类别命名）；@param {string} text 提示正文
- * @returns {void} 未见过则记 HINT_SEEN[key]=1 并 showHint('💡 '+text)；已见直接返回。
+ * @returns {void} 未见过则记 HINT_SEEN[key]=1 并 showHint(' '+text)；已见直接返回。
  * 只改内存，刷新即重置；不会把提示状态写进存档。 */
 function hintOnce(key, text){
   if (HINT_SEEN[key]) return;      /* 一辈子只说一次 */
   HINT_SEEN[key] = 1;
   showHint('💡 ' + text);
 }
-/* HINT_SEEN 只是内存对象、不写入 localStorage，因此上面注释说的「一辈子」实际是本次页面
+/* HINT_SEEN 只是内存对象、不写入 localStorage，因此上面注释说的「一辈子」实际是当次页面
  * 生命周期内（刷新/重开后清零），别把它当持久已读存储。 */
 /* 同步教学任务条的显示/隐藏（非教学关隐藏）*/
 /* 旧任务条同步函数：无参数无返回值；#tutBar 存在时一律 display:'none'（任务条已退役）。
@@ -1092,8 +1048,7 @@ function hintOnce(key, text){
 function tutBarSync(){
   var el = document.getElementById('tutBar');
   if (!el) return;
-  /* v10.0 修 bug（毛毛截图：教学关里还挂着「任务 1/0：undefined」）：
-     任务清单已撤、旧步骤代码已删，任务条正式退役，这里永远隐藏。 */
+  /* 任务清单与步骤代码已移除，任务条永远隐藏，避免教学关残留「任务 1/0：undefined」。 */
   el.style.display = 'none';
 }
 /* 退出教学关（离开教学场景时调用，非教学中为空操作）*/
@@ -1134,7 +1089,7 @@ function tutorialClear(){
       + ((first && !pending) ? ' ｜ 教学奖励：下一关（第 1 关）金币 +50' : ' ｜ 教学奖励此前已发放，不重复给');
   }
   var ov = document.getElementById('tutDoneOv');
-  if (ov) tdOvShow(ov);   // 2026-12-26：教学完成结算层淡入
+  if (ov) tdOvShow(ov);   // 教学完成结算层淡入
   showBanner('🎓 教学完成');
   SFX.clear();
   SFX.tutOk();
@@ -1167,15 +1122,15 @@ function startTutorial(){
             costCut:0, interest:0, regen:0, bossDmg:0, pierceAdd:0, slowAdd:0, shieldHP:0,
             splashDmg:0, dotAdd:0, elBoost:0,
             el:{ fire:1, ice:1, thunder:1, poison:1, phys:1 },
-            tw:{}, sets:{} };                         /* v7.8 清空专属强化 ｜ v8.6 清空套装 */
+            tw:{}, sets:{} };                         /* 清空专属强化 ｜ 清空套装 */
   twStamp++; elemCache = {}; pickedIds = {};          /* 强化缓存失效 + 本局「已见过卡」重置 */
-  pactReset();                                        /* v8.0：新一局清空无尽契约 */
-  wxReset();                                          /* v8.3：新一局天气回到平稳并重掷预告 */
-  SET_COUNT = {};                                     /* v8.6：新一局重新累计套装进度 */
-  resetDraftTools();                                  /* v8.7：重置「换一批 / 禁卡」次数与本局禁卡表 */
-  resetRifts();                                       /* v8.21：新一局清空共鸣裂隙 */
-  isDaily = false; dailyWeatherLock = null;            /* v8.9：普通开局清掉每日挑战残留 */
-  applyTalents();                                     /* v8.2 永久天赋开局生效（必须在 BUFFS 重置之后，否则加成被覆盖） */
+  pactReset();                                        /* 新一局清空无尽契约 */
+  wxReset();                                          /* 新一局天气回到平稳并重掷预告 */
+  SET_COUNT = {};                                     /* 新一局重新累计套装进度 */
+  resetDraftTools();                                  /* 重置「换一批 / 禁卡」次数与本局禁卡表 */
+  resetRifts();                                       /* 新一局清空共鸣裂隙 */
+  isDaily = false; dailyWeatherLock = null;            /* 普通开局清掉每日挑战残留 */
+  applyTalents();                                     /* 永久天赋开局生效（必须在 BUFFS 重置之后，否则加成被覆盖） */
   comboCount = 0; comboT = 0; skillResetAll(); coinFly = []; shakeT = 0;
   waveActive = false; waveBreak = 1.0; bannerT = 0; hurtT = 0;
   running = true; paused = false;
@@ -1183,22 +1138,22 @@ function startTutorial(){
   hideSel();
   speedMul = 1; updateSpeedBtn();                      /* 教学关也回到 1x */
   document.getElementById('lvName').textContent = TUTORIAL.name;
-  hintBar(true);                                       /* v9.15：底部「新手提示条」只在新手教程显示（任务栏已退役，原来的理由不成立了）—— 毛毛：新手提示只归新手教程 */
+  hintBar(true);                                       /* 底部「新手提示条」只在新手教程显示 */
   initAudio(); bgmPlay(); startWave(); updateHud(); updateWaveInfo();
   spawnTimer = 6.0;                                    /* 教学关专属：第 1 只怪 6 秒后才出现，先让玩家把塔建起来 */
   tutBarSync();
   showBanner('🎓 新兵训练');
   showTip(TUT_COACH_TIP);
-  /* v9.9 起任务清单已撤；旧「任务 1/5」飘字因读已空数组曾显示 undefined。
+  /* 目前任务清单已撤；旧「任务 1/5」飘字因读已空数组曾显示 undefined。
    * 现行欢迎语不依赖任何旧任务数组，只报一句固定文案；旧步骤代码已整段删除。 */
   addFloat(W / 2, H * 0.45, '🎓 新兵训练 · 先点亮你的第一座塔', '#ffd76a');
 }
 /* 开始指定关卡：重置战场与全部局内状态、套用关卡与每日修正、初始化天赋，然后弹开幕提示。无尽也走它开局 */
 /* ══════════════════════════════════════════════════════════════════════════
- * v9.12 统一开局状态清理（毛毛：「不希望有 bug」→ 系统性 debug 的产物）
+ * 统一开局状态清理
  *
- * 背景：原来只在 startLevel 里零散重置了十几个变量，而**跨局状态远不止这些** ——
- *   漏掉的那批会从上一局漏进来。实际会出这些症状：
+ * 只在 startLevel 里零散重置十几个变量不够，**跨局状态远不止这些**：
+ *   漏掉的状态会从上一局漏进来，例如：
  *     · skillMode 残留   → 新局一进去就在等「点一个目标放技能」
  *     · banMode / 手牌残留 → 新局自带上一局的禁卡表与换批次数
  *     · buffChoiceOpen   → 选卡面板状态错乱
@@ -1207,7 +1162,7 @@ function startTutorial(){
  *     · pvOn / pvTower   → 战场上残留一圈射程预览
  *     · comboT / comboTxt → 第 0 波就飘出上一局的连杀提示
  * 做法：把「一局之内必须是干净初值」的状态集中到这里，startLevel 一进来先调它。
- *    以后新增任何局内状态，都加到这个函数里，别再零散地写（这就是上次漏的原因）。
+ *    以后新增任何局内状态，都加到这个函数里，不要零散地写。
  * ══════════════════════════════════════════════════════════════════════════ */
 /* 清理跨局残留状态，由 startLevel 每次开局最前面调用；无参数无返回值。
  * 副作用：主动技能选目标态 skillMode 归空、清空 skillBtns；关闭强化面板（存在才 try 调用）
@@ -1228,9 +1183,7 @@ function resetRunState(){
   menuPause = false;
   lastPanel = null;
   /* 注意：sideOpen（左侧信息栏展开/折叠）**故意不重置** ——
-     它属于「用户偏好」（和文字详略、音效开关同类），不是局内状态。
-     v9.12 曾把它当跨局状态清掉，等于每局强行折叠用户的侧栏（deep40 测试因此挂掉）。
-     约定：resetRunState 只清「一局之内必须是初值」的东西，用户偏好一律保留。 */
+     它属于「用户偏好」（和文字详略、音效开关同类），不是局内状态。曾把它当跨局状态清掉，等于每局强行折叠用户的侧栏（deep40 测试因此挂掉）。约定：resetRunState 只清「一局之内必须是初值」的东西，用户偏好一律保留。 */
   /* —— 射程预览 —— */
   pvOn = false; pvC = -1; pvR = -1; pvElem = ''; pvTower = null; pvT = 0;
   /* —— 连杀提示（comboCount 已在 startLevel 里清，这里清提示态）—— */
@@ -1239,11 +1192,9 @@ function resetRunState(){
   /* —— 节流计时 —— */
   if (typeof accentT !== 'undefined') accentT = 0;
   if (typeof tipT !== 'undefined') tipT = 0;
-  /* —— v9.13：两个「签名缓存」必须作废 ——
+  /* —— 两个「签名缓存」必须作废 ——
      ① sideSig：左侧信息栏的内容签名。它没变就不重绘 DOM，于是新一局会**留着上一局的侧栏内容**。
-     ② bgKey / bgCv：战场静态层（网格+路径）缓存。key 含路径指纹，理论上换关会变，
-        但同关重开 / 教学关与第 1 关共用 lvIndex 这类情况下会命中缓存 → 贴图与实况不符。
-     强制清空最省事，代价只是本局第一帧多画一次静态层。 */
+     ② bgKey / bgCv：战场静态层（网格+路径）缓存。key 含路径指纹，理论上换关会变，但同关重开 / 教学关与第 1 关共用 lvIndex 这类情况下会命中缓存 → 贴图与实况不符。强制清空最省事，代价只是本局第一帧多画一次静态层。 */
   if (typeof sideSig !== 'undefined') sideSig = '';
   if (typeof bgKey !== 'undefined') bgKey = '';
   if (typeof bgCv !== 'undefined') bgCv = null;
@@ -1263,13 +1214,13 @@ function resetRunState(){
  *   都发 prog.dailyBonus（每日奖励金）并清零保存。BUFFS 重置后才 applyTalents 是必须顺序。
  *   初始速度强制回 1x；普通关不显示新手提示条；initAudio/BGM 全走已有合成。 */
 function startLevel(i, asEndless, noIntro){
-  /* v8.19：asEndless = 以无尽模式开局（无尽借用地形时才不会弹「第 1 关」的开幕提示）；
+  /* asEndless = 以无尽模式开局（无尽借用地形时才不会弹「第 1 关」的开幕提示）；
      noIntro = 不弹开场（无尽续玩用 —— 玩家已经知道自己要接着打第 N 波了）。 */
-  resetRunState();   /* v9.12：先把所有跨局状态清干净，避免上一局漏进来 */
+  resetRunState();   /* 先把所有跨局状态清干净，避免上一局漏进来 */
   endless = !!asEndless;                // 普通关卡：关闭无尽模式标记
   lvIndex = i;
   WAYPOINTS = LEVELS[i].path;
-  WAYPOINTS2 = LEVELS[i].path2 || null;                 /* v8.10 双入口关卡 */
+  WAYPOINTS2 = LEVELS[i].path2 || null;                 /* 双入口关卡 */
   WAVES_TOTAL = LEVELS[i].waves;
   buildPath();
   towers = []; grid = {}; enemies = []; spawnQueue = [];
@@ -1282,7 +1233,7 @@ function startLevel(i, asEndless, noIntro){
     goldAdd(tb); prog.tutBonus = 0; prog.tutReward = true; saveProg();
     addFloat(W / 2, H * 0.38, '🎓 教学奖励  +' + tb + ' 金币', '#ffd76a');
   }
-  /* v9.16 每日挑战奖励：星核与无尽模式绑死后，挑战奖励改成「开局金币」——在这里发放（任何关卡开局都发） */
+  /* 每日挑战奖励：星核与无尽模式绑死后，挑战奖励改成「开局金币」——在这里发放（任何关卡开局都发） */
   if (prog.dailyBonus > 0){
     var db = prog.dailyBonus | 0;
     prog.dailyBonus = 0; saveProg();
@@ -1293,15 +1244,15 @@ function startLevel(i, asEndless, noIntro){
             costCut:0, interest:0, regen:0, bossDmg:0, pierceAdd:0, slowAdd:0, shieldHP:0,
             splashDmg:0, dotAdd:0, elBoost:0,
             el:{ fire:1, ice:1, thunder:1, poison:1, phys:1 },
-            tw:{}, sets:{} };                         /* v7.8 清空专属强化 ｜ v8.6 清空套装 */
+            tw:{}, sets:{} };                         /* 清空专属强化 ｜ 清空套装 */
   twStamp++; elemCache = {}; pickedIds = {};          /* 强化缓存失效 + 本局「已见过卡」重置 */
-  pactReset();                                        /* v8.0：新一局清空无尽契约 */
-  wxReset();                                          /* v8.3：新一局天气回到平稳并重掷预告 */
-  SET_COUNT = {};                                     /* v8.6：新一局重新累计套装进度 */
-  resetDraftTools();                                  /* v8.7：重置「换一批 / 禁卡」次数与本局禁卡表 */
-  resetRifts();                                       /* v8.21：新一局清空共鸣裂隙 */
-  isDaily = false; dailyWeatherLock = null;            /* v8.9：普通开局清掉每日挑战残留 */
-  applyTalents();                                     /* v8.2 永久天赋开局生效（必须在 BUFFS 重置之后，否则加成被覆盖） */
+  pactReset();                                        /* 新一局清空无尽契约 */
+  wxReset();                                          /* 新一局天气回到平稳并重掷预告 */
+  SET_COUNT = {};                                     /* 新一局重新累计套装进度 */
+  resetDraftTools();                                  /* 重置「换一批 / 禁卡」次数与本局禁卡表 */
+  resetRifts();                                       /* 新一局清空共鸣裂隙 */
+  isDaily = false; dailyWeatherLock = null;            /* 普通开局清掉每日挑战残留 */
+  applyTalents();                                     /* 永久天赋开局生效（必须在 BUFFS 重置之后，否则加成被覆盖） */
   comboCount = 0; comboT = 0; skillResetAll(); coinFly = []; shakeT = 0;
   waveActive = false; waveBreak = 1.0; bannerT = 0; hurtT = 0;
   running = true; paused = false;
@@ -1310,21 +1261,20 @@ function startLevel(i, asEndless, noIntro){
   speedMul = 1; updateSpeedBtn();      // 每次开新关卡回到 1x
   document.getElementById('lvName').textContent = LEVELS[i].name;
   bgmPlay();                     // 进入关卡开始放 BGM（首次点击已满足浏览器手势要求）
-  hintBar(false);             /* v9.15：底部新手提示条普通关卡一律不显示（毛毛：新手提示只归新手教程）*/
+  hintBar(false);             /* 底部新手提示条普通关卡一律不显示（只在新手教程显示）*/
   initAudio(); startWave(); updateHud(); updateWaveInfo();
-  /* v8.19：按模式分流 —— 无尽弹自己的开场，别再借用第 1 关的模板（毛毛报的 bug） */
+  /* 按模式分流 —— 无尽弹自己的开场，不借用第 1 关的模板 */
   if (noIntro){ running = true; paused = false; }
   else if (endless) showEndlessIntro();
-  else showLevelIntro(i);                             /* v8.4：关卡开幕提示（点「开始战斗」才真正开打） */
-  /* P1-01：未完成教学的新玩家首次进第 1 关，直接给一条不阻挡操作的建塔弱提示。
-     只走 showHint（pointer-events:none），8 秒后自动淡出；不弹层、不锁操作、不遮 HUD。 */
+  else showLevelIntro(i);                             /* 普通关卡直接开打（showLevelIntro 只恢复运行状态） */
+  /* P1-01：未完成教学的新玩家首次进第 1 关，直接给一条不阻挡操作的建塔弱提示。只走 showHint（pointer-events:none），8 秒后自动淡出；不弹层、不锁操作、不遮 HUD。 */
   if (i === 0 && !endless && !(prog && prog.tutorialDone) && !HINT_SEEN.firstBuild){
     HINT_SEEN.firstBuild = 1;
     showHint('💡 先点地图空位建塔，至少造 2 座；相邻放不同元素会触发共鸣', 8000);
   }
 }
 /* 无尽模式：地图固定用第 1 关，波次无上限（WAVES_TOTAL=999），难度沿用原公式继续攀升 */
-/* ===== v5.9 无尽模式中途存档：每波结束自动存一次，也可手动「保存并退出」 ===== */
+/* ===== 无尽模式中途存档：每波结束自动存一次，也可手动「保存并退出」 ===== */
 var ENDLESS_SAVE_KEY = 'td_endless_save';
 /* 把当前无尽战局（波次、塔、金币、强化卡）存进 localStorage，silent=true 时静默失败（切后台/退出时调用）*/
 /* 保存无尽模式的当前战局（不是历史最佳）。
@@ -1390,7 +1340,7 @@ function clearEndlessSave(){ try { localStorage.removeItem(ENDLESS_SAVE_KEY); } 
 function resumeEndless(){
   var sv = loadEndlessSave();
   if (!sv) return false;
-  startEndless(true);                  /* v8.19：续玩不弹开场 —— 直接接着打第 N 波 */
+  startEndless(true);                  /* 续玩不弹开场 —— 直接接着打第 N 波 */
   wave = sv.wave || 1;
   goldSet(sv.gold !== undefined ? sv.gold : 0);
   MAXHP = sv.maxhp || 20;
@@ -1400,8 +1350,8 @@ function resumeEndless(){
   if (hp < 0) hp = 0;
   kills = sv.kills || 0; built = sv.built || 0;
   if (sv.buffs && sv.buffs.el){ BUFFS = sv.buffs; }
-  runCards = (sv.cards && sv.cards.length) ? sv.cards : [];   /* v8.18：续玩时把抽卡记录也接上 */
-  rifts = (sv.rifts && sv.rifts.length) ? sv.rifts.slice() : [];   /* v8.21：续玩时恢复共鸣裂隙 */
+  runCards = (sv.cards && sv.cards.length) ? sv.cards : [];   /* 续玩时把抽卡记录也接上 */
+  rifts = (sv.rifts && sv.rifts.length) ? sv.rifts.slice() : [];   /* 续玩时恢复共鸣裂隙 */
   recalcResonance();
   towers = []; grid = {};
   var list = sv.towers || [];
@@ -1421,7 +1371,7 @@ function resumeEndless(){
   startWave();
   return true;
 }
-/* v8.18 主界面「无尽」入口：有存档就续玩、没有就从第 1 波开始（与选关页 ♾ 节点同一套判定） */
+/* 主界面「无尽」入口：有存档就续玩、没有就从第 1 波开始（与选关页 ♾ 节点同一套判定） */
 /* 首页「无尽」胶囊的统一入口。无参数。
  * @returns {boolean} 未解锁返回 false（showTip 提示并尝试点击音）；已解锁进入后有/无存档
  *   分别 resumeEndless/startEndless，然后返回 true。
@@ -1449,10 +1399,9 @@ function enterEndless(){
  *   若崩溃/退出就彻底失去旧进度。星核/成就等只由后续结算处理；除上述清旧档外，
  *   本函数不主动写 localStorage。 */
 function startEndless(silent){
-  /* 非续玩（首页/选关/失败重试/暂停重开）是明确的新局：先清掉旧的中途档，避免旧进度残留。
-     续玩传 silent=true：resumeEndless 已先把旧档读进局部变量，这里绝不提前删除存储里的原档。 */
+  /* 非续玩（首页/选关/失败重试/暂停重开）是明确的新局：先清掉旧的中途档，避免旧进度残留。续玩传 silent=true：resumeEndless 已先把旧档读进局部变量，这里绝不提前删除存储里的原档。 */
   if (!silent) clearEndlessSave();
-  startLevel(0, true, silent);         /* v8.19：以无尽模式开局 → 弹无尽自己的开场（原来弹「第 1 关」） */
+  startLevel(0, true, silent);         /* 以无尽模式开局 → 弹无尽自己的开场（原来弹「第 1 关」） */
   speedMul = 1; updateSpeedBtn();      // 无尽模式从 1x 起步，点按钮可切 2/5/10/100x
   WAVES_TOTAL = 999;
   document.getElementById('lvName').textContent = '♾ 无尽';
@@ -1465,7 +1414,7 @@ function startEndless(silent){
  * last=0 防止恢复第一帧拿到暂停前的旧时间戳而大跳；把合成 BGM 音量调到 0.42 并播放。
  * 不重建战场、不改倍速、不写存储。 */
 function resumeGame(){
-  hideAll(); hintBar(false); paused = false; menuPause = false; running = true; last = 0;   /* v9.15：同上，不再给第 1 关单独开提示条 */
+  hideAll(); hintBar(false); paused = false; menuPause = false; running = true; last = 0;   /* 同上，不再给第 1 关单独开提示条 */
   bgmSetVol(0.42); bgmPlay();
 }
 /* 暂停游戏：冻结战场、压低 BGM、刷新暂停面板上的进度信息 */
@@ -1481,18 +1430,17 @@ function pauseGame(){
   hintBar(false);
   document.getElementById('pauseInfo').textContent = (endless ? '♾ 无尽模式' : (tutorial ? TUTORIAL.name : LEVELS[lvIndex].name))
     + ' · 第 ' + wave + (endless ? '' : ' / ' + WAVES_TOTAL) + ' 波 · 击杀 ' + kills;
-  tdOvShow('pauseOv');   // 2026-12-26：暂停层淡入（paused 已在本函数开头同步置 true）
+  tdOvShow('pauseOv');   // 暂停层淡入（paused 已在本函数开头同步置 true）
   var esb = document.getElementById('endSaveBtn');
   if (esb) esb.style.display = endless ? 'block' : 'none';
   hideSel();
 }
-/* 关卡通关结算：记录最高波次与星数、解锁下一关、给星核/成就，并弹出通关面板 */
 /* 普通关卡/每日挑战通关结算（无尽不会走到这里；教学走 tutorialClear）。无参数、无返回值。
  * 副作用：
  *   ① running=false、paused=false，BGM 压到 0.30，战场停止；
  *   ② prog.best[lvIndex] 取历史与本局 wave 较大者；若 unlocked 小于 lvIndex+2 就解到下一关，
  *      并用 Math.min(LEVELS.length, …) 封顶（通关最后一关后仍停在最大关卡数，不越界）；
- *   ③ 满血 hp>=MAXHP 时 unlockAch('flawless')（毫发无伤成就）；本次星数 starsForHp(hp)，
+ *   ③ 满血 hp>=MAXHP 时 unlockAch('flawless')（毫发无伤成就）；当次星数 starsForHp(hp)，
  *      只有比 prog.stars[lvIndex] 高才覆盖成历史最好；saveProg() 持久化到 td_prog；
  *   ④ 写 #clearStars 当前星、#clearNewRec 新纪录/历史最好说明；
  *   ⑤ 每日挑战 isDaily 且 dailyDoneToday() 为假时，发下一局开局金币 gain=120+hp*20
@@ -1500,9 +1448,8 @@ function pauseGame(){
  *      在 #clearNewRec 追加提示和飘字；若今天已领过只追加「已领过」说明，不重复加钱。随后
  *      无论本局是否每日都无条件清 isDaily/dailyWeatherLock，防跨局残留；
  *   ⑥ 写 #clearInfo、显示 #clearOv、播通关音 SFX.clear。
- * @description 本函数不解锁/不发星核（星核只由无尽 gameOver 发），只有满血通关成就与每日
- *   金币奖励；上方旧注释泛称「给星核」与现行代码不符。无尽/教学不会调用 levelClear。不清理
- *   无尽中途存档；写存储失败由 saveProg 等内部吞掉。 */
+ * @description 本函数不发星核（星核只由无尽 gameOver 发），只有满血通关成就与每日金币奖励；
+ *   无尽/教学不会调用 levelClear。不清理无尽中途存档；写存储失败由 saveProg 等内部吞掉。 */
 function levelClear(){
   running = false; paused = false;
   if (typeof hideHint === 'function') hideHint();
@@ -1510,8 +1457,8 @@ function levelClear(){
   var b0 = prog.best[lvIndex] || 0;
   if (wave > b0) prog.best[lvIndex] = wave;
   if (prog.unlocked < lvIndex + 2) prog.unlocked = Math.min(LEVELS.length, lvIndex + 2);
-  /* 三星评价：本次按剩余血量定星，只保留历史最好值 */
-  if (hp >= MAXHP) unlockAch('flawless');     /* v8.21：满血通关「毫发无伤」 */
+  /* 三星评价：当次按剩余血量定星，只保留历史最好值 */
+  if (hp >= MAXHP) unlockAch('flawless');     /* 满血通关「毫发无伤」 */
   var st = starsForHp(hp);
   if (!prog.stars) prog.stars = {};
   var s0 = prog.stars[lvIndex] || 0;
@@ -1527,9 +1474,7 @@ function levelClear(){
       ? '🎉 新纪录！剩余血量 ' + hp + ' → ' + st + ' 星'
       : '本次 ' + st + ' 星 · 历史最好 ' + Math.max(st, s0) + ' 星';
   }
-  /* v8.9 每日挑战奖励 → **v9.16 改版**（毛毛：「你把星核和无尽模式绑死不就好了」）：
-     **星核只从无尽模式获取** —— 每日挑战（普通关卡）不再发星核，改成「下一局开局金币」（剩余血越多给得越多）。
-     注意：这段必须在星级提示之后就位，并用「追加」而不是覆盖，否则挑战奖励提示会被星级文本盖掉 */
+  /* 每日挑战奖励：**星核只从无尽模式获取**，每日挑战（普通关卡）的奖励是「下一局开局金币」（剩余血越多给得越多）。注意：这段必须在星级提示之后就位，并用「追加」而不是覆盖，否则挑战奖励提示会被星级文本盖掉 */
   if (isDaily){
     var dEl2 = document.getElementById('clearNewRec');
     if (!dailyDoneToday()){
@@ -1543,13 +1488,11 @@ function levelClear(){
       dEl2.textContent = String(dEl2.textContent || '') + '　📅 今天的每日挑战已领过奖励（#' + todaySeed() + '）';
     }
   }
-  /* v9.11 修 bug（毛毛：「有的关卡死了也有星核」）：
-     原来 isDaily = false 写在 if(isDaily) 块**内部** —— 走「今天已领过」那条 else if 分支时不会重置，
-     状态就残留到下一局。现已移到块外（见下方统一清理）。 */
-  /* v9.11：每日挑战标记**无条件清理**（无论本局是不是每日、不管有没有领过奖励） */
+  /* isDaily 与 dailyWeatherLock 必须无条件清理：放在 if(isDaily) 块内部时，走「今天已领过」的 else if 分支不会重置，状态会残留到下一局。 */
+  /* 每日挑战标记**无条件清理**（无论本局是不是每日、不管有没有领过奖励） */
   isDaily = false; dailyWeatherLock = null;
   document.getElementById('clearInfo').textContent = LEVELS[lvIndex].name + ' 通关！击杀 ' + kills + ' · 建塔 ' + built;
-  tdOvShow('clearOv');   // 2026-12-26：通关结算层淡入（running=false、进度保存均已同步完成）
+  tdOvShow('clearOv');   // 通关结算层淡入（running=false、进度保存均已同步完成）
   SFX.clear();
 }
 /* 首页「开始防御」入口：收起弹层并直接开第 1 关 */
@@ -1557,8 +1500,7 @@ function levelClear(){
  * 把首页 startBtn 绑定到 showLevels（选关地图），源码里没有直接调用本函数；保留供其它
  * 入口/测试调用，不改变行为。 */
 function startGame(){
-  /* 首页「开始防御」直达当前可玩关卡：新玩家从第 1 关开始，有进度则进入下一未通关卡。
-     选关仍由「🗺 选关」承担；这里不再先弹一层选关，保证新玩家点完立刻能看到建塔提示。 */
+  /* 首页「开始防御」直达当前可玩关卡：新玩家从第 1 关开始，有进度则进入下一未通关卡。选关仍由「 选关」承担；这里不再先弹一层选关，保证新玩家点完立刻能看到建塔提示。 */
   var startIdx = 0;
   if (prog && prog.unlocked > 1) startIdx = Math.min(LEVELS.length - 1, (prog.unlocked | 0) - 1);
   hideAll();
@@ -1567,7 +1509,7 @@ function startGame(){
 /* 失败结算：记录最高波次、清无尽存档、弹失败面板并给出重试/回首页入口 */
 /* 基地血量归零后的失败结算。无参数、无返回值。副作用：
  *   ① running=false、BGM 音量 0.22；无条件清 isDaily、dailyWeatherLock，避免每日标记
- *      残留到下一局（v9.11 修复的跨局发奖 bug）；
+ *      残留到下一局（修复的跨局发奖 bug）；
  *   ② 读 td_best，并仅在 wave 更大时写回；写 #ovWave/#ovKills/#ovTowers/#ovBest；
  *   ③ saveEndlessBest() 在无尽模式刷新/返回 td_endless_best；评分
  *      score=wave*1000+MAXHP*100+kills*10+Math.floor(gold/100)，读 td_endless_score，仅在
@@ -1588,10 +1530,7 @@ function gameOver(){
    * 于是基地归零、弹出「防线失守」后，回首页/选关仍出现「继续无尽」，点了又能回到本局上一波末继续打。
    * 失败即结束这一局：只在无尽失败时清掉自动存档；普通关失败不动这个键，避免误删玩家主动保存的无尽进度。 */
   if (endless) clearEndlessSave();
-  /* v9.11 修 bug（毛毛：「有的关卡死了也有星核」）：
-     主因就在这一行缺失 —— 每日挑战开局会把 isDaily 置 true，而只有通关才会清。
-     于是「每日挑战失败 → isDaily 残留 → 之后随便打一关普通关卡通关，就被当成每日挑战发星核」。
-     失败结算在这里无条件清干净，状态不再跨局泄漏。 */
+  /* 失败结算也要无条件清 isDaily 与 dailyWeatherLock：每日挑战开局会把 isDaily 置 true，若只在通关时清理，每日挑战失败后再打通普通关卡就会被当成每日挑战发奖励。 */
   isDaily = false; dailyWeatherLock = null;
   var best = 0;
   try { best = parseInt(localStorage.getItem('td_best') || '0', 10) || 0; } catch (e) { best = 0; }
@@ -1601,13 +1540,13 @@ function gameOver(){
   document.getElementById('ovTowers').textContent = built;
   document.getElementById('ovBest').textContent = best;
   var eb = saveEndlessBest();                  // 无尽模式：取最大值写入 td_endless_best
-  /* ===== v8.0 无尽冲波评分：撑得越久越高，基地血量上限 / 击杀数 / 金币效率一并计入 ===== */
+  /* ===== 无尽冲波评分：撑得越久越高，基地血量上限 / 击杀数 / 金币效率一并计入 ===== */
   var score = wave * 1000 + MAXHP * 100 + kills * 10 + Math.floor(gold / 100);
   var bestScore = 0;
   try { bestScore = parseInt(localStorage.getItem('td_endless_score') || '0', 10) || 0; } catch (e2) { bestScore = 0; }
   if (endless && score > bestScore){ bestScore = score; try { localStorage.setItem('td_endless_score', String(score)); } catch (e3) {} }
-  /* ===== v8.2 转生：无尽撑到 50 波起，每 10 波换 1 星核 =====
-     v8.7：不到 50 波也按每 20 波 1 颗给（失败不再白打 —— 肉鸽的长线钩子） */
+  /* ===== 转生：无尽撑到 50 波起，每 10 波换 1 星核 =====
+     不到 50 波也按每 20 波 1 颗给（失败不再白打 —— 肉鸽的长线钩子） */
   var gained = 0;
   if (endless){
     gained = starcoreGain(wave);
@@ -1624,9 +1563,7 @@ function gameOver(){
             : '　🌟 本波暂无星核')
           + (gap ? '；下一档还差 ' + gap + ' 波' : '') : '');
   }
-  /* v9.16（毛毛：「星核和无尽模式绑死」）：传承天赋只在**无尽模式**的失败面板出现 ——
-     原来这里是无条件 `inline-block`，普通关卡失败也挂着一个「🌟 传承天赋（星核 N）」，
-     看起来就像"每一关死都给星核"。现在普通关卡完全不显示（星核相关 UI 只在无尽出现）。 */
+  /* 传承天赋只在**无尽模式**的失败面板出现：普通关卡失败时隐藏该按钮（星核相关 UI 只在无尽出现），避免看起来每一关失败都给星核。 */
   var tbEl = document.getElementById('talentBtn');
   if (tbEl){
     tbEl.style.display = endless ? 'inline-block' : 'none';
@@ -1647,7 +1584,7 @@ function gameOver(){
   }
   var tutEl2 = document.getElementById('overTutBtn');
   if (tutEl2) tutEl2.style.display = tutorial ? 'none' : '';
-  tdOvShow('overOv');   // 2026-12-26：失败结算层淡入（running=false、星核/最高波次均已同步处理）
+  tdOvShow('overOv');   // 失败结算层淡入（running=false、星核/最高波次均已同步处理）
   hideSel();
   SFX.gameover();
 }

@@ -76,7 +76,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 // 登记未捕获异步异常（消息+栈首行）；global.NO_INTRO=true（保留原注释：跳过关卡开幕弹层，避免测试时被暂停），eval 后取 window.__T。
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code);
 var T = global.window.__T;
 

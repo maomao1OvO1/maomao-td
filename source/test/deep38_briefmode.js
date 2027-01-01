@@ -1,12 +1,12 @@
 /*
- * v8.14 全局文字详略（简易模式）专项：默认 UI_BRIEF=true、设置页有 #setBriefBtn、applyUiBrief 给 body 加 brief 类以配合 CSS 隐藏 .udesc，toggle 可来回切并增删 body.brief，save/loadSettings 保留 brief。检查图鉴怪物/炮塔说明、天赋说明、商店说明、图鉴共鸣/体系说明等至少 9 处源码标了 udesc，契约代价收益是核心信息不能标；天赋/商店/技能/强化卡/图鉴面板各自登记 lastPanel 并有就地切换按钮；切换后立即重渲染当前面板；跑 60 帧无异常。
+ * 全局文字详略（简易模式）专项：默认 UI_BRIEF=true、设置页有 #setBriefBtn、applyUiBrief 给 body 加 brief 类以配合 CSS 隐藏 .udesc，toggle 可来回切并增删 body.brief，save/loadSettings 保留 brief。检查图鉴怪物/炮塔说明、天赋说明、商店说明、图鉴共鸣/体系说明等至少 9 处源码标了 udesc，契约代价收益是核心信息不能标；天赋/商店/技能/强化卡/图鉴面板各自登记 lastPanel 并有就地切换按钮；切换后立即重渲染当前面板；跑 60 帧无异常。
  * 运行：node test/deep38_briefmode.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；源码另存 SRC 做静态检查。内存注入 window.__B（注意不是 __T）导出 startLevel/startEndless/frame、toggleUiBrief/applyUiBrief/rerenderLastPanel/appendBriefToggle、技能/天赋/商店/契约/选卡/图鉴/开幕/设置打开函数、getBrief()/getLast()、setGold（goldSet）、saveSettings/loadSettings/setWave、el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。有些断言偏弱：切换后“自动重渲染”用 ok(true,…) 恒真（beforeHtml 取了没用），读档只查布尔/存档含 brief 未逐值相等；stub 的 insertBefore 只是 push 到尾部、parentNode 共享一个假容器，仅适合该 UI 测试，不应用来验真实排序。
  * 改版注意：说明文字标记、面板重渲染或设置字段变化要按真实行为加强/更新断言；不要删 udesc/核心信息保留检查，也不要让简易模式藏掉关键数值。
  */
 
-// v8.14 专项：全局「文字详略」——所有文本面板都有简易模式
+// 专项：全局「文字详略」——所有文本面板都有简易模式
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 // 取出最后一个无属性 script 游戏源码；下面把它保留到 SRC，供源码标记/文案静态查找，同时另造带注入的 code 副本给 eval。
@@ -57,10 +57,10 @@ var B = global.window.__B;
 var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
-// ① 开关：默认 getBrief()===true（简易）；CSS 去空白后必须出现 body.brief.udesc{display:none!important;}（保留原 v8.28 注释：CSS 已多行化，不能依赖原排版），同时 HTML 有 id="setBriefBtn"。applyUiBrief 后 document.body.classList.contains('brief')===true；toggle 一次变 false 且 brief 类移除，再 toggle 回 true 并恢复类；saveSettings 后 localStorage 的 td_settings 文本匹配 /brief/；再 toggle 并用 loadSettings 读回，当前 getBrief 为 boolean 且存档含 brief（此处未断言读回值严格等于写入值，只做较弱的有效性检查）。
+// ① 开关：默认 getBrief()===true（简易）；CSS 去空白后必须出现 body.brief.udesc{display:none!important;}（保留原 注释：CSS 已多行化，不能依赖原排版），同时 HTML 有 id="setBriefBtn"。applyUiBrief 后 document.body.classList.contains('brief')===true；toggle 一次变 false 且 brief 类移除，再 toggle 回 true 并恢复类；saveSettings 后 localStorage 的 td_settings 文本匹配 /brief/；再 toggle 并用 loadSettings 读回，当前 getBrief 为 boolean 且存档含 brief（此处未断言读回值严格等于写入值，只做较弱的有效性检查）。
 console.log('=== ① 全局开关 ===');
 ok(B.getBrief() === true, '默认就是「简易模式」（只显示要点）');
-/* v8.28：CSS 已展开成多行可读格式 → 断言改成「去掉空白后匹配」，不再依赖原排版 */
+/* CSS 已展开成多行可读格式 → 断言改成「去掉空白后匹配」，不再依赖原排版 */
 ok(html.replace(/\s+/g,'').indexOf('body.brief.udesc{display:none!important;}') >= 0, 'CSS 有简易模式规则（隐藏被标记的说明文字）');
 ok(html.indexOf('id="setBriefBtn"') >= 0, '设置面板有「📄 文字模式」开关按钮');
 B.applyUiBrief();
@@ -77,7 +77,7 @@ B.loadSettings();
 ok(typeof B.getBrief() === 'boolean' && /brief/.test(String(global.localStorage.getItem('td_settings'))),
    '读档后文字模式状态有效（当前 ' + (B.getBrief() ? '简易' : '详细') + '，与存档一致）');
 
-// ② 静态标记：marks 数组每项 [名称, 关键片段] 列出图鉴怪物特性/克制提示、炮塔特效/升级收益/共鸣组合/共鸣效果 row[2]/等级总和达标/专属成长、天赋说明 td.desc、商店说明 item.desc（v9.15 移除关卡开幕建议 e.tip 的历史项）。对每项 m 在 SRC 找片段位置 i，截取前后约 300+60 字符窗口 seg，要求 i>=0 且 seg 含 'udesc'（防关键说明被误藏或漏标）。另要求原始 html 有 class="udesc"，SRC 中 udesc 出现≥9 次；契约面板核心“代价与收益”片段 '<b>' + p.name + '</b><br><span style=…' + p.desc 必须仍在，核心信息不能标说明隐藏。
+// ② 静态标记：marks 数组每项 [名称, 关键片段] 列出图鉴怪物特性/克制提示、炮塔特效/升级收益/共鸣组合/共鸣效果 row[2]/等级总和达标/专属成长、天赋说明 td.desc、商店说明 item.desc（移除关卡开幕建议 e.tip 的历史项）。对每项 m 在 SRC 找片段位置 i，截取前后约 300+60 字符窗口 seg，要求 i>=0 且 seg 含 'udesc'（防关键说明被误藏或漏标）。另要求原始 html 有 class="udesc"，SRC 中 udesc 出现≥9 次；契约面板核心“代价与收益”片段 '<b>' + p.name + '</b><br><span style=…' + p.desc 必须仍在，核心信息不能标说明隐藏。
 console.log('=== ② 各面板的说明文字都打了标记（简易模式才藏得掉）===');
 var marks = [
   ['图鉴·怪物特性', 'class="udesc" style="font-size:12.5px;color:#7cf5c0;">特性：'],
@@ -90,8 +90,7 @@ var marks = [
   ['图鉴·体系专属成长', 'ffb27a;margin-top:4px;">📈 专属成长'],
   ['天赋面板·说明', 'td.desc'],
   ['商店面板·说明', 'item.desc']
-  /* v9.15 变更：原第 11 项「关卡开幕·应对建议」（标记 'e.tip'）随开幕弹层整体移除而不再存在，
-     故从本清单中删除（说明文字本身改由波次小字播报呈现）。 */
+  /* 变更：原第 11 项「关卡开幕·应对建议」（标记 'e.tip'）随开幕弹层整体移除而不再存在，故从本清单中删除（说明文字本身改由波次小字播报呈现）。 */
 ];
 marks.forEach(function(m){
   var i = SRC.indexOf(m[1]);
@@ -141,5 +140,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.14 全局简易模式专项全部通过（0 失败）' : '  ❌ v8.14 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

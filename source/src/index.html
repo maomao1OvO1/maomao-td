@@ -1,74 +1,14 @@
 <!DOCTYPE html>
 <!--
-  ═══════════════════════════════════════════════════════════════════════════
-   《共鸣之塔》—— 原创塔防游戏（核心机制：元素共鸣）
-  ═══════════════════════════════════════════════════════════════════════════
-
-   这是一个**单文件游戏**：HTML + CSS + JS 全部在这一个文件里，没有框架、
-   没有依赖、没有构建步骤 —— 用浏览器直接打开就能玩，改完刷新即生效。
-
-   ▸ 想改内容？直接看这几张「数据表」（用编辑器搜关键字就能定位）：
-
-       var ELEMS         9 座塔（造价 / 伤害 / 攻速 / 射程 / 特性 / 专属成长）
-       var ENEMIES       敌人（血量 / 速度 / 金币 / 特性）
-       var LEVELS        15 个关卡（波数 / 初始金币 / 难度系数 / 路径点）
-       var BUFF_POOL     76 张强化卡（普通 / 稀有 / 史诗三档）
-       var WEATHERS      6 种元素天气（每 3 波切换，有得有失）
-       var SKILLS        4 个主动技能（按关卡逐个解锁）
-       var ELEM_SETS     8 个元素套装（集齐 3 张同元素专属卡激活）
-       var ENEMY_AFFIXES 6 种敌人词缀
-       var ACHIEVEMENTS  14 个成就
-
-     ⭐ 加一座塔只需要在 ELEMS 里加一条数据 —— 建塔面板、图鉴、升级面板
-        都是遍历 ELEMS 生成的，会自动收录（第 9 座塔「机枪」就是这么加的）。
-
-   ▸ 本文件结构（从上到下）：
-
-       style 段   全部 CSS
-                 · 布局与主题色
-                 · 横屏 / 小屏 / 安全区自适应（@media 分档）
-                 · 主界面的纯 CSS 动效（呼吸光环、Logo 辉光，零图片资源）
-
-       body    界面结构
-                 #wrap ─────────────────────────── 游戏主体（全屏 flex 列）
-                   ├─ #top        顶部状态栏：金币 / 波次 / 天气 / 技能栏 / 倍速 / 暂停 / 血条
-                   ├─ #waveInfo   下一波预告（含天气变化提示）
-                   ├─ #rotateOv   手机竖屏全屏横屏引导层（触摸/手机竖屏显示，转横屏自动隐藏）
-                   └─ #canvasWrap 战场
-                         ├─ canvas 元素  网格 + 路径 + 塔 + 敌人（全部程序化绘制）
-                         ├─ #sideWin  左侧常驻信息栏（天气/加成/减益/本局抽卡/套装）
-                         └─ #sel      建塔与升级面板
-
-                 全屏弹层（.ov）：主界面 / 玩法 / 图鉴 / 暂停 / 结算 / 强化卡 /
-                                  选关地图 / 更新提示 / 关卡开幕 / 版本信息
-
-       script 段  全部逻辑，大致按这个顺序：
-                 数据表 → 共鸣与套装 → 天气 / 技能 / 成就 / 裂隙 → 战斗核心
-                 → 渲染（静态层缓存 + 敌人贴图缓存）→ 界面 → 存档 → 主循环 frame()
-
-   ▸ 性能上有几处刻意的优化，大改时注意别破坏：
-       · 静态路径层缓存（key 含路径指纹）· 敌人贴图预渲染 · 去 shadowBlur
-       · 塔数 > 40 自动降级 · 倍速下的音效限流
-
-   ▸ 许可：MIT —— 随便改、随便用、能商用，保留版权声明即可。
-      改造教程：docs/modding.md　｜　完整数值说明：docs/manual.md
-
-   文件约 7000 行，建议用编辑器的「查找 / 跳转」直接定位到你要改的部分。
-  ═══════════════════════════════════════════════════════════════════════════
--->
-<!--
-  区块：多文件版源码骨架总说明（本文件 source/src/index.html）
-  · 这份文件现在是多文件版的源骨架：head 引入 4 个本地样式表，文档末尾按顺序引入 22 个本地 JS，
-    用浏览器直接打开本文件时逐个加载，改哪个源文件刷新就生效，不用构建。上方那一大段旧说明里的“单文件 /
-    约 7000 行 / 没有构建步骤”是拆分前的历史文字，按要求保留不改；请以本区块和 build.js 为准。
-  · 单文件产物是构建出的 source/game.html：src/build.js 会读本文件，把四个样式表内联进一个
-    style，把 22 条本地 JS 外链所在的区间替换成一个内联 script（外层再包一层函数），并注入版本号。
-    测试脚本、APK 和下载包吃的是那个产物。要改游戏就改 src/ 下源文件后重建，不要直接编辑 game.html。
-  · 本文件没有内联的实现用 style/script（只有 head 的站点配置外链与末尾的游戏模块外链）。
-    三个 ?v= 查询参数（site-config.js、responsive.css、site-system.css）都属站点缓存版本号，
-    不要顺手改数字。四个本地 CSS 与 22 个 JS 的先后顺序就是加载顺序，不能重排。
-  · build.js 依赖本文件的几处约定：整行出现的文档头/体结束标签、四条本地 CSS 外链的 href 子串、
-    文档头之后第一条 JS 外链、body 初始的 boot 类，以及 v__VERSION__ 版本占位符；改动前先读 build.js。
+  文件：source/src/index.html —— 《共鸣之塔》多文件版源码骨架。
+  加载：link 按 01→04 顺序引入 css/，末尾按 01→22 顺序引入 js/，直接打开即可运行；build.js 读取本文件，
+    把四个本地样式表内联进一个 <style>、把 22 条 JS 外链区间替换成内联 <script> 并注入版本号，生成 source/game.html。
+  结构：#top 顶部 HUD；#waveInfo 下一波预告；#rotateOv 手机竖屏引导；#canvasWrap 内是 canvas#cv、#sideWin、#sel、#tip；
+    .ov 全屏弹层覆盖主界面、玩法、图鉴、暂停、结算、强化卡、选关、更新提示、关卡开幕与版本信息。
+  依赖：head 先加载主站公共配置 /site-config.js，以及全站样式 /responsive.css、/site-system.css（由 build.js 放到内联 style 之后）；
+    页面末尾保留 /share-lazy.js（首页分享）；这些站点资源不随本仓库分发，路径或版本变化时要同步修改。
+  注意：build.js 依赖整行的 </head> 与 </body>、四条本地 CSS 外链的 href 写法、</head> 后第一条 JS 外链和 v__VERSION__ 占位符；
+    四份 CSS 与 22 个 JS 的加载顺序就是运行顺序，不要重排。只改源码后重新构建 source/game.html，不直接改产物。
 -->
 <html lang="zh-CN">
 <head>
@@ -96,13 +36,13 @@
 <link rel="stylesheet" href="https://maomaowang.top/responsive.css?v=4">  <!-- 全站响应式适配补丁：手机/平板/桌面三档，见仓库根 responsive.css -->
 <link rel="stylesheet" href="https://maomaowang.top/site-system.css?v=27">
 <meta name="description" content="共鸣之塔 —— 毛毛的网站">
-<!-- 区块：分享 meta（2026-12-27）—— canonical/og/twitter 指向 /source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
+<!-- 区块：分享 meta（）—— canonical/og/twitter 指向 /source/game.html 与 og-td.png；由 build.js 原样带入单文件产物 -->
 <link rel="canonical" href="https://maomaowang.top/maomao-td/source/game.html"><meta property="og:type" content="website"><meta property="og:site_name" content="毛毛的网站"><meta property="og:title" content="共鸣之塔"><meta property="og:description" content="共鸣之塔 —— 毛毛的网站"><meta property="og:url" content="https://maomaowang.top/maomao-td/source/game.html"><meta property="og:image" content="https://maomaowang.top/maomao-td/assets/share/og-td.png?v=3"><meta property="og:image:width" content="1200"><meta property="og:image:height" content="630"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="共鸣之塔"><meta name="twitter:description" content="共鸣之塔 —— 毛毛的网站"><meta name="twitter:image" content="https://maomaowang.top/maomao-td/assets/share/og-td.png?v=3">
 </head>
 <!-- 区块：body 初始状态（class="boot"；04-pixel.css 的 body.boot 规则先把底层 #top/#waveInfo/#tutBar/#canvasWrap/#tip 设为 visibility:hidden，
      主界面 #startOv 照常显示作遮罩；19-endless.js 的 renderHome() 渲染完首页战绩后移除 boot 类，底层才现身，避免冷启动闪出战斗界面或空战绩跳变） -->
 <body class="boot">
-<!-- 主题首帧同步（2026-12-26，默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
+<!-- 主题首帧同步（默认深色）：放在 body 开头，在正文绘制前按 <head> 的 site-config.js 已定好的主题给旧页面样式加上 body.dark-mode；只有明确保存 light 才不加，避免先浅色再变深。 -->
 <script data-mm-theme-sync>if(document.documentElement.getAttribute("data-theme")!=="light")document.body.classList.add("dark-mode");</script>
 <!-- 区块：全站返回首页入口（静态链接 /；.mm-back-home 与 .mm-back-long/.mm-back-short 的长/短文案由全站样式表控制，不在本案四个游戏 CSS 内，也不绑定游戏脚本） -->
 <a class="mm-back-home" href="https://maomaowang.top/" aria-label="返回主站"><span class="mm-back-long">← 返回主站</span><span class="mm-back-short">← 主站</span></a>
@@ -124,14 +64,13 @@
     <button id="pauseBtn" style="padding:6px 12px;border-radius:9px;border:1px solid rgba(120,180,255,.4);background:rgba(30,48,84,.9);color:#dfe8f5;font-size:15px;">⏸</button>
     <div id="hpbar"><div id="hpfill"></div><span id="shieldTxt" style="position:absolute;right:5px;top:-2px;font-size:11px;color:#8fe4ff;font-weight:700;text-shadow:0 0 6px rgba(120,200,255,.8);"></span></div>
   </div>
-  <!-- v9.22：旧的 #rotHint 非阻塞提示条已移除；手机竖屏改为页面底部 #rotateOv 全屏引导层（见 .ov 弹层之后） -->
+  <!-- 手机竖屏时显示底部 #rotateOv 全屏引导层（见 .ov 弹层之后）；原 #rotHint 提示条已不再使用 -->
   <!-- 波次情报条：显示下一波构成与天气预告（战斗中最常看的一行）-->
   <!-- 区块：下一波情报条 #waveInfo（10-waves.js 的波次流程写入预告与天气；01-base.css 默认深蓝底，02-responsive.css 在矮屏压到 10.5px，04-pixel.css 改为青色语义信息带；
        行内样式的 nowrap + overflow:hidden + text-overflow:ellipsis 让它保持单行并在过长时省略） -->
   <div id="waveInfo" style="flex:0 0 auto;padding:4px 10px;font-size:11px;color:#8fb4dc;background:linear-gradient(180deg,rgba(12,18,34,.93),rgba(9,13,24,.8));border-bottom:1px solid rgba(90,140,220,.18);letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">下一波：--</div>
-  <!-- TUTORIAL_PATCH_V1：旧新手教学任务条（在 #waveInfo 与 #canvasWrap 之间，属文档流 → 不遮挡战场；v10.0 起已退役，tutBarSync() 恒隐藏）-->
-  <!-- 区块：教学任务条容器 #tutBar（旧 TUTORIAL_PATCH_V1 节点，位于文档流中不遮战场；当前 20-book.js 的 tutBarSync() 恒把它隐藏（旧任务条已退役、旧步骤代码已删除），
-       节点保留供旧流程与测试引用；04-pixel.css 在 boot 期间也会隐藏它） -->
+  <!-- 区块：教学任务条容器 #tutBar（位于文档流中、不遮挡战场；20-book.js 的 tutBarSync() 恒把它隐藏，
+        节点保留供旧流程与测试引用；04-pixel.css 在 boot 期间也会隐藏它） -->
   <div id="tutBar" data-compact="1" style="flex:0 0 auto;display:none;padding:5px 10px;font-size:11.5px;line-height:1.35;color:#ffd76a;background:linear-gradient(180deg,rgba(38,30,12,.95),rgba(20,15,6,.9));border-bottom:1px solid rgba(255,200,110,.32);letter-spacing:.4px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-shadow:0 0 8px rgba(255,190,80,.35);">任务 1/5</div>
   <!-- 战场容器：canvas 就是整个战场；#sideWin 是左侧常驻信息栏、#sel 是建塔/升级面板、#tip 是底部提示条 -->
   <!-- 区块：战场容器 #canvasWrap（绑定 01-base.css 的 #canvasWrap/canvas/#sideWin/#sel/#tip；01-core.js 的 resize() 按容器尺寸与 DPR（上限 2）设置 canvas#cv 的像素缓冲，
@@ -139,7 +78,7 @@
   <div id="canvasWrap">
     <!-- 区块：战场画布 canvas#cv（Canvas 2D 画布，网格/路径/塔/敌人/特效全部由 12-draw.js 用脚本绘制，不是图片；显示尺寸由 01-base.css 的 canvas 100%/100% 跟随容器，像素缓冲尺寸由 01-core.js 设置） -->
     <canvas id="cv"></canvas>
-    <!-- v8.18 左侧常驻信息栏（默认折叠；点图标展开）-->
+    <!-- 左侧常驻信息栏（默认折叠；点图标展开）-->
     <!-- 区块：左侧常驻信息栏 #sideWin（绑定 01-base.css 的 #sideWin/#swStrip/#swBody 与 04-pixel.css 的 #swWx/#swBuff/#swDeb/#swCard/#swSet 彩色边框）。
          #swStrip 的点击由 22-boot.js 绑定；#swBody 的内容由 13-hud.js 的 updateSideBar()/swBodyHtml() 生成并写入；#sideWin 的 data-open="1" 时展开显示；
          五个图标入口依次是 #swWx 天气、#swBuff 加成、#swDeb 减益、#swCard 本局强化卡、#swSet 已激活套装；默认 data-open="0" 折叠成窄图标带，不挡战场。 -->
@@ -181,7 +120,7 @@
     <div class="home-stats" id="homeStats"></div>
     <div class="home-hint" id="homeHint"></div>
     <button class="btn btn-hero" id="startBtn">▶ 开始防御</button>
-    <!-- v8.18：入口从「竖向堆叠」改成图标网格（3 列，两行），主按钮独占一行 → 一眼看清有什么可点 -->
+    <!-- 图标网格（3 列，两行），主按钮独占一行 → 一眼看清有什么可点 -->
     <div class="home-menu">
       <button class="btn" id="levelsBtn"><span class="ti">🗺</span><span>选关</span></button>
       <button class="btn hot" id="homeEndlessBtn"><span class="ti">♾</span><span>无尽</span></button>
@@ -194,15 +133,15 @@
     <div class="home-menu2">
       <button class="btn" id="helpBtn" style="background:rgba(40,60,100,.85)">❓ 玩法</button>
       <button class="btn" id="updCheckBtn" style="background:rgba(40,60,100,.85);border-color:rgba(140,200,255,.45)">🔄 检查更新</button>
-      <!-- 分享本页入口（2026-12-27）：单文件版由 /share-lazy.js 懒加载全站分享面板，仅首页显示；离线/加载失败时退化为复制链接。 -->
+      <!-- 分享本页入口：由 /share-lazy.js 懒加载全站分享面板，仅首页显示；离线/加载失败时退化为复制链接。 -->
       <button class="btn" id="shareBtn" data-mm-share style="background:rgba(40,60,100,.85);border-color:rgba(140,200,255,.45)">🔗 分享本页</button>
     </div>
     <div class="home-foot">守住基地 · 元素相邻触发共鸣</div>
-    <!-- v9.16 支持作者入口（主界面页脚 · 低调小字）——v9.0 像素风重构时丢过一次，已补回 -->
+    <!-- 支持作者入口（主界面页脚 · 低调小字）-->
     <button type="button" class="home-support" id="supportBtn">💛 喜欢这个小游戏？支持作者</button>
   </div>
 </div>
-<!-- v8.23 版本信息面板：点主界面右上角的版本号打开，再点一下关上（方便别人反馈 bug 时报版本与环境）-->
+<!-- 版本信息面板：点主界面右上角的版本号打开，再点一下关上（方便反馈 bug 时报版本与环境）-->
 <!-- 区块：版本信息弹层 #verOv（绑定 13-hud.js 的 showVerInfo()/hideVerInfo()/toggleVerInfo()：showVerInfo() 把 verInfoRows() 的行数据写入 #verBody 并显示；22-boot.js 把 #homeVer、#verCloseBtn、#verCopyBtn 绑定到开关与复制；#verSub 是说明小字）。
      显隐靠移除/添加 .hidden 类；样式用 01-base.css 的 .ov/.sub/.btn 与 04-pixel.css 的弹层像素化覆盖，02-responsive.css 在矮屏压字号。 -->
 <div class="ov hidden" id="verOv">
@@ -319,7 +258,7 @@
   <div class="sub" id="clearInfo">--</div>
   <button class="btn" id="nextBtn">下一关</button>
   <button class="btn" id="toLevelsBtn2" style="margin-top:6px;padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回选关</button>
-  <!-- v9.16 支持作者入口（通关结算 · 低调小字）-->
+  <!-- 支持作者入口（通关结算 · 低调小字）-->
   <button type="button" class="sub support-line" id="clearSupport">💛 玩得开心？支持作者</button>
 </div>
 <!-- TUTORIAL_PATCH_V1：教学完成弹窗（独立于 #clearOv → 不触发选关/下一关流程，不写 prog.unlocked / best）-->
@@ -386,7 +325,7 @@
   <button class="btn" id="retryBtn" style="margin-top:6px;font-size:14px;border-color:rgba(140,240,180,.55);background:linear-gradient(180deg,rgba(20,90,66,.95),rgba(12,54,40,.95));color:#c8ffe4;">🔁 立刻重开本关</button>
   <button class="btn" id="againBtn">🗺 返回选关</button>
   <button class="btn" id="overTutBtn" style="margin-top:6px;font-size:14px;background:rgba(40,60,100,.85)">🎓 去教学</button>
-  <!-- v9.16 支持作者入口（失败结算 · 低调小字）-->
+  <!-- 支持作者入口（失败结算 · 低调小字）-->
   <button type="button" class="sub support-line" id="overSupport">💛 打得不顺？去作者的 GitHub 主页看看</button>
 </div>
 <!-- ===== 弹层：设置 setOv ===== 音效/音乐/画质/敌人美术/文字详略、清档、存档码导入导出 -->
@@ -401,7 +340,7 @@
   <button class="btn" id="setArtBtn" style="margin-top:6px;padding:13px 30px;font-size:15px;background:rgba(60,40,100,.85)">🎨 敌人美术：发光球</button>
   <button class="btn" id="setBriefBtn" style="margin-top:6px;padding:13px 30px;font-size:15px;background:rgba(30,70,90,.85)">📄 文字模式：简易</button>
   <button class="btn" id="setClearBtn" style="margin-top:6px;padding:13px 30px;font-size:15px;background:rgba(110,40,60,.85)">🗑 清除进度</button>
-  <!-- v6.8 存档分享 -->
+  <!-- 存档分享 -->
   <div style="margin-top:10px;padding:10px;border-radius:12px;background:rgba(18,28,50,.7);border:1px solid rgba(120,180,255,.25);width:100%;max-width:330px;text-align:left;">
     <div style="font-size:12.5px;color:#9fc4f0;margin-bottom:7px;">💾 存档分享（把码发给朋友，他粘贴就能同步进度）</div>
     <button class="btn" id="setExpBtn" style="padding:9px 18px;font-size:13px;margin:0;letter-spacing:1px;">📤 生成我的存档码</button>
@@ -415,7 +354,7 @@
   <div class="sub" id="setMsg" style="font-size:12px;color:#8ff0ff;min-height:18px">--</div>
   <button class="btn" id="setBackBtn" style="padding:11px 32px;font-size:15px;background:rgba(40,60,100,.85)">返回</button>
 </div>
-<!-- ===== 弹层：手机竖屏旋转引导 rotateOv（v9.22）===== -->
+<!-- 区块：弹层 —— 手机竖屏旋转引导 rotateOv -->
 <!-- 区块：竖屏引导层 #rotateOv（不在 #wrap 与 .ov 内：固定全屏、z-index 100，高于首页/暂停/选卡/结算等 .ov 弹层）。
      仅当 01-core.js 的 isRotateNeeded() 判定为「触摸/手机设备 + 竖屏」时移除 hidden，同时给 body 加 rot-locked：
      CSS 隐藏 #wrap、所有 .ov 与站点返回主站锚点 .mm-back-home 并屏蔽交互，01-core.js 把它们设为 inert；frame() 在 rotLocked 时

@@ -1,12 +1,12 @@
 /*
- * v5 新功能自测（旧注释说临时但留档保留）：新共鸣（物理+雷=电磁炮无视全甲、物理+火=熔铁破甲、物理+冰=碎冰加暴击、物理+毒=腐蚀增毒、攻+辅=增幅场、辅助同元素仍共振）、这些组合真正进入 hitEnemy/statAt 的伤害与射程；BOSS 三技能（低血狂暴速度×1.6/护甲+0.2封顶0.6，每周期召唤 2 个步兵，每 8 秒左右沉默最近 2 座塔 3 秒）、主循环接入、真实对局与绘制路径不崩。
- * 运行：node test/deep6_a3.js game.html（process.argv[2] 为构建后的单文件 HTML，必需），等价于原有旧用法 node test/deep6_a3.js <被测html>。
+ * 新功能自测：新共鸣（物理+雷=电磁炮无视全甲、物理+火=熔铁破甲、物理+冰=碎冰加暴击、物理+毒=腐蚀增毒、攻+辅=增幅场、辅助同元素仍共振）、这些组合真正进入 hitEnemy/statAt 的伤害与射程；BOSS 三技能（低血狂暴速度×1.6/护甲+0.2封顶0.6，每周期召唤 2 个步兵，每 8 秒左右沉默最近 2 座塔 3 秒）、主循环接入、真实对局与绘制路径不崩。
+ * 运行：node test/deep6_a3.js game.html（process.argv[2] 为构建后的单文件 HTML，必需），原有用法 node test/deep6_a3.js <被测html> 参数位置相同。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；内存注入 window.__T 导出 startLevel/frame/addTower/spawnEnemy、hitEnemy/resonanceOf/statAt/towerStat、ELEMS/ENEMIES、updateBossSkills/flushPendingSpawn/silenceNearestTowers、cx/cy/CELL、setRun、tick/bossTick（测试用固定步长直接驱动内部更新，不经过真实帧时间）、getS/setGold/el，不写文件。
  * 判定：ok 累计 fail；near(a,b,tol) 以 abs(a-b)<=tol 处理浮点比较（多数 0.001，护甲/倍率字段 1e-9/1e-6），固定 st.dmg=100 隔离伤害，Math.random 被替换成常量来强制不暴击/暴击；断言包含精确字段、阈值与近邻/距离。脚本末尾不按 fail 设退出码，需看控制台汇总。
- * 改版注意：共鸣倍率、护甲公式、BOSS 时序/距离、塔攻速与卡池变化都会影响这些断言，需按实际设计维护；不能放宽容差/删掉 enemy shields 清零来“修复”测试，那是为了隔离 v5.6 出生护盾的减伤。
+ * 改版注意：共鸣倍率、护甲公式、BOSS 时序/距离、塔攻速与卡池变化都会影响这些断言，需按实际设计维护；不能放宽容差/删掉 enemy shields 清零来“修复”测试，那是为了隔离 出生护盾的减伤。
  */
 
-// deep6_a3.js —— v5 新功能自测（临时脚本，可保留）：新共鸣组合 / BOSS 三技能
+// deep6_a3.js —— 新功能自测（临时脚本，可保留）：新共鸣组合 / BOSS 三技能
 // 用法: node test/deep6_a3.js <被测html>
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -67,7 +67,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 跳过开场弹层后 eval 源码，加载失败打印并 exit(1)；var T、fail 和 ok(c,msg) 在全局脚本作用域。near(a,b,tol) 返回 abs(a-b)<=tol，用容差吸收浮点乘加误差。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -75,7 +75,7 @@ function ok(c, msg){ console.log((c ? '  ✅ ' : '  ❌ ') + msg); if (!c) fail+
 function near(a, b, tol){ return Math.abs(a - b) <= tol; }
 
 /* ---------- 工具：搭一对相邻塔，返回 (3,3) 那座的 res ---------- */
-// pairRes(a,b)：重开第 1 关、补 99999 金币，在 (3,3) 放元素 a、(3,4) 放 b 两个相邻塔，返回首座（(3,3)）的共鸣结果 res；每次重开保证不叠加上一场共鸣/强化。freshTower(elem,c,r) 同样开新局在指定格建单塔并返回它，bigEnemy(type) 刷出敌人后把 hp/maxhp 设 1e6，并清零 shieldT/shieldBuffT——保留注释说明 v5.6 的 3 秒出生护盾减伤 85%，不关掉会只看到预期 15% 伤害，干扰规则验证。
+// pairRes(a,b)：重开第 1 关、补 99999 金币，在 (3,3) 放元素 a、(3,4) 放 b 两个相邻塔，返回首座（(3,3)）的共鸣结果 res；每次重开保证不叠加上一场共鸣/强化。freshTower(elem,c,r) 同样开新局在指定格建单塔并返回它，bigEnemy(type) 刷出敌人后把 hp/maxhp 设 1e6，并清零 shieldT/shieldBuffT——保留注释说明 的 3 秒出生护盾减伤 85%，不关掉会只看到预期 15% 伤害，干扰规则验证。
 function pairRes(a, b){
   T.startLevel(0); T.setGold(99999);
   T.addTower(3, 3, a); T.addTower(3, 4, b);
@@ -90,7 +90,7 @@ function bigEnemy(type){
   T.spawnEnemy(type || 'armor');
   var es = T.getS().enemies, e = es[es.length - 1];
   e.hp = 1e6; e.maxhp = 1e6;
-  e.shieldT = 0;                      // v5.6：清掉「出生护盾」（3 秒减伤 85%），否则伤害断言只有预期的 15%
+  e.shieldT = 0;                      // 清掉「出生护盾」（3 秒减伤 85%），否则伤害断言只有预期的 15%
   e.shieldBuffT = 0;
   return e;
 }
@@ -248,7 +248,7 @@ ok(fired.length === 2, '未被沉默的塔照常开火（' + fired.length + '/2�
 for (var i5 = 0; i5 < 32; i5++) T.tick(0.1);
 ok(own.filter(function(t){ return t.silencedT > 0; }).length === 0, '3 秒后沉默自动解除');
 
-// ⑤ 无 BOSS 空转与接线：只刷 normal/fast，bossTick(0.1) 200 次后敌人数不变（不凭空召唤）。静态源码查 stepSim() 存在且调用 updateBossSkills(d);、flushPendingSpawn();，并存在 pendingSpawn.push——说明 BOSS 技能挂进 v5.3 子步世界更新，召唤先入队避免遍历中直接 push 破坏数组。
+// ⑤ 无 BOSS 空转与接线：只刷 normal/fast，bossTick(0.1) 200 次后敌人数不变（不凭空召唤）。静态源码查 stepSim() 存在且调用 updateBossSkills(d);、flushPendingSpawn();，并存在 pendingSpawn.push——说明 BOSS 技能挂进 子步世界更新，召唤先入队避免遍历中直接 push 破坏数组。
 console.log('=== ⑤ 普通波空转 & 主循环接入 ===');
 T.startLevel(0); T.setGold(99999); T.setRun(false);
 T.spawnEnemy('normal'); T.spawnEnemy('fast');

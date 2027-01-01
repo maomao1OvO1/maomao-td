@@ -1,12 +1,12 @@
 /*
- * v8.3 元素天气专项：7 个键（none/heat/cold/storm/miasma/iron/silence，游戏内 6 种天气+平稳）都有名称/说明；前 3 波平稳，此后每 3 波切换，第 4 波取预告 storm、同时生成下一预告，第 6 波不变、第 7 波按预告切换。分天气验证数值：灼热火伤×1.35(±0.02)、冰塔不被直接削伤、火塔溅射半径 +20% 能打到 1.1 格外；寒潮火塔射击间隔÷0.8(攻速-20%)、敌人速度×0.9；雷暴雷链弹 +2、狙击射程×0.85、physCrit 字段===0.10；瘴气毒 DoT×1.5、非毒塔伤害×0.9、毒塔不罚；铁潮所有怪护甲 +0.15、物理对甲伤害更高；静默光环归零、全塔伤害×1.3；HUD 显示对应图标/名并在新局回平稳且生成预告。全程无异常。
+ * 元素天气专项：7 个键（none/heat/cold/storm/miasma/iron/silence，游戏内 6 种天气+平稳）都有名称/说明；前 3 波平稳，此后每 3 波切换，第 4 波取预告 storm、同时生成下一预告，第 6 波不变、第 7 波按预告切换。分天气验证数值：灼热火伤×1.35(±0.02)、冰塔不被直接削伤、火塔溅射半径 +20% 能打到 1.1 格外；寒潮火塔射击间隔÷0.8(攻速-20%)、敌人速度×0.9；雷暴雷链弹 +2、狙击射程×0.85、physCrit 字段===0.10；瘴气毒 DoT×1.5、非毒塔伤害×0.9、毒塔不罚；铁潮所有怪护甲 +0.15、物理对甲伤害更高；静默光环归零、全塔伤害×1.3；HUD 显示对应图标/名并在新局回平稳且生成预告。全程无异常。
  * 运行：node test/deep28_weather.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower、statAt/elemAt/hitEnemy/spawnEnemy/auraBonus、startWave/updateHud/waveComp、WEATHERS/ELEMS/CELL、getWeather/getNext/setWeather（同时清 elemCache 防旧天气缓存）/setNext/setWave/setGold(goldSet)/goldText/clearE/pushE/getS（敌塔天气预告金币）/el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。ft(elem,lv) 构造无词条、无精通、无共鸣的轻量塔隔离天气因子；手工敌桩 speed0 防移动；noCrit() 把 Math.random 固定 0.999 去暴击，最后恢复 REAL_RANDOM。天气预告栏与物理暴击有带 || true 的恒真占位断言，不能作为证据；标题里的“治疗 -30%”没有对应断言。
  * 改版注意：天气因子/轮换周期、雷链数量、护甲或光环公式变化要按设计更新阈值；不要删掉溅射端到端、瘴气毒塔豁免、静默光环清零等检查。
  */
 
-// v8.3 专项：元素天气系统（每 3 波切换、有得有失、提前预告、作用于所有塔与敌人）
+// 专项：元素天气系统（每 3 波切换、有得有失、提前预告、作用于所有塔与敌人）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -44,7 +44,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常并打印；NO_INTRO 跳过开场，eval 后取 T，ok(c,m) 在 c 假时累计 fail。REAL_RANDOM 保存原 Math.random；noCrit() 固定 0.999 消暴击随机（仅用于无需暴击的对比），恢复时直接赋回 REAL_RANDOM。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -164,7 +164,7 @@ T.setWeather('none'); var pz0 = T.statAt(ft('poison'), 1).dmg;
 T.setWeather('miasma'); var pz1 = T.statAt(ft('poison'), 1).dmg;
 ok(Math.abs(pz1 / pz0 - 1.0) < 0.01, '毒塔自身不被 -10% 惩罚（' + pz0.toFixed(1) + ' → ' + pz1.toFixed(1) + '）');
 
-// ⑦ 铁潮：第 30 波分别 none/iron 清空并 spawn normal，初始 armor 差值应约 0.15（±1e-6）。physVsArmor(wx) 设天气清空、spawn armor 怪并把 e.armor 固定 0.5、shieldT=0，以物理塔 ft('phys') hitEnemy 返回失血。保留原 v8.25 注释：曾因随机词条造成 flaky（两次建塔抽不同词条），修法是在两次比较期间 noCrit() 固定随机、之后恢复 REAL_RANDOM；要求 iron 下 pa1>pa0，只验方向不锁倍率。
+// ⑦ 铁潮：第 30 波分别 none/iron 清空并 spawn normal，初始 armor 差值应约 0.15（±1e-6）。physVsArmor(wx) 设天气清空、spawn armor 怪并把 e.armor 固定 0.5、shieldT=0，以物理塔 ft('phys') hitEnemy 返回失血。保留原 注释：曾因随机词条造成 flaky（两次建塔抽不同词条），修法是在两次比较期间 noCrit() 固定随机、之后恢复 REAL_RANDOM；要求 iron 下 pa1>pa0，只验方向不锁倍率。
 console.log('=== ⑦ 铁潮：物理破甲 +50%、敌人 +15% 护甲 ===');
 T.setWave(30);
 T.setWeather('none'); T.clearE(); T.spawnEnemy('normal');
@@ -180,11 +180,7 @@ function physVsArmor(wx){
   T.hitEnemy(t, e, T.statAt(t, 1), T.ELEMS.phys);
   return before - e.hp;
 }
-/* v8.25 修 flaky：这条断言本意是「只比较铁潮天气带来的差异」，但 ft() 建塔会走
-   v8.2 的**随机词条**（锐利 +12% 伤害 / 穿透 +12% 无视护甲 …），而本段在此之前
-   已经 Math.random = REAL_RANDOM 恢复了随机 → 两次建塔抽到的词条不同，伤害自然对不上
-   （实测 8 次里挂 1 次，是 v8.2 起就有的旧 flaky，不是新问题）。
-   修法：比较期间固定随机，比较完立刻恢复，不影响后面的用例。 */
+/* 修 flaky：这条断言本意是「只比较铁潮天气带来的差异」，但 ft() 建塔会走的**随机词条**（锐利 +12% 伤害 / 穿透 +12% 无视护甲 …），而本段在此之前已经 Math.random = REAL_RANDOM 恢复了随机 → 两次建塔抽到的词条不同，伤害自然对不上（实测 8 次里挂 1 次，是 目前就有的旧 flaky，不是新问题）。修法：比较期间固定随机，比较完立刻恢复，不影响后面的用例。 */
 noCrit();
 var pa0 = physVsArmor('none'), pa1 = physVsArmor('iron');
 Math.random = REAL_RANDOM;
@@ -207,7 +203,7 @@ T.setWeather('none'); var sil0 = T.statAt(ft('fire'), 1).dmg;
 T.setWeather('silence'); var sil1 = T.statAt(ft('fire'), 1).dmg;
 ok(Math.abs(sil1 / sil0 - 1.30) < 0.02, '同时全塔伤害 +30% 作为补偿（' + sil0.toFixed(1) + ' → ' + sil1.toFixed(1) + '）');
 
-// ⑨ HUD/重置：setWeather('iron') 后 updateHud，#wxBox.textContent 必须匹配 /🔨 铁潮/；切 heat 更新 HUD 后匹配 /🔥 灼热/。startLevel(0) 后天气回 none 且 getNext() 为真、非 none（新局重新掷预告）。最后 errs 为空，按 fail 汇总并在失败时 exit(1)。
+// ⑨ HUD/重置：setWeather('iron') 后 updateHud，#wxBox.textContent 必须匹配 / 铁潮/；切 heat 更新 HUD 后匹配 / 灼热/。startLevel(0) 后天气回 none 且 getNext() 为真、非 none（新局重新掷预告）。最后 errs 为空，按 fail 汇总并在失败时 exit(1)。
 console.log('=== ⑨ HUD 显示与每局重置 ===');
 T.setWeather('iron'); T.updateHud();
 ok(/🔨 铁潮/.test(String(T.el('wxBox').textContent)), 'HUD 天气框显示当前天气（' + T.el('wxBox').textContent + '）');
@@ -221,5 +217,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.3 元素天气专项全部通过（0 失败）' : '  ❌ v8.3 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

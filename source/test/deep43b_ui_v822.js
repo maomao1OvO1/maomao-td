@@ -1,12 +1,12 @@
 /*
- * v8.22 UI 回归专项：① 冷启动首页就渲染战绩胶囊与提示行（含 localStorage 的最高波次/无尽记录）；② 双入口地图的两条路都画流动能量带与起点。
+ * UI 回归专项：① 冷启动首页就渲染战绩胶囊与提示行（含 localStorage 的最高波次/无尽记录）；② 双入口地图的两条路都画流动能量带与起点。
  * 运行：node test/deep43b_ui_v822.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 和脚本内假 DOM/Canvas，不 require runner.js。用内存源码注入 window.__T，不写 game.html。
  * 判定：ok 统计失败项，所有断言全过退出 0；冷启动 #homeStats 非空且含四类进度与种子值 7/42；双入口静态源码含 WAYPOINTS2 且绘制描边增量比单入口至少多 2；全程无异步异常。
  * 改版注意：首页 DOM 结构、战绩文案或静态层描边次数/画法变化时测试可能需同步；确认修复真的还在，不能删断言或伪造 stroke 调用让它变绿。
  */
 
-// v8.22 专项：修毛毛报的两个 UI bug
+// 专项：双入口光点与冷启动首页两个 UI 回归
 //   ① 双入口地图只有一条路有流动光点  ② 冷启动首页缺战绩胶囊/提示行
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
@@ -102,5 +102,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v8.22 双入口光点 + 冷启动首页修复专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

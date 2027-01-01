@@ -1,42 +1,25 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 08-boss.js —— BOSS 技能与阶段行为
- *
- * 来源：game.html 第 3254-3581 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】敌人行为核心：待生成队列与路径累计长度、按路径位置生成（召唤/分裂）敌人的 spawnEnemyAt()、
- *         安全点 flushPendingSpawn()、BOSS 沉默/狂暴/三阶段/召唤/沉默技能（updateBossSkills）、
- *         新怪与词缀技能（医疗/精英光环/冲锋/相位/盗金）、敌人移动与状态推进（updateEnemies）、
- *         击杀结算（金币/连杀/死亡爆炸/毒传播/分裂，killEnemy）。
- * 【加载顺序 / 被谁调用】第 8 个加载（在 07-enemies.js 之后、09-fire.js 之前），函数在运行期被调用：
- *         16-loop.js stepSim() 每子步调 updateMobSkills(d)→updateEnemies(d)→updateBossSkills(d)→
- *         flushPendingSpawn()，并在每子步开头再 flush；07-enemies.js spawnEnemy() 调 pathLenToWp() 算总路程；
- *         09-fire.js hitEnemy() 直接调用 killEnemy()；08 内部 spawnEnemyAt 由 flush 调用，silenceNearestTowers 被
- *         BOSS 技能调用；pendingSpawn 由 spawnEnemyAt/flush/技能写入弹出。
- * 【依赖】07 的 ENEMIES/enemies/spawnEnemy/waypointPx/WAYPOINTS/WAYPOINTS2；全局 layout 的 CELL/cx/cy、
- *         WAYPOINTS 对局状态、PACT、BUFFS、ELEMS、towers、hp/MAXHP、wave、comboCount/comboT/COMBO_T_MAX、
- *         shakeT/coinFly；04 的 wxEff/setOn、SFX、goldAdd/goldSub、addFloat/burst/addRing/addHealBeam、
- *         inCells/applyDotTo（09 加载后运行时可用）、comboTier/comboTierSfx/comboColor/enemyDie、updateHud、gameOver、
- *         flashHurt 等。无直接 DOM/localStorage 访问，表现层通过全局绘制/音效函数完成。
- * 【主要流程】路径长度 → 按父级入口放置生成物 → 安全点批量落地 → 最近攻击塔沉默 → BOSS 血量阶段与技能计时 →
- *         各怪技能计时与光环/治疗 → 每只怪老化/移动/到终点扣血 → 击杀结算与安全入队。
- * 【修改注意点】① 所有计时都按传入 dt 的秒数增量推进，倍速时一帧会多次调用，不能写“每次调用只触发一次”的假设；
- *         ② 禁止在遍历 enemies 时直接 push，新怪一律 pendingSpawn.push 后由安全点 flush，避免漏帧/吞怪；
- *         ③ 金币收支走 goldAdd/goldSub 维持 BigInt 双账本，改公式同步 docs/manual.md；④ 改阶段阈值/技能间隔要同步
- *         04-towers.js 的提示与 docs/manual.md，并重跑 `test/`；⑤ 改完重新构建 `node src/build.js`（测试读 game.html），
- *         只改源码，不要直接编辑 game.html 或碰外部音频。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 08-boss.js —— 敌人行为核心：移动、技能、BOSS 阶段与击杀结算。
+ * 加载：第 8 个模块（07-enemies.js 之后、09-fire.js 之前），函数在运行期被调用。
+ * 内容：pathLenToWp() 路径累计长度、spawnEnemyAt()/flushPendingSpawn() 按路径位置生成并安全落地新敌人、
+ *   updateMobSkills() 处理医疗兵/精英光环/冲锋/相位/盗金等技能、updateBossSkills() 处理 BOSS 沉默/狂暴/
+ *   三阶段/召唤、updateEnemies() 推进移动与状态、killEnemy() 结算金币/连杀/爆炸/毒传播/分裂。
+ * 调用：16-loop.js 的 stepSim() 每子步调 updateMobSkills→updateEnemies→updateBossSkills→flushPendingSpawn；
+ *   09-fire.js 的 hitEnemy() 调 killEnemy()；07-enemies.js 的 spawnEnemy() 调 pathLenToWp()。
+ * 依赖：07 的 ENEMIES/enemies/spawnEnemy/waypointPx；CELL/cx/cy、PACT、BUFFS、ELEMS、towers、hp/MAXHP、wave、
+ *   comboT/coinFly、wxEff/setOn、SFX、goldAdd/goldSub、addFloat/burst/addRing/addHealBeam 等运行时全局。
+ * 注意：所有计时按传入 dt 的秒数递增，倍速时一帧会多次调用；遍历 enemies 时不能直接 push，新怪走 pendingSpawn
+ *   并只在安全点 flush；金币收支走 goldAdd/goldSub 维持精确账本；改阶段阈值/技能间隔要同步 04-towers.js 与文档。
+ */
 
 /* ================= BOSS 技能 ================= */
-/* 待生成队列：技能触发时只入队，主循环安全点（flushPendingSpawn）再真正 push，
-   避免在遍历 enemies 的过程中插入元素导致漏帧/错乱 */
+/* 待生成队列：技能触发时只入队，主循环安全点（flushPendingSpawn）再真正 push，避免在遍历 enemies 的过程中插入元素导致漏帧/错乱 */
 var pendingSpawn = [];
 /* 第 i 个航点之前的累计路程（像素）：给中途生成的召唤物补齐路径进度 */
 // @param {number} i 目标拐点下标（0 起）；@param {number} [pi] 入口编号，pi===1 且 WAYPOINTS2 存在时走副路，否则主路。
 // @returns {number} 从第 0 个拐点到第 i 个拐点的像素折线长度（各段 hypot 求和）；i<=0 或路径缺失返回 0，
 // i 超过末段时最多算到路径末尾的完整长度。纯读取、无副作用；与 spawnEnemy 的 totalPath/done 同用像素单位。
 function pathLenToWp(i, pi){
-  var list = (pi === 1 && WAYPOINTS2) ? WAYPOINTS2 : WAYPOINTS;   /* v8.10 */
+  var list = (pi === 1 && WAYPOINTS2) ? WAYPOINTS2 : WAYPOINTS;
   var s = 0;
   for (var k = 0; k < i && k < list.length - 1; k++){
     var a = waypointPx(k, pi), b = waypointPx(k + 1, pi);
@@ -58,12 +41,8 @@ function spawnEnemyAt(type, x, y, wp, pi){
   spawnEnemy(type);                                  // spawnEnemy 无返回值，用长度差取回新对象
   if (enemies.length <= n0) return null;
   var e = enemies[enemies.length - 1];
-  /* ===== v8.26 修毛毛报的「打爆之后乱跑、不在轨道上」=====
-     根因：spawnEnemy 内部会**随机**分配入口（`pi = WAYPOINTS2 && Math.random()<0.5 ? 1 : 0`），
-     但这里的生成位置 (x,y) 是**父级（分裂虫 / BOSS）所在的那一条路**。
-     于是当双入口地图上父级走在第二条路、而召唤物被随机分到第一条路时，
-     它就会从当前位置**斜穿到另一条路**去找自己的航点 —— 视觉上就是「脱离轨道乱跑」。
-     修法：强制继承父级入口（pi），并且方向推算、路径长度、进度换算全部按同一条路算。 */
+  /* ===== 双入口地图上召唤物的入口继承 =====
+     根因：spawnEnemy 内部会**随机**分配入口（`pi = WAYPOINTS2 && Math.random()<0.5 ? 1 : 0`），但这里的生成位置 (x,y) 是**父级（分裂虫 / BOSS）所在的那一条路**。于是当双入口地图上父级走在第二条路、而召唤物被随机分到第一条路时，它就会从当前位置**斜穿到另一条路**去找自己的航点 —— 视觉上就是「脱离轨道乱跑」。做法：强制继承父级入口（pi），并且方向推算、路径长度、进度换算全部按同一条路算。 */
   var myPi = (typeof pi === 'number' && pi === 1 && WAYPOINTS2) ? 1 : 0;
   var myList = (myPi === 1 && WAYPOINTS2) ? WAYPOINTS2 : WAYPOINTS;
   e.pathIdx = myPi;
@@ -84,12 +63,12 @@ function spawnEnemyAt(type, x, y, wp, pi){
 // 无参数、无返回值；若 pendingSpawn 为空立即返回。否则顺序遍历每个队列项 q（{type,x,y,wp,pi,n}），对同一入口/位置
 // 调 spawnEnemyAt(q.type,q.x,q.y,q.wp,q.pi) 共 q.n 次；全部落地后 pendingSpawn.length=0 清空队列。
 // 副作用：向 enemies 追加 q.n 个怪（失败项 null 也视为已处理）、清空队列；调用点必须在安全点（16-loop 子步开头、
-// 敌人/BOSS 更新之后），避免边遍历 enemies 边插入。只清本次已遍历项，不会被新入队项干扰。
+// 敌人/BOSS 更新之后），避免边遍历 enemies 边插入。只清当次已遍历项，不会被新入队项干扰。
 function flushPendingSpawn(){
   if (!pendingSpawn.length) return;
   for (var i = 0; i < pendingSpawn.length; i++){
     var q = pendingSpawn[i];
-    for (var k = 0; k < q.n; k++) spawnEnemyAt(q.type, q.x, q.y, q.wp, q.pi);   /* v8.26：把入口一起传下去 */
+    for (var k = 0; k < q.n; k++) spawnEnemyAt(q.type, q.x, q.y, q.wp, q.pi);   /* 把入口一起传下去 */
   }
   pendingSpawn.length = 0;
 }
@@ -122,7 +101,7 @@ function silenceNearestTowers(e, count, dur){
 // 对每只存活 e.boss 执行（按引擎中的更新顺序）：
 // ① 狂暴（一次性）：血量首次 <=40% 最大血且 !enraged → enraged=true、speed*=1.6（spawn 时已算好的像素/秒速度原地放大）、
 //    armor=min(0.6, armor+0.2)（封顶 0.6）、飘红字/12 粒粒子/SFX.rage()/shakeT=0.35；
-// ② 阶段（v8.21 纯叠加，不改 40% 狂暴）：stage 非数字时补 1；血量比 >66% 阶段 I、<=66% 升 stage II（暴怒飘字/14粒/
+// ② 阶段（纯叠加，不改 40% 狂暴）：stage 非数字时补 1；血量比 >66% 阶段 I、<=66% 升 stage II（暴怒飘字/14粒/
 //    SFX.rage/shakeT=.3）、<=33% 升 stage III（绝境飘字/22粒/SFX.rage/shakeT=.45）；两个 if 各自按 stage<2/<3 判断，
 //    若一次掉血跨过两个阈值会同一轮连续升到 3 并放两次阶段反馈；
 // ③ 召唤：skill1T 非数字时补 5.0（新怪在 spawnEnemy 已设 5.0/8.0）；每 dt 递减，<=0 时重置为阶段>=2 的 3.5 秒否则 6 秒，
@@ -145,10 +124,8 @@ function updateBossSkills(dt){
       SFX.rage();
       shakeT = 0.35;
     }
-    /* ===== v8.21 BOSS 分阶段（方案里的 ⭐⭐ 项：原来只有「40% 触发一次狂暴」一个节点）=====
-       阶段 I（>66%）基础 → 阶段 II（≤66%）召唤频率翻倍 → 阶段 III（≤33%）沉默频率翻倍。
-       原有的「40% 狂暴」完全保留不动（移速 ×1.6、护甲 +0.2），这里是**纯叠加**，
-       不改变既有触发点，避免打乱已校准的平衡。 */
+    /* ===== BOSS 分阶段（方案里的项：原来只有「40% 触发一次狂暴」一个节点）=====
+       阶段 I（>66%）基础 → 阶段 II（≤66%）召唤频率翻倍 → 阶段 III（≤33%）沉默频率翻倍。原有的「40% 狂暴」完全保留不动（移速 ×1.6、护甲 +0.2），这里是**纯叠加**，不改变既有触发点，避免打乱已校准的平衡。 */
     if (typeof e.stage !== 'number') e.stage = 1;
     var _hr = e.hp / e.maxhp;
     if (e.stage < 2 && _hr <= 0.66){
@@ -168,7 +145,7 @@ function updateBossSkills(dt){
     e.skill1T -= dt;
     if (e.skill1T <= 0){
       e.skill1T = (e.stage >= 2) ? 3.5 : 6.0;
-      pendingSpawn.push({ type: 'normal', x: e.x, y: e.y, wp: e.wp, n: 2, pi: e.pathIdx || 0 });   /* v8.26：带上 BOSS 所在入口 */
+      pendingSpawn.push({ type: 'normal', x: e.x, y: e.y, wp: e.wp, n: 2, pi: e.pathIdx || 0 });   /* 带上 BOSS 所在入口 */
       addFloat(e.x, e.y - e.r - 6, '召唤！', '#c9a6ff');
       SFX.summon();
     }
@@ -181,7 +158,7 @@ function updateBossSkills(dt){
     }
   }
 }
-/* ===== v5.5 新怪技能：医疗兵 / 精英队长光环 / 重装冲锋 =====
+/* ===== 新怪技能：医疗兵 / 精英队长光环 / 重装冲锋 =====
    全部按传入的 dt 增量推进（倍速子步 stepSim 会被多次调用，禁止依赖「每帧只调用一次」） */
 // @param {number} dt 本子步秒数；无返回值。副作用（分阶段、只处理存活敌人）：
 // ① 第一遍按数组顺序收集 aura 精英与 heal 医疗兵；同时推进每只相位兵 phaseT，<=0 重置 5 秒并翻转 phaseElem
@@ -191,7 +168,7 @@ function updateBossSkills(dt){
 //   冲锋期间的 ×1.8 速度与免疫减速在 updateEnemies 中实现。
 // ② 盗金贼：存活且 steal 的怪递减 stealT（spawn 初始 2 秒），<=0 重置 2 秒并计算
 //   take=min(120, max(5, round(gold*0.02)))；仅当 take>0 且 gold>=take 时 goldSub(take)、e.stolen 累加 take、
-//   飘金色“偷走 N”字；金币不足则本次不偷也不欠账；stolen 在 killEnemy 结算时原额归还（不计金币倍率）。
+//   飘金色“偷走 N”字；金币不足则当次不偷也不欠账；stolen 在 killEnemy 结算时原额归还（不计金币倍率）。
 // ③ 精英队长光环（仅当至少有一只存活精英时）：半径 2.5×CELL 像素的圆（用平方距离比较）；对每个存活敌人 e
 //   先把 f 置 1，再遍历存活精英 el（跳过 el===e 自己），若距离<=半径则 f=1.3 并 break（多只精英不叠乘）；
 //   e.auraF=f（每次重算覆盖，不累积）。注意若当前没有任何存活精英，此段不进入，其他怪会保留上一轮的 auraF。
@@ -213,7 +190,7 @@ function updateMobSkills(dt){
     if (e.hp <= 0) continue;
     if (e.aura) elites.push(e);
     if (e.heal) healers.push(e);
-    /* v8.1 相位兵：每 5 秒在「免疫元素」与「免疫物理」之间切换 */
+    /* 相位兵：每 5 秒在「免疫元素」与「免疫物理」之间切换 */
     if (e.phase){
       e.phaseT -= dt;
       if (e.phaseT <= 0){ e.phaseT = 5.0; e.phaseElem = e.phaseElem ? 0 : 1; }
@@ -229,7 +206,7 @@ function updateMobSkills(dt){
       }
     }
   }
-  /* —— v8.0 盗金贼：每 2 秒偷走 2% 金币（单次 5~120），记在怪身上，击杀时连本带利吐回 —— */
+  /* —— 盗金贼：每 2 秒偷走 2% 金币（单次 5~120），记在怪身上，击杀时连本带利吐回 —— */
   for (i = 0; i < n; i++){
     e = enemies[i];
     if (!e.steal || e.hp <= 0) continue;
@@ -281,7 +258,7 @@ function updateMobSkills(dt){
         var ox = o.x - h.x, oy = o.y - h.y;
         if (ox * ox + oy * oy > hr2) continue;
         if (auraTick && o.hp < o.maxhp){                       // 持续回血
-          o.hp = Math.min(o.maxhp, o.hp + o.maxhp * 0.015 * (1 - wxEff('healCut')));   /* v8.3 瘴气：治疗 -30% */
+          o.hp = Math.min(o.maxhp, o.hp + o.maxhp * 0.015 * (1 - wxEff('healCut')));   /* 瘴气：治疗 -30% */
           o.healGlow = 0.35;
         }
         var pct = o.hp / o.maxhp;
@@ -289,7 +266,7 @@ function updateMobSkills(dt){
       }
       if (burst && worst){
         if (worst.hp < worst.maxhp){                           // 爆发治疗
-          var amt = worst.maxhp * 0.15 * (1 - wxEff('healCut'));   /* v8.3 瘴气：爆发治疗 -30% */
+          var amt = worst.maxhp * 0.15 * (1 - wxEff('healCut'));   /* 瘴气：爆发治疗 -30% */
           worst.hp = Math.min(worst.maxhp, worst.hp + amt);
           addHealBeam(h.x, h.y, worst.x, worst.y);
           addFloat(worst.x, worst.y - worst.r - 8, '+' + Math.round(amt), '#8cffb4');
@@ -306,7 +283,7 @@ function updateMobSkills(dt){
 }
 /* 敌人主更新：倒序遍历每只怪推进移动/减速/中毒/受击等状态，走完路径扣血、死亡则结算（每帧由 stepSim 调用）*/
 // @param {number} dt 本子步秒数；无返回值。副作用：推进所有敌人的状态与位移；产生飘字/粒子/音效；敌人到基地会扣
-// hp/护盾、从 enemies 移除并 updateHud；生命归零调 gameOver() 后立即 return（不再处理本轮剩余怪）。
+// hp/护盾、从 enemies 移除并 updateHud；生命归零调 gameOver() 后立即 return（不再处理这一轮剩余怪）。
 // 逐步说明（倒序遍历是后面要 splice 当前元素，从后往前不会跳过下一只）：
 // ① 若 e.hp<=0 先 killEnemy(e,i) 并 continue（补刀上一轮或其它来源已致死的怪）；
 // ② 状态老化：slowT>0 时减 dt，否则 slowF=1（减速只在此处归零；slowF 越小越慢）；hitFlash 递减（可到负）；
@@ -334,7 +311,7 @@ function updateEnemies(dt){
     if (e.healGlow > 0){ e.healGlow -= dt; if (e.healGlow < 0) e.healGlow = 0; }
     if (e.shieldBuffT > 0){ e.shieldBuffT -= dt; if (e.shieldBuffT < 0) e.shieldBuffT = 0; }
     if (e.dotT > 0){ e.dotT -= dt; e.hp -= e.dotD * dt; if (e.hp <= 0){ killEnemy(e, i); continue; } }
-    /* —— v8.8 词缀：隐匿（周期性隐身）/ 自愈（每秒回血）—— */
+    /* —— 词缀：隐匿（周期性隐身）/ 自愈（每秒回血）—— */
     if (e.aff){
       if (e.aff.key === 'stealth'){
         e.stealthT -= dt;
@@ -343,11 +320,11 @@ function updateEnemies(dt){
         e.hp = Math.min(e.maxhp, e.hp + e.maxhp * 0.015 * dt);
       }
     }
-    var tgt = waypointPx(e.wp + 1, e.pathIdx || 0);       /* v8.10：沿自己那条入口前进 */
+    var tgt = waypointPx(e.wp + 1, e.pathIdx || 0);       /* 沿自己那条入口前进 */
     if (!tgt){
-      var baseDmg = e.bomb ? 2 : 1;                // v5.5 自爆兵：突破防线扣 2 点基地血量
+      var baseDmg = e.bomb ? 2 : 1;                // 自爆兵：突破防线扣 2 点基地血量
       var _sh = BUFFS.shieldHP || 0;
-      if (_sh > 0){                                // v7.5 护盾先抵挡（可部分抵挡）
+      if (_sh > 0){                                // 护盾先抵挡（可部分抵挡）
         var _used = Math.min(_sh, baseDmg);
         BUFFS.shieldHP = _sh - _used;
         baseDmg -= _used;
@@ -363,9 +340,9 @@ function updateEnemies(dt){
     }
     var dx = tgt.x - e.x, dy = tgt.y - e.y;
     var dist = Math.hypot(dx, dy);
-    /* v5.5 速度合成：基础 × 精英光环 × 冲锋/冲刺；冲锋期间免疫减速（slowF 不参与） */
+    /* 速度合成：基础 × 精英光环 × 冲锋/冲刺；冲锋期间免疫减速（slowF 不参与） */
     var spdF = e.auraF || 1;
-    if (e.aff && e.aff.key === 'rage' && e.hp < e.maxhp * 0.5) spdF *= 1.6;   /* v8.8 狂暴：半血后提速 */
+    if (e.aff && e.aff.key === 'rage' && e.hp < e.maxhp * 0.5) spdF *= 1.6;   /* 狂暴：半血后提速 */
     if (e.chargingT > 0) spdF *= 1.8;
     e.sprinting = !!(e.bomb && (e.done || 0) / (e.totalPath || 1) > 0.7);   // 自爆兵：70% 路程后冲刺
     if (e.sprinting) spdF *= 2.2;
@@ -394,7 +371,7 @@ function updateEnemies(dt){
 //    由安全点 flush 实际生成，绝不在遍历中直接 push），并飘紫“分裂！”+burst8。
 // ⑤ 最后 enemies.splice(idx,1)、updateHud()。本函数不调用 gameOver()（漏怪才扣基地血）；重复调用需保证 idx 有效。
 function killEnemy(e, idx){
-  /* v8.8 词缀「死亡爆炸」：原地炸开，1.2 格内的塔被眩晕 2 秒 */
+  /* 词缀「死亡爆炸」：原地炸开，1.2 格内的塔被眩晕 2 秒 */
   if (e.aff && e.aff.key === 'boom'){
     var br = CELL * 1.2, n2 = 0;
     for (var bi = 0; bi < towers.length; bi++){
@@ -407,7 +384,7 @@ function killEnemy(e, idx){
     if (n2) addFloat(e.x, e.y - e.r - 16, n2 + ' 座塔被眩晕', '#ffb04a');
     shakeT = Math.max(shakeT, 0.2);
   }
-  /* v8.6 瘟疫套装：中毒而死的敌人，把毒传播给 1.5 格内的其他敌人 */
+  /* 瘟疫套装：中毒而死的敌人，把毒传播给 1.5 格内的其他敌人 */
   if (setOn('poison') && e.dotT > 0 && e.dotD > 0){
     for (var qi = 0; qi < enemies.length; qi++){
       var qe = enemies[qi];
@@ -416,11 +393,10 @@ function killEnemy(e, idx){
     }
     addRing(e.x, e.y, '#4fe060', CELL * 1.5, 0.5);
   }
-  /* v5.5：精英队长掉落双倍金币 */
-  /* P1-06 首关 BOSS 前货币回收：第 1 关第 6 波起击杀金币 ×0.88（只影响首关普通模式，其他关与无尽不变）；
-     不让 3 塔满级后金币一路空转到 BOSS 前，后期升级变得更需要取舍。盗金贼赃款不参与此折扣。 */
+  /* 精英队长掉落双倍金币 */
+  /* P1-06 首关 BOSS 前货币回收：第 1 关第 6 波起击杀金币 ×0.88（只影响首关普通模式，其他关与无尽不变）；不让 3 塔满级后金币一路空转到 BOSS 前，后期升级变得更需要取舍。盗金贼赃款不参与此折扣。 */
   var lateGoldK = (!endless && lvIndex === 0 && wave >= 6) ? 0.88 : 1;
-  var g2 = Math.round(e.gold * BUFFS.gold * (e.dblGold ? 2 : 1) * (PACT.gold || 1) * lateGoldK) + (e.stolen || 0);   /* v8.0：契约金币倍率 + 盗金贼连本带利吐回 */
+  var g2 = Math.round(e.gold * BUFFS.gold * (e.dblGold ? 2 : 1) * (PACT.gold || 1) * lateGoldK) + (e.stolen || 0);   /* 契约金币倍率 + 盗金贼连本带利吐回 */
   goldAdd(g2); kills++;
   var comboPrevTier = comboTier(comboCount);
   comboCount++; comboT = 2.2;
@@ -439,10 +415,9 @@ function killEnemy(e, idx){
     addFloat(W/2, H*0.3, comboTxt, comboColor(comboCount));   // 飘字行为保留，颜色跟随连杀档位
     SFX.combo(comboCount);                                    // 原音效保留（切档音效另行叠加）
   }
-  /* v5.5 分裂虫：死亡时分裂 2 只幼体。只入队到 pendingSpawn，由主循环安全点
-     （flushPendingSpawn）真正 push 进 enemies —— 严禁在遍历 enemies 时直接 push */
+  /* 分裂虫：死亡时分裂 2 只幼体。只入队到 pendingSpawn，由主循环安全点（flushPendingSpawn）真正 push 进 enemies —— 严禁在遍历 enemies 时直接 push */
   if (e.split){
-    pendingSpawn.push({ type: 'spawn2', x: e.x, y: e.y, wp: e.wp, n: 2, pi: e.pathIdx || 0 });   /* v8.26：带上分裂虫所在入口 */
+    pendingSpawn.push({ type: 'spawn2', x: e.x, y: e.y, wp: e.wp, n: 2, pi: e.pathIdx || 0 });   /* 带上分裂虫所在入口 */
     addFloat(e.x, e.y - e.r - 10, '分裂！', '#c98cff');
     burst(e.x, e.y, '#c98cff', 8);
   }

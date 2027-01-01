@@ -1,13 +1,13 @@
 /*
- * v7.8 炮塔专属强化专项：核对当前卡池结构（旧注释写 32 张，现在实际断言共 76 张=40 通用+36 专属即 9 塔×4 张，每塔普通2/稀有1/史诗1、id 不重复）；逐张专属卡在全新第 1 关应用到对应塔后，不仅 BUFFS.tw 记录字段，还要每个字段的探针（面板数值或 hitEnemy 实战伤害/状态）朝正确方向变化；抽卡时专属卡只给已建塔且首张固定专属；重复同卡可叠加；专属不污染通用字段、切关清空；36 张全开仍能跑 1200 帧且面板伤害有限。
+ * 炮塔专属强化专项：核对当前卡池结构（共 76 张=40 通用+36 专属即 9 塔×4 张，每塔普通2/稀有1/史诗1、id 不重复）；逐张专属卡在全新第 1 关应用到对应塔后，不仅 BUFFS.tw 记录字段，还要每个字段的探针（面板数值或 hitEnemy 实战伤害/状态）朝正确方向变化；抽卡时专属卡只给已建塔且首张固定专属；重复同卡可叠加；专属不污染通用字段、切关清空；36 张全开仍能跑 1200 帧且面板伤害有限。
  * 运行：node test/deep22_towercards.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；内存源码注入 window.__T 导出 startLevel/startWave/frame/towerCost/addTower/BUFF_POOL/statAt/elemAt/ELEMS/CELL/hitEnemy/pickBuffs/rarityWeight、applyCard(id)、fakeTower、clearE/pushE、setHp/setGold、getS 快照和 el，不写文件。
  * 判定：ok 只累计 checks 与 fail 不逐条打印 ✅，失败打印 ❌，末尾 fail>0 才 exit(1)。PROBE 字段映射用严格方向阈值（伤害/血量等 >前值+1e-6，攻速/间隔 <前值-1e-9，射程等 >+1e-9，造价严格下降，slowR 需远处敌人才从无到有被减速）；Math.random 被设为常量 noCrit(0.999)/alwaysCrit(0) 消除暴击随机，末尾恢复 REAL_RANDOM。
  * 改版注意：卡池张数、各塔专属卡数量/稀有度、字段名 PROBE 表或数值公式变更需按设计核对；不要放宽容差或只查 keys 非空，否则没有实战效果的专属卡会被漏掉。
  */
 
-// v7.8 炮塔专属强化专项：36 张专属卡（9 座塔 × 4 张）逐张验证「真的作用到对应那一座塔」
-// 卡池共 76 张（40 张通用 + 36 张专属），见文件头与第 ① 段的结构断言；旧「32 张专属卡」是 v7.8 时的历史数字。
+// 炮塔专属强化专项：36 张专属卡（9 座塔 × 4 张）逐张验证「真的作用到对应那一座塔」
+// 卡池共 76 张（40 张通用 + 36 张专属），见文件头与第 ① 段的结构断言；旧「32 张专属卡」是 时的历史数字。
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -45,7 +45,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常；置 NO_INTRO 跳过开场，eval 取 window.__T。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 // fail 记录失败数、checks 记录断言总数；ok(c,m) 每次 checks++，只有 c 假时才打印 ❌ 并 fail++（成功不逐条打印）。
@@ -224,5 +224,5 @@ console.log('');
 console.log(fail === 0 ? '  ✅✅ v7.8 炮塔专属强化专项全部通过（' + checks + ' 项断言，0 失败）'
                         : '  ❌ v7.8 专项 ' + fail + ' 项失败 / 共 ' + checks + ' 项');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

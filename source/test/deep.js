@@ -82,8 +82,8 @@ global.alert = function(m){ log.push('[alert] ' + m); };
 // 异步帧/回调抛错不经过下面的 try，这里收集错误消息和调用位置首行，最后会汇总；不能只看流程走到末尾。
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 
-// 设 NO_INTRO 跳过关卡开场弹层（v8.4 测试用开关，避免暂停拦截后续帧），用 try 捕获 eval 加载期错误：加载失败打印并 exit(1)；随后取 __T，拿不到也明确退出。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+// 设 NO_INTRO 跳过关卡开场弹层（测试用开关，避免暂停拦截后续帧），用 try 捕获 eval 加载期错误：加载失败打印并 exit(1)；随后取 __T，拿不到也明确退出。
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 if (!T){ console.log('  ❌ 未拿到调试出口'); process.exit(1); }
@@ -116,10 +116,9 @@ else {
   if (e0.wp === 0 && e0.x === undefined) console.log('  ❌ 敌人没有位置');
 }
 
-// 测试 3：保留 v2026-09-14 注释——塔价已上调且动态涨价，第 1 关初始金币不够，先 setGold(9999) 补足，让目的聚焦互动而非经济。依次在 (0,0)/(1,0)/(2,0)/(3,0) 建火/冰/雷/毒四座塔，要求 towers.length===4，并逐塔打印元素、等级和 res.tags/dmgMul 共鸣摘要。
+// 测试 3：塔价已上调且动态涨价，第 1 关初始金币不够，先 setGold(9999) 补足，让目的聚焦互动而非经济。依次在 (0,0)/(1,0)/(2,0)/(3,0) 建火/冰/雷/毒四座塔，要求 towers.length===4，并逐塔打印元素、等级和 res.tags/dmgMul 共鸣摘要。
 console.log('=== 测试 3：建 4 座塔（不同元素，验证共鸣）===');
-/* 2026-09-14 维护：塔价随版本上调（现约 76/72/104/88，且动态造价逐座递增），
-   第 1 关初始金币已不够建 4 座 → 先补足金币，本节的目的是验共鸣而非经济，故显式给钱。 */
+/* 塔价随版本上调（现约 76/72/104/88，且动态造价逐座递增），第 1 关初始金币不够建 4 座 → 先补足金币，本节的目的是验共鸣而非经济，故显式给钱。 */
 T.setGold(9999);
 T.addTower(0, 0, 'fire'); T.addTower(1, 0, 'ice');
 T.addTower(2, 0, 'thunder'); T.addTower(3, 0, 'poison');

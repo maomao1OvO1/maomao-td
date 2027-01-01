@@ -1,12 +1,12 @@
 /*
- * v8.12 修复专项：① 「无限刷金币」——只有真正处于波次结束三选一（buffChoiceOpen=true）时跳过按钮才显示并可用：开技能说明/天赋/商店/契约面板时 buffChoiceOpen=false、skipBuffBtn display:none，fire 跳过不给金币；正常 showBuffChoices 后按钮恢复且跳一次严格 +150，用过即复位，再点不再给钱。② 「无限刷新」——三选一界面点工具行第二按钮（禁卡）进入/退出模式都不重抽 curPicks、不消耗 banLeft，连续进出 5 次卡面不变；真禁掉第一张才扣一次 banLeft 并退出模式，换一批仍正常扣 rerollLeft。③ 技能说明简短版（默认）保留用法、控件≥6（4 技能+切换+关闭），倒数第二按钮 html 含完整说明；点击切全量版后显示用法/冷却和简短说明按钮，再点回简短；源码含 skillHelpBrief 与复用同一面板的切换逻辑。全程无异常。
+ * 修复专项：① 「无限刷金币」——只有真正处于波次结束三选一（buffChoiceOpen=true）时跳过按钮才显示并可用：开技能说明/天赋/商店/契约面板时 buffChoiceOpen=false、skipBuffBtn display:none，fire 跳过不给金币；正常 showBuffChoices 后按钮恢复且跳一次严格 +150，用过即复位，再点不再给钱。② 「无限刷新」——三选一界面点工具行第二按钮（禁卡）进入/退出模式都不重抽 curPicks、不消耗 banLeft，连续进出 5 次卡面不变；真禁掉第一张才扣一次 banLeft 并退出模式，换一批仍正常扣 rerollLeft。③ 技能说明简短版（默认）保留用法、控件≥6（4 技能+切换+关闭），倒数第二按钮 html 含完整说明；点击切全量版后显示用法/冷却和简短说明按钮，再点回简短；源码含 skillHelpBrief 与复用同一面板的切换逻辑。全程无异常。
  * 运行：node test/deep37_uiFixes.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower/showBuffChoices/showSkillHelp/openTalents/openShop/showPactChoices、SKILLS/skillUnlocked/unlockAll 设置 SKILL_UNLOCK、getState（buffChoiceOpen/banMode/banLeft/rerollLeft/curPicks/brief）、setGold（goldSet）/goldText/setWave、getS（gold/running/paused）与 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。金币用 Number 比较（此处金币量小），150 为跳过奖励设计值；按钮通过 buffList.children[3].children[0/1] 固定下标定位，若工具行布局改变需同步。原脚本 T.setRunning=null 的无效赋值与 || true 的简短冷却断言不提供有效证据，保留不改。
  * 改版注意：跳过奖励、卡片/工具行 DOM、技能说明文案变化时按真实设计更新；不要放宽“非选卡状态不给钱/切禁卡模式不重抽”的断言来遮盖漏洞。
  */
 
-// v8.12 专项：修「无限刷金币」「无限刷新」+ 技能说明简短/完整切换
+// 专项：修「无限刷金币」「无限刷新」+ 技能说明简短/完整切换
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -146,5 +146,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.12 修复 + UI 切换专项全部通过（0 失败）' : '  ❌ v8.12 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

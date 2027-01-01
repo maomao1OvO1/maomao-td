@@ -1,16 +1,16 @@
 /*
- * v8.27 存档分享回归专项：① saveDecode 仍能解纯存档码，并容忍带中文说明/空格/换行/引号/推广字样的整段文本（提取后校验）；② 校验和被改、乱编、缺校验和、无码文本必须仍返回 null，防为了容错放松安全校验；③ saveImport 真正导入并写进度/无尽记录；④ 分享文案含推广网站、感谢游玩、开源字样。
+ * 存档分享回归专项：① saveDecode 仍能解纯存档码，并容忍带中文说明/空格/换行/引号/推广字样的整段文本（提取后校验）；② 校验和被改、乱编、缺校验和、无码文本必须仍返回 null，防为了容错放松安全校验；③ saveImport 真正导入并写进度/无尽记录；④ 分享文案含推广网站、感谢游玩、开源字样。
  * 运行：node test/deep47_savecode.js game.html（process.argv[2] 为构建后的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与文件内假 DOM/Canvas/内存 localStorage；内存源码注入 window.__T 暴露 saveDecode/saveImport/saveEncode、prog 读取器、el 和模拟分享文本 helper，不写 game.html。
  * 判定：ok 累计失败并在末尾以退出码表示；真实样例 CODE 解码应得 e=203、m=3、p.u=5，整段导入返回以“导入成功”开头的消息并写 localStorage td_endless_best='203'；被改校验和等四种坏输入必须严格 === null。
  * 改版注意：存档格式、校验算法或分享文案变化时，合法的固定样例/预期值可能要随版本更新，但不得删除坏输入拒绝用例或放宽比较；导入里写成 progress 的字段解锁数为 unlocked。
  */
 
-// v8.27 专项：① 存档码导入能识别「带中文前后缀的整段文本」 ② 分享文案含网站推广与感谢
+// 专项：① 存档码导入能识别「带中文前后缀的整段文本」 ② 分享文案含网站推广与感谢
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
-// 内存源码尾部注入 window.__T：导出 saveDecode（解析+验证）、saveImport（导入并应用进度）、saveEncode（编码当前存档）、prog 读取器与 el；shareText 是测试侧拼的模拟分享文案（优先读 #saveCode.value，否则现编码），靠提取“🎮 我在玩《共鸣之塔》”后的码复用真实解码器，不修改 HTML。
+// 内存源码尾部注入 window.__T：导出 saveDecode（解析+验证）、saveImport（导入并应用进度）、saveEncode（编码当前存档）、prog 读取器与 el；shareText 是测试侧拼的模拟分享文案（优先读 #saveCode.value，否则现编码），靠提取开场中文标题后的码复用真实解码器，不修改 HTML。
 code = code.replace('requestAnimationFrame(frame);\n})();',
   'window.__T = { saveDecode: saveDecode, saveImport: saveImport, saveEncode: saveEncode,\n' +
   '  prog: function(){ return prog; }, el: function(id){ return document.getElementById(id); },\n' +
@@ -48,7 +48,7 @@ var T = global.window.__T;
 var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 
-/* 毛毛真实发来的那份（含中文前缀的整段）*/
+/* 含中文前缀的整段分享文本*/
 // 固定测试向量说明：CODE 是 MTD1- 前缀、Base64URL 风格正文加 -校验和的存档码；FULL 模拟用户从分享消息复制来的“中文说明 + 换行 + 码”的整段文本（保留原注释）。这些是常量输入，不是运行时生成的用户数据，也不要为让断言通过去改预期解码结果。
 var CODE = 'MTD1-eyJwIjp7InUiOjUsImIiOnsiMCI6MTAsIjEiOjEyLCIyIjoxNCwiMyI6MTZ9LCJzIjp7IjAiOjMsIjEiOjMsIjIiOjMsIjMiOjN9LCJ0IjoxfSwiZSI6MjAzLCJtIjozfQ-61f9';
 var FULL = '【共鸣之塔】我的存档码（在游戏里 设置 → 存档分享 → 粘贴导入）：\n' + CODE;
@@ -95,7 +95,7 @@ ok(msg.indexOf('导入成功') === 0, '★ 整段导入成功：' + msg);
 ok(T.prog().unlocked === 5, '进度已写入（解锁 ' + T.prog().unlocked + ' 关）');
 ok(global.localStorage.getItem('td_endless_best') === '203', '无尽最高波次已写入（' + global.localStorage.getItem('td_endless_best') + '）');
 
-// ⑥ 分享文案（原始 HTML 字符串包含检查）：必须有“更多自制小游戏”、网站 https://maomaowang.top/、/感谢游玩/、开源相关字样（正则允许“完全开源（MIT）/MIT 开源/完全开源”任一），以及开场标题“🎮 我在玩《共鸣之塔》”。这些是产品文案回归需求；改文案时先确认新文案真的满足再改断言。2026-12-27 站点域名迁移，推广地址由旧 GitHub Pages 域名改为 maomaowang.top。
+// ⑥ 分享文案（原始 HTML 字符串包含检查）：必须有“更多自制小游戏”、网站 https://maomaowang.top/、/感谢游玩/、开源相关字样（正则允许“完全开源（MIT）/MIT 开源/完全开源”任一），以及开场标题那句固定中文。这些是产品文案回归需求；改文案时先确认新文案真的满足再改断言。
 console.log('=== ⑥ 分享文案：推广网站 + 感谢游玩 ===');
 ok(html.indexOf('更多自制小游戏') >= 0, '★ 分享文案里有「更多自制小游戏」引导');
 ok(html.indexOf('https://maomaowang.top/') >= 0, '★ 分享文案里有网站地址');
@@ -108,5 +108,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v8.27 存档码容错 + 分享文案 专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

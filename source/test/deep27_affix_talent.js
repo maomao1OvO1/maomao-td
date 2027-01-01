@@ -1,12 +1,12 @@
 /*
- * v8.2 随机词条、互斥精通分支与转生天赋专项：① 12 座火塔均自动带 affix 且至少 3 种不同词条、详情面板出现 ✨ 词条；② 池中词条逐个挂到同一塔验证 statAt 伤害/攻速间隔/射程方向，其余 crit/pierce/splashR/dot/slowT/boss 仅凭字段存在即算接入（该项判定偏宽）；另用固定 50% 护甲桩敌验证穿透伤害更高、BOSS 桩敌验证猎王伤害更高；③ Lv2 提示 Lv3 解锁，Lv3 出现强化弹头/超载循环二选一，spec='dmg' 伤害 ×1.4 且攻速不变，spec='rate' 攻速间隔 ÷1.35，面板显示已选、点击逻辑有 !t5.spec 互斥保护；④ 转生星核 30 波 +1、70 波 +7、120 波 +12 并显示；⑤ 天赋面板 4 项、点启动资金扣 1 星核升到 Lv1 使开局 200 金；直接设 hp=2/dmg=1/coin=3 后开局最大值 24/伤害 ×1.05/金币 ×1.30；满级 Lv5 与星核不足不再升级。
+ * 随机词条、互斥精通分支与转生天赋专项：① 12 座火塔均自动带 affix 且至少 3 种不同词条、详情面板出现 ✨ 词条；② 池中词条逐个挂到同一塔验证 statAt 伤害/攻速间隔/射程方向，其余 crit/pierce/splashR/dot/slowT/boss 仅凭字段存在即算接入（该项判定偏宽）；另用固定 50% 护甲桩敌验证穿透伤害更高、BOSS 桩敌验证猎王伤害更高；③ Lv2 提示 Lv3 解锁，Lv3 出现强化弹头/超载循环二选一，spec='dmg' 伤害 ×1.4 且攻速不变，spec='rate' 攻速间隔 ÷1.35，面板显示已选、点击逻辑有 !t5.spec 互斥保护；④ 转生星核 30 波 +1、70 波 +7、120 波 +12 并显示；⑤ 天赋面板 4 项、点启动资金扣 1 星核升到 Lv1 使开局 200 金；直接设 hp=2/dmg=1/coin=3 后开局最大值 24/伤害 ×1.05/金币 ×1.30；满级 Lv5 与星核不足不再升级。
  * 运行：node test/deep27_affix_talent.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower/statAt/openTower/openTalents/gameOver/hitEnemy、getTalents()、starcore/addStarcore/applyTalents、AFFIX_POOL/TALENT_DEF、goldText、setWave/setGold（走 goldSet）、getS 快照（塔/金币/波次/MAXHP/hp/BUFFS）、el、ELEMS，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。词条随机抽样依赖真实 Math.random 未固定种子；数值方向用 1e-9/0.01 等严格容差；天赋测试通过直接改 talents 字段验证开局应用，不逐项点击升级。
  * 改版注意：池数量/词条字段、精通倍率、星核换算或天赋数值改动时需按设计更新；不要删掉二选一互斥、满级/余额不足防误扣与手牌保护断言。
  */
 
-// v8.2 专项：随机词条 + 互斥精通分支 + 转生/巅峰天赋
+// 专项：随机词条 + 互斥精通分支 + 转生/巅峰天赋
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -42,7 +42,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常并打印；NO_INTRO 跳过开场，eval 后取 T；ok(c,m) 失败累计 fail；panel(t) 以固定坐标 (20,20) 调 openTower 打开详情并返回 #sel.innerHTML 字符串。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -123,11 +123,11 @@ ok(Math.abs(T.statAt(tt, 3).rate / rateNoSpec - 1 / 1.35) < 0.01, '换成「超�
 ok(/精通：/.test(panel(tt)), '选定后面板显示已选分支（不可再改）');
 ok(html.indexOf("if (t5 && t5.lv >= 3 && !t5.spec)") >= 0, '点击逻辑带「已选则忽略」保护 → 分支互斥成立');
 
-// ④ 转生收益（标题是旧规则，v8.7 起不足 50 波也按每 20 波 1 颗给）：startEndless 后先 30 波 gameOver 得基线 sc0（首局原有），再 30 波同结算，星核必须 sc0+1；记 sc1 后 70 波 gameOver 得 +7；记 sc2 后 120 波 gameOver 得 +12；用增量而非绝对值隔离已有星核。结束界面 #ovEndless 文案应含“转生 +12”；#talentBtn 应为 inline-block 显示且文案含“星核 N”。
+// ④ 转生收益（标题是旧规则，目前不足 50 波也按每 20 波 1 颗给）：startEndless 后先 30 波 gameOver 得基线 sc0（首局原有），再 30 波同结算，星核必须 sc0+1；记 sc1 后 70 波 gameOver 得 +7；记 sc2 后 120 波 gameOver 得 +12；用增量而非绝对值隔离已有星核。结束界面 #ovEndless 文案应含“转生 +12”；#talentBtn 应为 inline-block 显示且文案含“星核 N”。
 console.log('=== ④ 转生：50 波起才有星核，每 10 波 1 颗 ===');
 T.startEndless();
 T.setWave(30); T.gameOver();
-/* v8.7 起：不到 50 波也按「每 20 波 1 颗」给（失败不再白打）→ 断言改为增量校验 */
+/* 目前：不到 50 波也按「每 20 波 1 颗」给（失败不再白打）→ 断言改为增量校验 */
 var sc0 = T.starcore();
 T.setWave(30); T.gameOver();
 ok(T.starcore() === sc0 + 1, '30 波失败 → 给 1 星核（v8.7：失败也给，不再白打）');
@@ -147,7 +147,7 @@ T.openTalents();
 var list = T.el('buffList');
 ok(/传承天赋 · 星核 \d+/.test(String(list._html)) && list.children.length >= 5,
    '天赋面板渲染（4 个天赋 + 关闭，当前星核 ' + T.starcore() + '）');
-/* 固定前置条件再点（v8.7 起星核获取规则变了，用绝对值不再稳） */
+/* 固定前置条件再点（目前星核获取规则变了，用绝对值不再稳） */
 T.getTalents().gold = 0;
 T.addStarcore(20);
 var scBefore = T.starcore();
@@ -183,5 +183,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.2 词条 + 精通 + 转生专项全部通过（0 失败）' : '  ❌ v8.2 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

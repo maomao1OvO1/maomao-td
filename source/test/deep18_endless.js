@@ -1,12 +1,12 @@
 /*
- * v6.0 无尽后期平衡专项：造价随波次与已建数量上涨；每 5 的倍数波结束回 2 血、每 10 波血上限 +5 且封顶 50；单波怪数超过 MAX_WAVE_MOBS 时 packFactor 压缩数量并按倍率补偿强度，BOSS 不可被压没；预言下一波 updateWaveInfo 不得污染本波 packMul；最后实跑无尽到第 12 波看无异常。
+ * 无尽后期平衡专项：造价随波次与已建数量上涨；每 5 的倍数波结束回 2 血、每 10 波血上限 +5 且封顶 50；单波怪数超过 MAX_WAVE_MOBS 时 packFactor 压缩数量并按倍率补偿强度，BOSS 不可被压没；预言下一波 updateWaveInfo 不得污染本波 packMul；最后实跑无尽到第 12 波看无异常。
  * 运行：node test/deep18_endless.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas；内存注入 window.__T 导出 startEndless/frame/addTower/towerCost/waveComp/packFactor/spawnEnemy/updateWaveInfo/startWave/ELEMS/MAX、setHp/setWave/setGold、clearWave/forceWave/resumeSim/packMulGet 等测试驱动、getS 快照和 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 时 process.exit(1)。固定期望：第 30 波 10 座火塔后单价 >基础×1.6；MAXHP 20→25（10 波）→封顶 50（60 波）；9 波无回血、10/15 波回 2；第 100 波原始数量>上限、压缩后≤上限且 mul>1.2、低波系数=1、BOSS 保留、400 波原始>500 仍封顶；开波 packMul 调预告前后差 <1e-9。
  * 改版注意：经济/回血/封顶补偿数值或封顶常量变更需按设计更新期望，不能放宽比较让平衡回归漏检。该脚本用 forceWave/clearWave 人为快进结算，只验证结算规则，不等于正常刷怪流程。
  */
 
-// v6.0 无尽后期平衡验证：造价斜率 / 回血削弱 / 单波封顶 / 血量补偿 / 边界与污染
+// 无尽后期平衡验证：造价斜率 / 回血削弱 / 单波封顶 / 血量补偿 / 边界与污染
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -66,7 +66,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 // 登记未捕获异步异常；NO_INTRO 跳过开场弹层后 eval 源码并取 window.__T，ok(c,msg) 在 c 为假时累计 fail。
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -180,5 +180,5 @@ if (errors.length) errors.forEach(function(x){ console.log('     ' + x); });
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v6.0 无尽平衡验证全部通过（0 失败）' : '  ❌ v6.0 无尽平衡 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

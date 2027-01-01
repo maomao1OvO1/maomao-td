@@ -1,17 +1,17 @@
 /*
- * v9.14/v9.15 新手介绍降噪专项：① 普通关（含第 1 关）startLevel 不弹介绍罩层 #introOv，直接 running=true、paused=false；② 底部常驻提示条只在新手教学 startTutorial 时 HINT_ON=true 且 #tip display:block，普通关关闭；③ 第 1 关仍有波内一行顶部提示（enemy_normal 已记账、hintText 非空）；④ waveIntroTips(4) 只播报一次新机制 mech_4 与敌军 enemy_armor，重复调用不增加 HINT_SEEN 键数；⑤ 无尽开场仍弹且标题以 ♾ 开头、不含“第 1 关”；NO_INTRO=true 时无尽也不弹；全程无异常。
+ * 新手介绍降噪专项：① 普通关（含第 1 关）startLevel 不弹介绍罩层 #introOv，直接 running=true、paused=false；② 底部常驻提示条只在新手教学 startTutorial 时 HINT_ON=true 且 #tip display:block，普通关关闭；③ 第 1 关仍有波内一行顶部提示（enemy_normal 已记账、hintText 非空）；④ waveIntroTips(4) 只播报一次新机制 mech_4 与敌军 enemy_armor，重复调用不增加 HINT_SEEN 键数；⑤ 无尽开场仍弹且标题以 ♾ 开头、不含“第 1 关”；NO_INTRO=true 时无尽也不弹；全程无异常。
  * 运行：node test/deep43_quietintro.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 frame/startLevel/startWave/waveIntroTips/startEndless/startTutorial、setNoIntro 写 NO_INTRO、LEVELS/SKILLS、seen(k) 查 HINT_SEEN、seenKeys、hintText 读当前提示元素文字、hintOn、getS（endless/wave/running/paused/lvIndex/tutorial）与 el。global.NO_INTRO 初始为 false 以测试真实开场分支。
  * 判定：ok 累计 fail，末尾 fail===0 才 exit(0) 否则 exit(1)。只检查 DOM 文本/隐藏标志与游戏状态，不解析样式像素；SOUND/画面是否真的可读需实际设备验证。
  * 改版注意：新手提示归属、提示文案/HINT_SEEN 键名、介绍罩层 id、无尽标题或 NO_INTRO 行为变化需同步；不要删除“无尽开场仍存在”或“普通关零弹窗”任一侧断言。假 DOM 的 classList 只让类名 'hidden' 影响 _hidden，与真实 DOM 一致（remove('mm-fade-out') 不再误清 _hidden）。
  */
 
-// v9.14/v9.15 专项：新手提示收进「新手教学」（毛毛：「为啥这游戏每一关都有新手提示啊😡」→「只有新手教程有，第一关没有对吧」）
-// v9.15 期望行为：
+// 专项：新手提示只在新手教学出现，普通关不弹阻塞层
+// 期望行为：
 //   ① 普通关卡（含第 1 关）开局**不弹任何介绍弹层**，点进去直接开打；
 //   ② 屏幕底部那条常驻新手提示条**只在新手教学里显示**；
 //   ③ 本关的新敌人 / 新机制 / 新解锁技能 / 双入口地图 → 对应波次开始时顶部飘一行小字（不挡操作、每类一次）；
-//   ④ 无尽模式自己的开场提示不受影响（v8.19 的修复保持）。
+//   ④ 无尽模式自己的开场提示不受影响（的修复保持）。
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -93,7 +93,7 @@ var after = T.seenKeys().length;
 T.waveIntroTips(4);
 ok(T.seenKeys().length === after, '再调一次不再新增（一辈子只说一次，记账 ' + after + ' 条）');
 
-// ⑤ 无尽开场保留：先 startLevel(0) 回普通关清残留，再 startEndless() 后 shown() 应为 true；title() 以 '♾' 开头且不含“第 1 关”（保持 v8.19 无尽使用自己标题的修复）。接着 classList.add('hidden') 关掉罩层并把 NO_INTRO 设 true，再 startEndless() 后 shown() 必须 false（测试/模拟器跳过开关仍生效），随后 setNoIntro(false)。最后要求 errs 为空、按 fail 输出并 exit(0/1)。
+// ⑤ 无尽开场保留：先 startLevel(0) 回普通关清残留，再 startEndless() 后 shown() 应为 true；title() 以 '♾' 开头且不含“第 1 关”（保持 无尽使用自己标题的修复）。接着 classList.add('hidden') 关掉罩层并把 NO_INTRO 设 true，再 startEndless() 后 shown() 必须 false（测试/模拟器跳过开关仍生效），随后 setNoIntro(false)。最后要求 errs 为空、按 fail 输出并 exit(0/1)。
 console.log('=== ⑤ 无尽模式自己的开场提示不受影响（v8.19 的修复保持）===');
 T.startLevel(0);                       /* 先回普通关卡，清掉无尽残留 */
 T.startEndless();
@@ -110,5 +110,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v9.15 新手提示收进新手教学专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

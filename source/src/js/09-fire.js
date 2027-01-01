@@ -1,30 +1,16 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 09-fire.js —— 塔开火：选目标、伤害结算、共鸣触发
- *
- * 来源：game.html 第 3582-3778 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】战斗结算中心：updateTowers() 每子步让攻击塔索敌/转向/按冷却开火并处理链弹；
- *         inCells() 圆形格距判定；applyDotTo()/applySlowTo() 只写持续状态（真正按 dt 扣血/减速在 08 的
- *         updateEnemies）；addRing() 命中圈特效池入口；hitEnemy() 计算一次命中的所有乘区与状态（护甲穿透、
- *         破甲/对甲增伤、连杀、暴击、高价值/BOSS 增伤、出生护盾、硬化/反伤/壁垒/相位、减速、毒、燃爆、
- *         范围上毒/减速、溅射与组合附加状态）并扣血、飘字、光束/音效、必要时调用 killEnemy()。
- * 【加载顺序 / 被谁调用】第 9 个加载（在 08-boss.js 之后、10-waves.js 之前）。16-loop.js 的 stepSim() 在
- *         running 为真时调 updateTowers(d)；hitEnemy 只由 updateTowers（主目标与链弹）调用；inCells/applyDotTo
- *         被 08-boss.js 的 killEnemy（毒套装传播）、09 内部调用；applySlowTo/addRing 被本文件调用；addRing 的 rings
- *         数组由 11-fx.js 声明、12-draw.js 绘制、16-loop.js 老化。08 的 killEnemy/updateEnemies 处理死亡与状态推进。
- * 【依赖】ELEMS、towers、enemies、BUFFS、comboCount、towerStat/elemAt/twOf/sysRangeMul/sysCtrlMul（06/04/09）、
- *         towerDist、setOn、wxEff、CELL/cx/cy、addFloat/addBeam/burst/addRing、SFX、killEnemy（08）、rings（11-fx）；
- *         不直接访问 DOM/canvas 上下文（表现由全局 SFX/绘制函数负责）；无 localStorage 访问。
- * 【主要流程】updateTowers：沉默/辅助跳过 → 取最终属性 → 射程内选优先目标 → 转向/冷却门控 → 主目标 hitEnemy →
- *         链弹依次 hitEnemy；hitEnemy：护甲/增伤/暴击等算一次 dmg → 扣主目标血并出字/线 → 计算减速/上毒 →
- *         范围上毒/减速 → 溅射 → 音效与主目标死亡结算。
- * 【修改注意点】伤害公式、概率、半径与状态时长全部直接影响平衡，改动须同步 docs/manual.md 并重跑
- *         `test/`；改完重新构建 `node src/build.js`（测试读 `game.html`）。只改源码，不要直接编辑 game.html，
- *         也不要碰外部音频。hitEnemy() 的 `var def2 = elemAt(t.elem, t.lv) || def;` 在函数开头执行，
- *         减速时长、减速范围、中毒范围都读取含等级成长与专属强化的 def2（历史上该声明在函数后部，
- *         var 提升曾使这些读取恒为 undefined；根因已修复，明细见 hitEnemy 开头处的注释）。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 09-fire.js —— 塔开火与伤害结算：选目标、命中计算、共鸣附加效果。
+ * 加载：第 9 个模块（08-boss.js 之后、10-waves.js 之前）。
+ * 内容：updateTowers() 每子步让攻击塔索敌/转向/按冷却开火并处理链弹；inCells() 圆形格距判定；
+ *   applyDotTo()/applySlowTo() 只写持续状态（按 dt 扣血与减速在 08-boss.js 的 updateEnemies）；
+ *   addRing() 命中圈特效入口；hitEnemy() 汇总护甲穿透、破甲/增伤、连杀、暴击、高价值/BOSS 增伤、
+ *   护盾、硬化/反伤/壁垒/相位、减速、毒、燃爆、范围上毒/减速、溅射与组合附加状态，并扣血、飘字、放音效。
+ * 调用：16-loop.js 的 stepSim() 在 running 为真时调 updateTowers(d)；hitEnemy() 只由 updateTowers 调用；
+ *   08-boss.js 的 killEnemy() 调 inCells/applyDotTo；rings 由 11-fx.js 声明、12-draw.js 绘制。
+ * 依赖：ELEMS、towers、enemies、BUFFS、comboCount、towerStat/elemAt/twOf、towerDist、setOn、wxEff、
+ *   CELL/cx/cy、addFloat/addBeam/burst/addRing、SFX、killEnemy（08-boss.js）；不直接访问 DOM 或 localStorage。
+ * 注意：伤害公式、概率、半径与状态时长直接影响平衡，改动要同步 docs/manual.md 并跑测试；
+ *   hitEnemy() 开头的 var def2 = elemAt(...) 必须先于减速/中毒范围读取，否则读到的值是 undefined。
+ */
 
 /* ================= 塔开火 ================= */
 // 更新所有塔的开火：@param {number} dt 本子步秒数；无返回值。副作用：递减 silencedT/cd，改塔的朝向 ang 与开火闪光
@@ -67,19 +53,18 @@ function updateTowers(dt){
     var vip = null, vipProg = -1e9;     // TOWERS_V6_PATCH：高价值目标（医疗兵/精英队长/BOSS）单独一档
     for (var j = 0; j < enemies.length; j++){
       var e = enemies[j];
-      if (e.hidden) continue;                       /* v8.8 隐匿词缀：隐身期间无法被锁定 */
+      if (e.hidden) continue;                       /* 隐匿词缀：隐身期间无法被锁定 */
       if (towerDist(t, e) > st.range) continue;
       /* 索敌优先级：
          ① 先打「离基地最近」的（累计已走路程 done 越大 = 离终点越近，漏掉最危险）
          ② 路程相同时打「血量最低」的（补刀优先，防止残血怪溜过去）
          done 乘 1e6 保证路程差严格压过血量差（血量最多约 1200）
-         ③ TOWERS_V6_PATCH：带 highValue 的塔（狙击）把「医疗兵 / 精英队长 / BOSS」单独排一档，
-            档内仍按 ①② 排序；只要射程内有高价值目标，就一定先打它 */
+         ③ TOWERS_V6_PATCH：带 highValue 的塔（狙击）把「医疗兵 / 精英队长 / BOSS」单独排一档，档内仍按 ①② 排序；只要射程内有高价值目标，就一定先打它 */
       /* ===== 主存档对象（localStorage 键 td_prog）=====
    unlocked 已解锁到第几关（从 1 数）· best 各关最高到达波次 · stars 各关星级 ·
    ach 已解锁成就 · daily 最近完成每日挑战的种子 · tutorialDone 是否完成教学 */
       var prog = (e.done || 0) * 1e6 - e.hp;
-      if (e.markT > 0) prog += 1e12;      /* v8.5：被「标记」的敌人绝对优先（所有塔集火） */
+      if (e.markT > 0) prog += 1e12;      /* 被「标记」的敌人绝对优先（所有塔集火） */
       if (def.highValue && (e.heal || e.aura || e.boss)){
         if (prog > vipProg){ vipProg = prog; vip = e; }
       } else if (prog > bestProg){ bestProg = prog; best = e; }
@@ -93,7 +78,7 @@ function updateTowers(dt){
     hitEnemy(t, best, st, def);
     if (def.chain && !best.dead && enemies.indexOf(best) >= 0){
       /* TOWERS_V6_PATCH：链弹 5 跳，每跳伤害 ×chainK(0.85)；跳跃半径放宽到 1.9 格 */
-      var chD = elemAt(t.elem, t.lv) || def;                  // v7.3：链弹数随等级提升
+      var chD = elemAt(t.elem, t.lv) || def;                  // 链弹数随等级提升
       var extra = 0, jumpK = chD.chainK || 0.85;
       for (var k = 0; k < enemies.length && extra < chD.chain - 1; k++){
         var e2 = enemies[k];
@@ -109,8 +94,7 @@ function updateTowers(dt){
 }
 /* ===== TOWERS_V6_PATCH：溅射 / 范围状态小工具 =====
    ① rings 是「命中圈」特效池：每发子弹只 push 一个对象、随 life 递减，绝不每帧新建；
-   ② applyDotTo / applySlowTo 只写状态字段，真正的结算在 updateEnemies 里按 dt 推进
-      （dotT / slowT 都是 dt 通道，倍速子步 stepSim 被多次调用也完全安全）；
+   ② applyDotTo / applySlowTo 只写状态字段，真正的结算在 updateEnemies 里按 dt 推进（dotT / slowT 都是 dt 通道，倍速子步 stepSim 被多次调用也完全安全）；
    ③ 上毒只加强不削弱：普通毒不会把「腐蚀 ×1.8」或更长的毒覆盖掉。 */
 // 判断两对象中心像素距离是否在 cells 格半径内：@param {object} a 含 x/y 的对象（塔/怪均可）；@param {object} b 同；
 // @param {number} cells 半径（格，可小数）；@returns {boolean} 平方距离 <= (CELL*cells)² 为真（含边界）。纯计算无副作用，
@@ -148,7 +132,7 @@ function addRing(x, y, color, rad, life){
   rings.push({ x:x, y:y, color:color, rad:rad, life:life, max:life });
 }
 /* 核心伤害结算：处理护甲穿透、暴击、溅射、链弹、中毒、减速、闪避、护盾与各类词条加成，扣血并飘字。炮塔每次命中都走这里 */
-/* @param {object} t 攻击塔对象（用 elem/res/affix/t.spec 等）；@param {object} e 受击敌人；@param {{dmg:number}} st 本次
+/* @param {object} t 攻击塔对象（用 elem/res/affix/t.spec 等）；@param {object} e 受击敌人；@param {{dmg:number}} st 当次
  *        命中用的基础属性，至少含 dmg（主目标来自 towerStat；链弹传 {dmg:st.dmg*jumpK}）；@param {object} def ELEMS[t.elem]
  *        的原始塔定义（不是升级后的 def2）；@param {*} isChain 链弹的后续跳为真（只影响不重复画主光束）。无返回值。
  * 副作用：扣 e.hp/置 hitFlash、施加或刷新减速/毒、范围伤害与状态、飘字/光束/命中圈/粒子/音效；若主目标 hp<=0 调
@@ -224,40 +208,39 @@ function hitEnemy(t, e, st, def, isChain){
    * 注意：下面的毒伤本体仍读 def.dot 并显式乘 (1+(lv-1)*0.4)，避免和 def2.dot 的等级成长重复计算。 */
   var def2 = elemAt(t.elem, t.lv) || def;
   var res = t.res || null;
-  var tw = twOf(t.elem);                                   // v7.8 本塔专属强化（无则 null）
-  var af = t.affix || null;                                // v8.2 本塔随机词条
+  var tw = twOf(t.elem);                                   // 本塔专属强化（无则 null）
+  var af = t.affix || null;                                // 本塔随机词条
   /* 电磁炮 / 电磁狙击 / 破甲弹：完全无视护甲 */
-  var pierceAll = Math.min(1, (BUFFS.pierceAdd || 0) + ((af && af.pierce) || 0));   // v8.2 词条「穿透」也计入
+  var pierceAll = Math.min(1, (BUFFS.pierceAdd || 0) + ((af && af.pierce) || 0));   // 词条「穿透」也计入
   var armor = (res && res.pierceFull) ? 1
-            : (1 - (e.armor || 0) * (1 - pierceAll));   // v7.4 穿甲弹芯：无视部分护甲
+            : (1 - (e.armor || 0) * (1 - pierceAll));   // 穿甲弹芯：无视部分护甲
   /* 熔铁 / 破甲弹：只对「有护甲」的目标额外加伤 */
   var breakMul = (res && res.armorBreak && (e.armor || 0) > 0) ? res.armorBreak : 1;
-  /* TOWERS_V6_PATCH 物理塔：antiArmor = 对有甲目标 +35%（取代原 pierce 穿甲）
-     v7.8：再加上专属强化 tw.antiArmor（不改变原来 tw 为空时的数值） */
+  /* TOWERS_V6_PATCH 物理塔：antiArmor = 对有甲目标 +35%（取代原 pierce 穿甲）再加上专属强化 tw.antiArmor（不改变原来 tw 为空时的数值） */
   var antiK = (def.antiArmor || 0) + ((tw && tw.antiArmor) || 0) + ((t.elem === 'phys') ? wxEff('physAntiArmor') : 0)
             + ((t.elem === 'phys' && setOn('phys')) ? 0.30 : 0)
-            + ((t.elem === 'gatling' && setOn('gatling')) ? 0.30 : 0);   /* v8.3 铁潮 + 破军/弹链套装 */
+            + ((t.elem === 'gatling' && setOn('gatling')) ? 0.30 : 0);   /* 铁潮 + 破军/弹链套装 */
   var antiMul = (antiK && (e.armor || 0) > 0) ? (1 + antiK) : 1;
   var comboMul = 1 + Math.min(comboCount, 40) * 0.02 * (1 + BUFFS.combo);   // 连杀加成
-  /* 碎冰：本塔暴击率 +15% ｜ v7.8：狙击/物理等专属卡可再加本塔暴击率 */
-  var wxCrit = (t.elem === 'phys') ? wxEff('physCrit') : 0;   /* v8.3 雷暴：物理塔暴击 +10% */
-  var setCrit = (setOn('ice') && e.slowT > 0) ? 0.20 : 0;      /* v8.6 永冻套装：被减速目标 +20% 暴击率 */
-  var crit = Math.random() < (BUFFS.crit + ((res && res.critAdd) || 0) + ((tw && tw.crit) || 0) + ((af && af.crit) || 0) + wxCrit + setCrit);   // v8.2 词条「致命」
-  /* v7.8 高价值目标（医疗兵 / 精英队长 / BOSS，与索敌口径一致）与 BOSS 专属加伤 */
+  /* 碎冰：本塔暴击率 +15% ｜ 狙击/物理等专属卡可再加本塔暴击率 */
+  var wxCrit = (t.elem === 'phys') ? wxEff('physCrit') : 0;   /* 雷暴：物理塔暴击 +10% */
+  var setCrit = (setOn('ice') && e.slowT > 0) ? 0.20 : 0;      /* 永冻套装：被减速目标 +20% 暴击率 */
+  var crit = Math.random() < (BUFFS.crit + ((res && res.critAdd) || 0) + ((tw && tw.crit) || 0) + ((af && af.crit) || 0) + wxCrit + setCrit);   // 词条「致命」
+  /* 高价值目标（医疗兵 / 精英队长 / BOSS，与索敌口径一致）与 BOSS 专属加伤 */
   var hvMul = ((e.heal || e.aura || e.boss) && tw && tw.hv) ? (1 + tw.hv) : 1;
-  var bossMul = e.boss ? (1 + (BUFFS.bossDmg || 0) + ((tw && tw.boss) || 0) + ((af && af.boss) || 0)) : 1;   // v8.2 词条「猎王」
-  var critMul = (crit && setOn('sniper')) ? 3.2 : 2.5;    /* v8.6 狙击套装：暴击 2.5 → 3.2 倍 */
+  var bossMul = e.boss ? (1 + (BUFFS.bossDmg || 0) + ((tw && tw.boss) || 0) + ((af && af.boss) || 0)) : 1;   // 词条「猎王」
+  var critMul = (crit && setOn('sniper')) ? 3.2 : 2.5;    /* 狙击套装：暴击 2.5 → 3.2 倍 */
   var dmg = st.dmg * armor * breakMul * antiMul * comboMul * hvMul * (crit ? critMul : 1) * bossMul;
   if (e.shieldT > 0) dmg *= 0.15;             // 出生护盾：减伤 85%
   if (e.shieldBuffT > 0) dmg *= 0.80;         // 医疗兵护罩：减伤 20%
-  /* —— v8.8 词缀：硬化（概率减伤）/ 反伤（反噬攻击塔）—— */
+  /* —— 词缀：硬化（概率减伤）/ 反伤（反噬攻击塔）—— */
   if (e.aff && e.aff.key === 'tough' && Math.random() < 0.25) dmg *= 0.4;
   if (e.aff && e.aff.key === 'thorn' && t.stunT !== undefined && t.stunT <= 0){
     t.stunT = 0.35;                               /* 反噬：该塔短暂卡顿（不是永久，避免体验过差） */
   }
-  /* —— v8.1 壁垒兵：单次伤害超过其血量 25% 时减免 65%（专治「露头就秒」）—— */
+  /* —— 壁垒兵：单次伤害超过其血量 25% 时减免 65%（专治「露头就秒」）—— */
   if (e.absorb && dmg > e.maxhp * 0.25) dmg *= 0.35;
-  /* —— v8.1 相位兵：按当前相位免疫元素或物理 —— */
+  /* —— 相位兵：按当前相位免疫元素或物理 —— */
   if (e.phase){
     var isElemTower = (t.elem === 'fire' || t.elem === 'ice' || t.elem === 'thunder' || t.elem === 'poison');
     var isPhysTower = (t.elem === 'phys' || t.elem === 'sniper' || t.elem === 'mortar');
@@ -269,21 +252,20 @@ function hitEnemy(t, e, st, def, isChain){
   /* 减速/中毒参数先算一遍：主目标与范围目标用同一套数值 */
   var resoSlowK = (res && res.slowMul) ? res.slowMul : 1;                  // 超导：减速倍率 x3
   var ctrlK = sysCtrlMul(t.elem);                             // 控场体系加成
-  /* v7.8 专属强化：slowK = 减速更强（速度压得更低）、slowT = 时长直接加秒 */
-  var slowV = def.slow ? Math.max(0.10, def.slow / resoSlowK / ctrlK / (1 + ((tw && tw.slowK) || 0)) / (1 + wxEff('iceSlow'))) : 1;   /* v8.3 寒潮：减速更强 */
+  /* 专属强化：slowK = 减速更强（速度压得更低）、slowT = 时长直接加秒 */
+  var slowV = def.slow ? Math.max(0.10, def.slow / resoSlowK / ctrlK / (1 + ((tw && tw.slowK) || 0)) / (1 + wxEff('iceSlow'))) : 1;   /* 寒潮：减速更强 */
   var slowS = (def2.slowT * (res && res.freeze ? 1.8 : 1) * ctrlK * (1 + (BUFFS.slowAdd || 0))
-            + ((tw && tw.slowT) || 0)) * (1 + ((af && af.slowT) || 0)) * (1 + wxEff('iceSlowT'));   // v7.4 绝对零度 ｜ v7.8 专属 ｜ v8.2 词条 ｜ v8.3 天气
+            + ((tw && tw.slowT) || 0)) * (1 + ((af && af.slowT) || 0)) * (1 + wxEff('iceSlowT'));   // 绝对零度 ｜ 专属 ｜ 词条 ｜ 天气
   if (def.slow && !e.immuneSlow) applySlowTo(e, slowV, slowS);
   var dotK = (res && res.dotMul) ? res.dotMul : 1;                          // 腐蚀：毒伤 ×1.8
-  /* v7.8 专属强化：dotFlat = 毒伤 +X/秒（数值）、dotMul = 毒伤乘区 */
+  /* 专属强化：dotFlat = 毒伤 +X/秒（数值）、dotMul = 毒伤乘区 */
   var dotD1 = def.dot ? ( def.dot * (1 + (t.lv - 1) * 0.4) * dotK * (1 + (BUFFS.dotAdd || 0))
-                         + ((tw && tw.dotFlat) || 0) ) * (1 + ((tw && tw.dotMul) || 0)) * (1 + ((af && af.dot) || 0)) * (1 + wxEff('dot')) : 0;   /* v8.3 天气毒伤 */   /* v8.2 词条「蚀骨」 */   // v7.4 毒液浓缩 / 毒伤含专属成长
+                         + ((tw && tw.dotFlat) || 0) ) * (1 + ((tw && tw.dotMul) || 0)) * (1 + ((af && af.dot) || 0)) * (1 + wxEff('dot')) : 0;   /* 天气毒伤 */   /* 词条「蚀骨」 */   // 毒液浓缩 / 毒伤含专属成长
   var dotT1 = def.dotT * (res && res.dotInstant ? 2.0 : 1) + ((tw && tw.dotT) || 0);
   if (def.dot) applyDotTo(e, dotD1, dotT1);
   if (res && res.dotInstant && def.dot){ e.hp -= def.dot * def.dotT * res.dotInstant * dotK; }
   /* —— TOWERS_V6_PATCH 剧毒塔 dotR：命中点 1.2 格内「所有敌人」中毒 ——
-     毒伤在 updateEnemies 里直接扣血（不走护甲系数）= 无视护甲；
-     范围内只 push 一个命中圈，不每帧新建对象 */
+     毒伤在 updateEnemies 里直接扣血（不走护甲系数）= 无视护甲；范围内只 push 一个命中圈，不每帧新建对象 */
   if (def2.dotR){
     for (var di = 0; di < enemies.length; di++){
       var de = enemies[di];
@@ -305,15 +287,13 @@ function hitEnemy(t, e, st, def, isChain){
     addRing(e.x, e.y, '#bfeaff', CELL * slowRUse, 0.45);
   }
   /* —— TOWERS_V6_PATCH 溅射统一入口 ——
-     火焰/榴弹的 def.splashR 与组合「热震」的 res.splash 叠加共存：
-     半径取两者较大者、倍率取两者较大者，互不覆盖；
-     只有主目标之外的敌人吃溅射伤害（减血后由 updateEnemies 统一结算死亡）*/
+     火焰/榴弹的 def.splashR 与组合「热震」的 res.splash 叠加共存：半径取两者较大者、倍率取两者较大者，互不覆盖；只有主目标之外的敌人吃溅射伤害（减血后由 updateEnemies 统一结算死亡）*/
   // def2 已在函数开头按等级取好（修 var 提升）；以下是火花/榴弹等溅射半径与系数，继续读同一份 def2。
   var setSpR = 1, setSpK = 1;
-  if (t.elem === 'fire' && setOn('fire')) setSpR = 1.3;                 /* v8.6 烈焰套装 */
-  if (t.elem === 'mortar' && setOn('mortar')){ setSpR = 1.3; setSpK = 1.25; }   /* v8.6 轰炸套装 */
+  if (t.elem === 'fire' && setOn('fire')) setSpR = 1.3;                 /* 烈焰套装 */
+  if (t.elem === 'mortar' && setOn('mortar')){ setSpR = 1.3; setSpK = 1.25; }   /* 轰炸套装 */
   var spR = ((def2.splashR || 0) * sysRangeMul(t.elem) + ((af && af.splashR) || 0)) * (1 + wxEff('splash')) * setSpR,
-      spK = (def2.splashK || 0) * (1 + (BUFFS.splashDmg || 0)) * setSpK;   // v7.5 连锁爆破 + v8.6 套装
+      spK = (def2.splashK || 0) * (1 + (BUFFS.splashDmg || 0)) * setSpK;   // 连锁爆破 + 套装
   if (res && res.splash){
     if (1.5 > spR) spR = 1.5;                       // 热震：原硬编码半径 1.5 格
     if (res.splash > spK) spK = res.splash;         // 热震：溅射伤害按 100% 结算

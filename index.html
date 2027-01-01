@@ -1,6 +1,14 @@
 <!doctype html>
+<!--
+  文件：index.html —— 仓库首页的静态启动页（GitHub Pages 入口）。
+  用途：介绍《共鸣之塔》并提供进入网页版（source/game.html）、源码说明、设计文档、支持页与 GitHub 仓库的链接。
+  类型：手写静态 HTML，不参与 build.js 构建；游戏本体是 source/game.html（由 source/src/ 构建），本页只做导航。
+  依赖：页面内联样式（固定深色主题，无外部 CSS/JS/图片）；链接多为站内或 GitHub 地址。
+  维护：修改文案、链接或配色时直接改本文件；发布前核对 README 的在线地址与版本说明。
+-->
 <html lang="zh-CN">
 <head>
+<!-- 区块：文档头部（标题、描述、分享 meta 与内联样式） -->
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>共鸣之塔 · Resonance Tower</title>
@@ -13,6 +21,7 @@
 <meta property="og:image" content="https://maomaowang.top/maomao-td/assets/share/og-td.png">
 <meta name="twitter:card" content="summary_large_image">
 <style>
+/* 区块：首页内联样式（固定深色配色与页面排版；类名都带本页局部含义，只作用于这个静态启动页） */
   :root { color-scheme: dark; }
   body { margin: 0; font-family: system-ui, -apple-system, "Segoe UI", "PingFang SC", "Microsoft YaHei", sans-serif; background: #15121c; color: #f4f0ff; line-height: 1.7; }
   main { max-width: 720px; margin: 0 auto; padding: 40px 20px 56px; }
@@ -28,6 +37,7 @@
 </style>
 </head>
 <body>
+<!-- 区块：页面主体（主标题、进入游戏的按钮、仓库说明卡片与页脚） -->
 <main>
   <h1>共鸣之塔 · Resonance Tower</h1>
   <p class="sub">原创像素塔防 · 元素共鸣 · 9 座塔 · 无尽模式 / 每日挑战 / 图鉴 / 教学</p>

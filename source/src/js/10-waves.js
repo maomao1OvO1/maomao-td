@@ -1,26 +1,14 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 10-waves.js —— 波次：出兵调度、天气轮换（每 3 波一换）
- *
- * 来源：game.html 第 3779-3876 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】波次系统：waveComp(w) 按波次生成怪群配置（类型/数量/基础间隔）；MAX_WAVE_MOBS 与 packFactor()
- *         把超过 120 只的单波压缩并把差额折算成血量补偿；startWave() 开始一波（切天气、建出怪队列、
- *         开始回血/转护盾、提示新内容/音乐等）；updateWaveInfo() 把下一波构成与天气预告写入 HUD。
- * 【加载顺序 / 被谁调用】第 10 个加载（09-fire.js 之后、11-fx.js 之前）。16-loop.js stepSim() 在波间休整
- *         倒计时<=0时 `wave++` 后调用 startWave()，每子步用 curGroup/spawnQueue/spawnTimer 消费本文件
- *         产出的队列，并读 packMul 给新怪血量乘系数；20-book.js 的开局/教学/读档等流程也调用 startWave()
- *         与 updateWaveInfo()；04-towers.js 的提示/文案需与这里的登场阈值同步。
- * 【依赖】PACT.count/PACT.bossEvery；dailyWeatherLock、WX_LOCK（调试锁）、weather/nextWeather、pickWeather()、
- *         wx()、WEATHERS、elemCache；wave、hp/MAXHP、BUFFS.regen/shieldHP、endless、WAVES_TOTAL；enemies、
- *         spawnQueue、spawnTimer、waveActive、curGroup、packMul；showTip/showBanner/updateHud/addFloat/burst、
- *         SFX/chord/bgmAdapt/waveIntroTips；ENEMIES、#wave 与 #waveInfo 两个 DOM 元素（无 canvas 访问）。
- * 【主要流程】waveComp(w) 按阈值和公式列怪 → packFactor(list) 封顶数量并返回血量补偿 → startWave() 切天气、
- *         设队列/补偿/状态并播提示与回复 → updateWaveInfo() 以 wave+1 生成预告展示。
- * 【修改注意点】数量/间隔公式、登场波次、120 上限、每 3 波天气/前 3 波平稳都是平衡参数，改动须同步
- *         04-towers.js 的 ENEMY_INTRO_WAVE/MECH_INTRO、文案与 docs/manual.md，并重跑 `test/`。
- *         改完重新构建 `node src/build.js`（测试读 `game.html`）；只改源码，不要直接编辑 game.html，也不碰外部音频。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 10-waves.js —— 波次调度与天气轮换。
+ * 加载：第 10 个模块（09-fire.js 之后、11-fx.js 之前）。
+ * 内容：waveComp(w) 按波次生成怪群配置（类型/数量/基础间隔）；MAX_WAVE_MOBS（单波 120 只上限）与 packFactor()
+ *   把超量单波压缩并把差额折算成血量补偿；startWave() 开始一波（切天气、建队列、回血/转护盾、提示与音乐）；
+ *   updateWaveInfo() 把下一波构成与天气预告写入 HUD。
+ * 调用：16-loop.js 的 stepSim() 在波间倒计时归零后 wave++ 并调用 startWave()，每子步消费 curGroup/spawnQueue/spawnTimer；
+ *   20-book.js 的开局/教学/读档调 startWave() 与 updateWaveInfo()；04-towers.js 的提示文案与登场阈值要和这里一致。
+ * 依赖：PACT、dailyWeatherLock、WX_LOCK、weather/nextWeather、pickWeather()、WEATHERS、wave、hp/MAXHP、BUFFS、
+ *   endless、WAVES_TOTAL、enemies、spawnQueue、packMul、showTip/showBanner/updateHud/addFloat/burst、SFX、ENEMIES。
+ * 注意：数量/间隔公式、登场波次、120 上限、每 3 波换天气、前 3 波平稳都是平衡参数；改动同步 04-towers.js、文案和文档。
+ */
 
 /* ================= 波次 ================= */
 // 生成第 w 波的出怪配置：@param {number} w 波次（整数，从 1 起；无尽可很大）；@returns {Array<{type:string,n:number,gap:number}>}
@@ -29,15 +17,14 @@
 // 结构：late=max(0,w-6) 用于普通/快速怪后期追加；PACT.count 来自无尽契约/每日挑战的数量倍率，先作用到所有组。
 function waveComp(w){
   var g = [];
-  var pc = (PACT && PACT.count) || 1;                                    /* v8.0 契约：敌人数量倍率 */
+  var pc = (PACT && PACT.count) || 1;                                    /* 契约：敌人数量倍率 */
   // 内部工具 add：@param {string} type 敌人类型 key；@param {number} n 基础数量（可小数）；@param {number} gap 基础间隔秒；
   // 无返回值；副作用：n=round(n*pc)，当 n>0 时向本波数组 g 追加 {type,n,gap}。n<=0 的组不入队（不会生成 0 只的怪）。
   function add(type, n, gap){ n = Math.round(n * pc); if (n > 0) g.push({ type:type, n:n, gap:gap }); }
   var late = Math.max(0, w - 6);
   // 普通怪：第1波起就有，数量随波次和 late 双线性增长（5+w+2×late），间隔从 0.84 秒随 late 收紧、最低 0.50 秒。
   // late 后期怪海的“加密”只作用于普通/快速两行；其余新怪用温和阶梯公式避免爆炸。
-  /* P1-06：首波 6→5 只（仅第 1 波），让“只建 1 座火焰塔”不因开局必漏 3~4 血劝退；后续波次不变，
-     仍保留“完全不建塔会输”的压力。 */
+  /* P1-06：首波 6→5 只（仅第 1 波），让“只建 1 座火焰塔”不因开局必漏 3~4 血劝退；后续波次不变，仍保留“完全不建塔会输”的压力。 */
   var normalN = 5 + Math.floor(w * 1.00) + late * 2;
   if (w === 1) normalN = 4;
   add('normal', normalN, Math.max(0.50, 0.84 - late * 0.035));
@@ -46,24 +33,22 @@ function waveComp(w){
   // 装甲（第4波起，间隔1.0秒）和护盾（第6波起，间隔1.15秒）：按波次缓慢线性增长，late 只给部分增量。
   if (w >= 4) add('armor',  1 + Math.floor(w * 0.45) + Math.floor(late * 0.4), 1.00);
   if (w >= 6) add('shield', 1 + Math.floor(w * 0.38) + Math.floor(late * 0.3), 1.15);
-  /* —— v5.5 新怪：所有关卡都会登场（waveComp 与关卡无关，15 关通用；最短的第 1 关 10 波全覆盖）
-     登场波次：医疗兵 5 / 分裂虫 6 / 自爆兵 7 / 精英队长 8 / 重装冲锋 9
+  /* —— 新怪：所有关卡都会登场（waveComp 与关卡无关，15 关通用；最短的第 1 关 10 波全覆盖）登场波次：医疗兵 5 / 分裂虫 6 / 自爆兵 7 / 精英队长 8 / 重装冲锋 9
      数量用「阶梯式」温和公式（每 3-5 波 +1），且不吃 late 加密项，避免后期怪海爆炸 */
   if (w >= 5)  add('healer', 1 + Math.floor((w - 5) / 3), 1.50);
   if (w >= 6)  add('splitter', 1 + Math.floor((w - 6) / 4), 1.35);
   if (w >= 7)  add('bomber', 1 + Math.floor((w - 7) / 3), 0.95);
   if (w >= 8)  add('elite', 1 + Math.floor((w - 8) / 5), 1.60);
   if (w >= 9)  add('charger', 1 + Math.floor((w - 9) / 5), 1.60);
-  // 盗金贼：第12波起每6波多1只（1+floor((w-12)/6)），基础间隔1.30秒（后期无尽可遇到多只）；v8.0 新增。
-  if (w >= 12) add('thief', 1 + Math.floor((w - 12) / 6), 1.30);        /* v8.0 盗金贼：后期越来越多 */
-  /* v8.1 机制轮换怪：从第 14 波起陆续登场；现行 15 关波数从 10（第 1 关）逐关升到 38（第 15 关），
-     第 3 关起每关波数都 ≥14，会陆续遇到相位兵（≥14 波）/壁垒兵（≥16 波）/空降兵（≥18 波）。 */
+  // 盗金贼：第12波起每6波多1只（1+floor((w-12)/6)），基础间隔1.30秒（后期无尽可遇到多只）。
+  if (w >= 12) add('thief', 1 + Math.floor((w - 12) / 6), 1.30);        /* 盗金贼：后期越来越多 */
+  /* 机制轮换怪：从第 14 波起陆续登场；现行 15 关波数从 10（第 1 关）逐关升到 38（第 15 关），第 3 关起每关波数都 ≥14，会陆续遇到相位兵（≥14 波）/壁垒兵（≥16 波）/空降兵（≥18 波）。 */
   // 机制怪阈值/公式：相位兵14波起每5波+1（间隔1.45秒）；壁垒兵16波起每5波+1（1.70秒）；空降兵18波起每6波+1（1.50秒）。
   // 这些登场波次要与 04 ENEMY_INTRO_WAVE 和 manual.md 同步；spawn2 不在这里（只能由分裂虫/分裂逻辑产生）。
   if (w >= 14) add('phase',   1 + Math.floor((w - 14) / 5), 1.45);
   if (w >= 16) add('bulwark', 1 + Math.floor((w - 16) / 5), 1.70);
   if (w >= 18) add('airdrop', 1 + Math.floor((w - 18) / 6), 1.50);
-  /* v8.0：每 20 波双 BOSS（每 10 波单 BOSS 保留）；契约「悬赏」会把频率提前到每 8 波 */
+  /* 每 20 波双 BOSS（每 10 波单 BOSS 保留）；契约「悬赏」会把频率提前到每 8 波 */
   // BOSS：bossN 在每20的倍数波为2，其余为1；只有 w 能被 PACT.bossEvery（默认10，悬赏改8）整除才追加 boss 组，
   // 间隔1.7秒。注意只有同时满足 w%20===0 且 w 整除 PACT.bossEvery 的波次才同时来 2 只（悬赏把间隔改成 8 后，
   // 像第 20 波这种 20 的倍数却不整除 8 的波次不会出 BOSS，调契约时需留意这一条件耦合），
@@ -110,7 +95,7 @@ function packFactor(list){
 // ④ bgmAdapt() 按波次/血量调音乐；无尽且 wave%10===0 时弹四音 chord 并飘“♾ 第 N 波”里程碑；最后 updateWaveInfo()。
 // 注：不清 enemies、不重置技能冷却/连杀计数（这些各由流程负责）；“重置出怪队列”指用新 waveComp 结果覆盖 spawnQueue。
 function startWave(){
-  /* ===== v8.3 元素天气切换：前 3 波平稳（新手缓冲），此后每 3 波换一次，提前一波预告 ===== */
+  /* ===== 元素天气切换：前 3 波平稳（新手缓冲），此后每 3 波换一次，提前一波预告 ===== */
   var _wlock = dailyWeatherLock || ((typeof WX_LOCK !== 'undefined' && WX_LOCK) ? WX_LOCK : null);
   if (_wlock){ weather = _wlock; }
   else if (wave <= 3){ weather = 'none'; }
@@ -126,9 +111,9 @@ function startWave(){
   waveActive = true; spawnTimer = 0;
   document.getElementById('wave').textContent = wave;
   showBanner('第 ' + wave + ' 波');
-  waveIntroTips(wave);        /* v9.14：新敌人 / 新机制改在这里飘一行小字（不再每关弹开局弹层） */
+  waveIntroTips(wave);        /* 新敌人 / 新机制改在这里飘一行小字（不再每关弹开局弹层） */
   SFX.wave();
-  if (BUFFS.regen > 0){                                       // v7.5 满血时转成护盾（永远有用，不再"看起来没用"）
+  if (BUFFS.regen > 0){                                       // 满血时转成护盾（永远有用，不再"看起来没用"）
     if (hp < MAXHP){
       hp = Math.min(MAXHP, hp + BUFFS.regen);
       addFloat(W / 2, H * 0.5, '修复 +' + BUFFS.regen, '#7cf5c0');
@@ -138,7 +123,7 @@ function startWave(){
     }
     updateHud();
   }
-  bgmAdapt();          // v6.6：每波开始按波次/血量调整音乐速度与音量
+  bgmAdapt();          // 每波开始按波次/血量调整音乐速度与音量
   if (endless && wave % 10 === 0){            // 无尽模式每 10 波：里程碑音
     chord([392, 523, 659, 784], 0.5, 0.05, 'triangle');
     addFloat(W / 2, H * 0.4, '♾ 第 ' + wave + ' 波', '#8ff0ff');
@@ -164,6 +149,6 @@ function updateWaveInfo(){
   }
   box.textContent = (isBoss ? '⚠️ BOSS 波 · ' : '')
     + (endless ? '下一波（第 ' + (wave + 1) + ' 波）：' : '下一波（' + (wave + 1) + '/' + WAVES_TOTAL + '）：') + parts.join(' · ')
-    + ((wave + 1 >= 4) ? ('　｜　' + WEATHERS[nextWeather].icon + ' 天气预告：' + WEATHERS[nextWeather].name) : '');   /* v8.3 提前一波预告天气 */
+    + ((wave + 1 >= 4) ? ('　｜　' + WEATHERS[nextWeather].icon + ' 天气预告：' + WEATHERS[nextWeather].name) : '');   /* 提前一波预告天气 */
 }
 

@@ -1,65 +1,21 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 13-hud.js —— HUD 与提示：金币 / 波次 / 血条，以及音效与 BGM（纯 Web Audio 合成）
- *
- * 来源：game.html 第 4692-5358 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】三块职责都在这里：① 刷新 DOM 的界面状态——顶部金币/波次/护盾/基地血条/天气框、可展开的
- *   左侧常驻信息栏（天气影响、全局加成、减益、已得强化卡、套装）、版本信息弹层、底部黄色提示条及
- *   新手提示栏；② 用 Web Audio API 实时合成所有音效（无外部音频文件，无图片素材）；③ 内置合成
- *   背景音乐（BGM：四小节 Am-F-C-G 循环，随波次/残血/连杀变化）与旧 `<audio>` 外部音频兼容层。
- *   当前版本不加载外部音频、没有 <audio> 元素；播放依靠 AudioContext 里的振荡器、增益包络、噪声
- *   缓冲与滤波器，所以不会产生音频 404。修改时不要重新引入来源不明的音频。
- * 【加载顺序 / 被谁调用】第 13 个加载（index.html 与 build.js 均为 01→22 顺序），在 12-draw.js
- *   之后、14-input.js 与 16-loop.js 之前。运行时：16-loop.js 的 frame() 每帧调用 updateHud()
- *   （仅在 running 且未暂停/未开面板时）、musicTick(rawDt)（每帧都用真实帧间隔推进），并递减
- *   tipT；reset 时 sfxBudget 由 frame() 按倍速档位重设，towerShot()/enemyDie() 消耗它限流。
- *   09-fire.js 的 updateTowers() 按 35% 概率调 towerShot()，08-boss.js 的 killEnemy()
- *   调 enemyDie()；20-book.js 的开局/教学流程在用户点击后调用 initAudio() 与 bgmPlay()；10-waves.js
- *   的 startWave() 调 bgmAdapt()；15-settings.js 的 toggleMus() 调 bgmPlay()/bgmPause()；
- *   22-boot.js 绑定 #homeVer→toggleVerInfo、#verCloseBtn→hideVerInfo、#verCopyBtn→verInfoText，
- *   并在点 #swStrip 时调用 sideToggle()/showWeatherHelp()；20-book.js 的开局/教学/退出流程调 hintBar()。
- *   大量游戏模块调用 showTip()/SFX.*，04-towers.js/10-waves.js 等还会直接调用 chord()。12-draw.js
- *   定义的 comboTierSfx 等由 08-boss.js 调用，不在本文件重复定义。
- * 【依赖的 DOM id】顶部：#gold、#wave、#hpfill、#shieldTxt、#wxBox；左侧：#sideWin（data-open）、
- *   #swStrip、#swWx/#swBuff/#swDeb/#swCard/#swSet、#swBody 与点击后动态生成的 #swWxMore 按钮；
- *   提示：#tip；版本：#verOv（通过 class hidden 显隐）、#verBody，#homeVer 的文案由 gameVerStr() 读取。
- *   #skillBar 的渲染由 renderSkillBar()（04-towers.js）负责。本文件不直接画主画布 #cv。
- * 【依赖的全局变量 / 函数】天气：weather、wx()、wxEff、WEATHERS；增益与局内数据：BUFFS、runCards、
- *   ELEM_SETS、setOn、PACT、ELEMS、RARITY（05-cards.js）、BUFF_POOL、LEVELS、ACHIEVEMENTS、prog、
- *   achCount()、gameVerStr()、BUILD_CODE（20-book.js）；状态：running、paused、menuPause、wave、hp、
- *   MAXHP、goldText()（从 BigInt 账本取精确文本）、comboCount；更新函数 renderSkillBar()、
- *   updateSideBar()；DOM 工具 showWeatherHelp()/saveSettings()（其他模块）。环境：localStorage 的
- *   SIDE_KEY='td_sideOpen'（侧栏展开记忆）、'td_best'（最高波次）、'td_endless_best'（无尽最高）；
- *   navigator.userAgent、devicePixelRatio、W/H、document.hidden。音频：全局 AC（AudioContext）、
- *   masterGain、SFX_ON、MUSIC_ON、sfxBudget、MUSIC/M_CHORDS/M_BASS。
- * 【主要流程】① HUD：updateHud() 先写护盾 → renderSkillBar() → updateSideBar()（内容签名没变就
- *   直接返回，避免每帧重建 DOM）→ 更新天气框、金币字号自适应、波次、血条宽度；信息栏由 sideToggle()
- *   展开/收起并写 localStorage，只有展开时才用 swBodyHtml() 重建正文。② 音效：首次用户手势触发
- *   initAudio() 创建 AC；tone()/chord()/noiseSfx() 把合成节点接到 masterGain→压缩器→扬声器，关闭
- *   SFX_ON 时不播放非音乐音；每帧 sfxBudget 限制高倍速下的密集开火声。③ BGM：musicTick() 先推进旧
- *   `<audio>` 的交叉淡化/起落音量（当前没有元素时这些调用会全部跳过），然后在没有旧音频真在响时
- *   （bgmOK=false）用 AC 合成 4 小节循环；MUSIC.t 用真实秒数累积，不随游戏倍速加速，最多一次补 8 拍
- *   防卡顿后爆音。旧 bgm* 函数只保留兼容，不会加载或产生任何外部音频。
- * 【修改注意点】① 改数值或机制相关展示要同步 docs/manual.md；改完重新运行
- *   `node src/build.js` 并用生成的 game.html 跑 test/，不要直接编辑 game.html，不要加外部音频。
- *   ② 新增会在侧栏显示的 BUFFS 字段要同步加入 SIDE_MAIN/SIDE_EXTRA，并加进 updateSideBar() 的
- *   sideSig 签名，否则面板不会及时刷新；新增天气效果键要补 WX_EFF_NAME 的中文名；改套装/卡池字段
- *   要保持 swBodyHtml() 读取的字段同名。③ 音效合成参数（频率 Hz、秒数、音量包络、滤波截止、声像）
- *   是刻意分层/限量的：例如指数斜坡用 0.0001 作极小正值、tone 先升到峰值再指数落回，避免 Web Audio
- *   对 0 值取指数的异常；tone(..., music:true) 表示音乐声部，不受 SFX_ON 影响但受 MUSIC_ON 控制。
- *   ④ 旧的 bgmDeckEl 对应 #bgm/#bgm2 已不在页面里，不要为了“让它工作”偷偷加回外部音频；合成 BGM
- *   的入口是 musicTick() 的 !bgmOK 分支，不是 bgmPlay()。⑤ updateHud 每帧运行，避免在其中做
- *   无缓存的大段 innerHTML 重建；某些路径直接访问 document.getElementById('gold') 等必需节点，
- *   改动页面结构时保留 id，或同步把访问处改成空值保护。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 13-hud.js —— HUD 状态栏、提示条与 Web Audio 音效/BGM。
+ * 加载：第 13 个模块（12-draw.js 之后、14-input.js 与 16-loop.js 之前）。
+ * 内容：updateHud() 刷新顶部金币/波次/护盾/血条/天气框，updateSideBar() 维护左侧常驻信息栏（weather/加成/减益/
+ *   已得强化卡/套装），以及版本信息弹层、底部提示条与新手提示；tone()/chord()/noiseSfx() 用 Web Audio 实时合成音效，
+ *   musicTick() 合成四小节 Am-F-C-G 循环 BGM（随波次/残血/连杀变化），旧 bgm* 函数只做兼容占位。
+ * 调用：16-loop.js 的 frame() 每帧调 updateHud()（仅运行中）和 musicTick(rawDt)；09-fire.js 按概率调 towerShot()；
+ *   08-boss.js 的 killEnemy() 调 enemyDie()；20-book.js 开局调 initAudio()/bgmPlay()；10-waves.js 调 bgmAdapt()；
+ *   22-boot.js 绑定版本入口与侧栏；大量模块调 showTip()/SFX.*。
+ * 依赖：localStorage 的 td_sideOpen/td_best/td_endless_best；全局 AC、masterGain、SFX_ON、MUSIC_ON、sfxBudget；
+ *   页面 #gold/#wave/#hpfill/#shieldTxt/#wxBox/#sideWin/#swStrip/#swBody/#tip/#verOv 等。
+ * 注意：当前版本没有 <audio> 元素和外部音频文件，不要重新引入来源不明的音频；新增侧栏字段要同步 SIDE_MAIN/SIDE_EXTRA
+ *   并加入 sideSig 签名，否则面板不刷新；Web Audio 的指数斜坡起点取 0.0001 而不是 0；updateHud() 每帧运行，避免无缓存重建大段 DOM。
+ */
 
 /* ================= HUD / 提示 ================= */
-/* ===== v8.18 左侧常驻信息栏：渲染内核 =====
-   毛毛：「选的那个卡片和 debuff 你都列出来，有什么加成有什么 debuff 写到左边」
+/* ===== 左侧常驻信息栏：渲染内核 =====
    内容：①天气 ②天气影响（加成/减益）③全局加成 ④减益（无尽契约 + 天气负面）
-        ⑤本局已获得的强化卡 ⑥已激活套装。
-   性能：updateHud() 每帧都会调用这里 → 先拼一个「签名」，值没变就**直接 return**，不重建 DOM。 */
+        ⑤本局已获得的强化卡 ⑥已激活套装。性能：updateHud() 每帧都会调用这里 → 先拼一个「签名」，值没变就**直接 return**，不重建 DOM。 */
 var sideOpen = false;
 /* 左侧信息栏上次渲染时的「内容签名」：签名没变就跳过 DOM 重建（每帧刷新性能关键）*/
 var sideSig = '';
@@ -224,7 +180,7 @@ function swBodyHtml(){
   }
   h += '</div>';
   /* ④ 减益 */
-  /* 契约条目：把 pactDebuffs() 与 pactBuffs() 的结果放进同一个数组，统一用 'bad' 样式写入「🔻 减益（代价）」
+  /* 契约条目：把 pactDebuffs() 与 pactBuffs() 的结果放进同一个数组，统一用 'bad' 样式写入「 减益（代价）」
    * 区块。按现有代码，pactBuffs() 的正向金币收益也会被放进这个“减益”标题下并用红色样式显示；
    * 本注释如实记录现状，不改标题/归类，是否调整由维护者决定。 */
   var db = pactDebuffs(), pb = pactBuffs();
@@ -271,7 +227,7 @@ function swBodyHtml(){
 /* sideToggle：切换左侧信息栏的展开状态并立即刷新。
  * @param {boolean|undefined} force 不传则取反当前 sideOpen；传值则用 !!force 强制为收起/展开。
  * @returns {undefined}。副作用：更新 sideOpen，尝试把 '1'/'0' 写入 localStorage[SIDE_KEY]（无权限/隐私模式
- * 等存储失败时静默忽略，仅本次会话有效）；把 sideSig 清空为 '' 强制重建签名；调用 updateSideBar() 更新
+ * 等存储失败时静默忽略，仅当次会话有效）；把 sideSig 清空为 '' 强制重建签名；调用 updateSideBar() 更新
  * DOM。玩家点 #swStrip 的图标时由 22-boot.js 调用，该函数自身不切换页面其他弹层。 */
 function sideToggle(force){
   sideOpen = (force === undefined) ? !sideOpen : !!force;
@@ -336,11 +292,8 @@ function updateSideBar(){
     if (inner) inner.title = '点一下收起';
   }
 }
-/* ===== v8.23 版本信息面板 =====
-   毛毛要求：「以后别人反馈 bug 就能看到版本之类的详细信息，点开可以查看，然后再点一下可以关上」。
-   所以主界面右上角的版本号按钮就是入口：点一下弹出，点「关闭」或再点一次版本号收起。
-   内容尽量把「报 bug 需要的信息」一次给全：版本 / 构建号 / 环境 / 存档进度 / 许可信息，
-   并且提供一个「复制全部信息」按钮，别人一键复制就能贴出来。 */
+/* ===== 版本信息面板 =====
+   主界面右上角的版本号按钮是入口：点一下弹出，点「关闭」或再点一次版本号收起。内容尽量把「报 bug 需要的信息」一次给全：版本 / 构建号 / 环境 / 存档进度 / 许可信息，并且提供一个「复制全部信息」按钮，别人一键复制就能贴出来。 */
 /* verInfoRows：采集用户反馈问题时需要的版本/环境/进度，生成“标签—内容”二维表。
  * 无参数；@returns {Array<[string, string]>} 每项 [标签,值]，其中标签为空字符串的项表示视觉分隔空行。
  * 副作用：只读取 navigator.userAgent（在 try 内防环境缺 navigator）、localStorage.td_best / td_endless_best
@@ -348,7 +301,7 @@ function updateSideBar(){
  * LEVELS.length、ACHIEVEMENTS.length、gameVerStr()/BUILD_CODE、W/H/devicePixelRatio；不改任何状态。
  * 正则：/Android\s+([0-9.]+)/ 取 Android 系统版本；/Chrome\/([0-9.]+)/ 取内核/WebView 版本；
  * /;\s*([^;)]+)\s+Build\// 从常见 `...; 机型 Build/...` 的 UA 中取机型，任何一项匹配不到都显示「未知」。
- * 构建日期是文案常量 2026-09-13；本函数不负责渲染（showVerInfo 渲染，verInfoText 用于复制）。 */
+ * 构建日期来自 showVerInfo/verInfoRows 里的文案常量（随版本更新）；本函数不负责渲染（showVerInfo 渲染，verInfoText 用于复制）。 */
 function verInfoRows(){
   var ua = '';
   try { ua = navigator.userAgent || ''; } catch (e) { ua = ''; }
@@ -413,14 +366,14 @@ function showVerInfo(){
       + '</div>';
   }
   document.getElementById('verBody').innerHTML = h;
-  tdOvShow('verOv');   // 2026-12-26：版本信息层淡入
+  tdOvShow('verOv');   // 版本信息层淡入
   try { SFX.click(); } catch (e) {}
 }
 /* 关闭版本信息弹层 */
 /* hideVerInfo：给 #verOv 加回 hidden 类隐藏弹层，并尝试 SFX.click()。无参数、@returns {undefined}；
  * 不清空 #verBody 内容（下次打开会重写）；仅显示层操作，不改游戏进度。 */
 function hideVerInfo(){
-  tdOvHide('verOv');   // 2026-12-26：版本信息层淡出后再隐藏
+  tdOvHide('verOv');   // 版本信息层淡出后再隐藏
   try { SFX.click(); } catch (e) {}
 }
 /* 版本信息弹层的开关切换（顶部版本号按钮点击时调用）*/
@@ -429,12 +382,12 @@ function hideVerInfo(){
  * 兼容该元素暂不存在时走 showVerInfo（后者需要 #verOv/#verBody 存在）。 */
 function toggleVerInfo(){
   var el = document.getElementById('verOv');
-  /* 2026-12-26：正在淡出（mm-fade-out）也算“已关”，这时的第二次点击重新淡入而不是再次隐藏。 */
+  /* 正在淡出（mm-fade-out）也算“已关”，这时的第二次点击重新淡入而不是再次隐藏。 */
   if (el && !el.classList.contains('hidden') && !el.classList.contains('mm-fade-out')) hideVerInfo(); else showVerInfo();
 }
 /* 刷新 HUD：护盾、技能栏、左侧信息栏、天气框、金币/血量/波次等全部顶部状态（每帧调用）*/
 /* updateHud：刷新屏幕上的 HUD 展示（不是战斗结算）。无参数、@returns {undefined}。
- * 副作用：按顺序读取状态并写 DOM——#shieldTxt（BUFFS.shieldHP>0 显示 🛡+数值，否则清空，节点缺失跳过）；
+ * 副作用：按顺序读取状态并写 DOM——#shieldTxt（BUFFS.shieldHP>0 显示 +数值，否则清空，节点缺失跳过）；
  * renderSkillBar() 同步技能冷却/选中态；updateSideBar() 用签名缓存刷新左侧栏；#wxBox 写当前天气图标/名字，
  * title 写 wx().desc 供长按或悬停查看；#gold 的 textContent 用 goldText()（来自 BigInt 精确账本，不是普通数字）；
  * 金币文本长度 >10 时把字号从 15px 起按每多 1 位减 0.65px 自适应缩小，最低 10.5px，未超长时把 inline fontSize
@@ -444,8 +397,8 @@ function toggleVerInfo(){
 function updateHud(){
   var _shEl = document.getElementById('shieldTxt');
   if (_shEl) _shEl.textContent = (BUFFS && BUFFS.shieldHP > 0) ? ('🛡' + BUFFS.shieldHP) : '';
-  renderSkillBar();          /* v8.5：技能栏冷却/选择态同步 */
-  updateSideBar();           /* v8.18：左侧信息栏（内部有签名比对，值没变就不动 DOM）*/
+  renderSkillBar();          /* 技能栏冷却/选择态同步 */
+  updateSideBar();           /* 左侧信息栏（内部有签名比对，值没变就不动 DOM）*/
   var _wxEl = document.getElementById('wxBox');
   if (_wxEl){
     var _wo = wx();
@@ -454,14 +407,14 @@ function updateHud(){
   }
   var _gEl = document.getElementById('gold'), _gTxt = goldText();
   _gEl.textContent = _gTxt;
-  /* v7.9：位数变多时自动缩小（无尽后期几十位金币也不会把顶部状态条撑爆） */
+  /* 位数变多时自动缩小（无尽后期几十位金币也不会把顶部状态条撑爆） */
   _gEl.style.fontSize = _gTxt.length > 10 ? Math.max(10.5, 15 - (_gTxt.length - 10) * 0.65).toFixed(1) + 'px' : '';
   document.getElementById('wave').textContent = wave;
   document.getElementById('hpfill').style.width = Math.max(0, hp / MAXHP * 100) + '%';
 }
 /* 底部提示语剩余显示秒数（showTip 设值，draw 里倒计时）*/
 var tipT = 0;
-var HINT_ON = false;         /* v9.15：底部新手提示条默认关闭 —— 新手提示只属于「🎓 新手教学」*/
+var HINT_ON = false;         /* 底部新手提示条默认关闭 —— 新手提示只属于「 新手教学」*/
 /* 显示/隐藏新手提示栏（仅第 1 关显示）*/
 /* hintBar：控制底部提示条 #tip 是否作为常驻新手提示显示。
  * @param {*} on 任意值，强制转布尔：真显示 block，假隐藏 none。@returns {undefined}。
@@ -504,8 +457,7 @@ function ensureMaster(){
   return masterGain;
 }
 /* ================= 音效 / 音乐（纯 Web Audio 合成，不依赖任何音频素材）=================
-   tone/chord/noiseSfx 负责发声，SFX 是各类界面的音色配方，MUSIC/M_CHORDS 是内置合成 BGM。
-   下面 bgmDeck/bgmCur 是旧外部音频 BGM 的兼容逻辑：当前仓库没有 <audio> 元素/音频文件，
+   tone/chord/noiseSfx 负责发声，SFX 是各类界面的音色配方，MUSIC/M_CHORDS 是内置合成 BGM。下面 bgmDeck/bgmCur 是旧外部音频 BGM 的兼容逻辑：当前仓库没有 <audio> 元素/音频文件，
    bgmDeckEl() 会返回 null，游戏自动使用内置合成 BGM，不会报错或发出 404。 */
 var SFX_ON = true;    // 音效总开关（设置面板可关；持久化到 td_settings）
 var MUSIC_ON = true;  // 背景音乐开关（独立于音效）
@@ -582,7 +534,7 @@ function noiseSfx(dur, vol, cut, delay, pan){
 function chord(freqs, dur, vol, type){
   for (var i = 0; i < freqs.length; i++) tone({ freq:freqs[i], dur:dur, vol:vol, type:type || 'sine', delay:i * 0.012 });
 }
-/* ===== v5.7 音效增强 ===== */
+/* ===== 音效增强 ===== */
 /* 屏幕 x → 声像（-0.85 左 ←→ +0.85 右） */
 /* panOf：把画布逻辑横坐标 x 线性映射成左右声像值。
  * @param {number} x 声源在战场上的逻辑像素 X（通常是塔中心或敌人位置）；@returns {number} [-0.85,+0.85]
@@ -669,7 +621,7 @@ function enemyDie(type, combo, x){
   if (v.n) noiseSfx(v.n[0], v.n[1], v.n[2], 0, pan);
   tone({ freq:v.f1 * k, freq2:v.f2 * k, dur:v.dur, vol:v.vol, type:v.type, pan:pan });
 }
-/* ===== v6.4 背景音乐：纯 Web Audio 合成（无素材），4 小节循环 Am-F-C-G + 动态变化 ===== */
+/* ===== 背景音乐：纯 Web Audio 合成（无素材），4 小节循环 Am-F-C-G + 动态变化 ===== */
 /* MUSIC：内置合成 BGM 的播放状态（只有 musicTick 读写）。t 是本拍尚未用完的累计秒数（rawDt 加上去、
  * 每拍减 spb），beat 是 0~15 的当前拍编号（每小节 4 拍、共 4 小节循环），bpm 是当前速度（每分钟拍数，
  * 由 musicTick 按波次/残血重算后写回供查看），不是音频对象、不触发任何音效，也不随游戏倍速变快。 */
@@ -684,9 +636,7 @@ var M_CHORDS = [
 /* 与 M_CHORDS 逐小节对应的贝斯音高 */
 var M_BASS = [110.00, 87.31, 98.00, 98.00];
 /* ===== 旧外部音频 BGM 兼容逻辑（当前版本已移除外部音频；自动回退到内置合成音乐）=====
-   之前用 <audio id="bgm"/"bgm2"> 做双声道交叉淡化；2026-12-25 起公开版本不再包含音乐/音频，
-   也没有 <audio> 元素。bgmDeckEl() 会返回 null，所有 bgm* 调用安全跳过，musicTick 走内置合成 BGM。
-   保留此段仅避免大改游戏主循环；不要依赖这里产生声音。 */
+   之前用 <audio id="bgm"/"bgm2"> 做双声道交叉淡化；公开版本不再包含音乐/音频，也没有 <audio> 元素。bgmDeckEl() 会返回 null，所有 bgm* 调用安全跳过，musicTick 走内置合成 BGM。保留此段仅避免大改游戏主循环；不要依赖这里产生声音。 */
 /* 兼容层状态说明：下面的 bgmOK/bgmDeck/bgmVol/bgmRate/bgmMaster 等只服务于旧外部 <audio> 双声道播放，
  * 目前页面既无 #bgm/#bgm2 也无音频文件，所以 bgmDeck 两个槽会一直是 null、bgmOK 一直是 false；真正发声的
  * 是 musicTick() 里 !bgmOK 时运行的 Web Audio 合成分支。不要把这些兼容变量误当成合成 BGM 的音量/速度。 */
@@ -696,7 +646,7 @@ var bgmDeck = [null, null];       /* 两个播放声道 */
 var bgmCur = 0;                   /* 当前主声道下标 */
 var bgmVol = 0.42;                /* 目标音量（bgmAdapt / bgmSetVol 写入） */
 var bgmRate = 1;                  /* 目标速率（bgmAdapt 写入） */
-var bgmFade = 0, bgmFadeDur = BGM_XF;   /* 淡化剩余秒数 / 本次淡化总时长 */
+var bgmFade = 0, bgmFadeDur = BGM_XF;   /* 淡化剩余秒数 / 当次淡化总时长 */
 var bgmWarm = false;              /* 第二声道是否已预热 */
 /* bgmDeckEl：按声道下标取（并惰性缓存）旧外部音频元素。
  * @param {number} i 声道下标，0=第一声道（DOM id 'bgm'）、1=第二声道（id 'bgm2'）；内部用 i|0 取整。
@@ -742,14 +692,12 @@ function bgmWarmUp(){
   bgmWarm = true;
   try { el.preload = 'auto'; if (el.load) el.load(); } catch (e) {}
 }
-/* ── v9.0 淡入淡出：主淡化系数（0~1）。最终音量 = bgmVol × bgmMaster。
-   与循环交叉淡化（bgmFade）相互独立：那个管「换声道」，这个管「整体起落」。
-   毛毛要求：「开始游戏时音乐弱起，结束也一样」—— 起手 2 秒渐入，收尾 1.2 秒渐出。 ── */
+/* ── 淡入淡出：主淡化系数（0~1）。最终音量 = bgmVol × bgmMaster。与循环交叉淡化（bgmFade）相互独立：那个管「换声道」，这个管「整体起落」。起手 2 秒渐入、收尾 1.2 秒渐出，避免音乐突然切入或中断。 ── */
 var bgmMaster = 1;        /* 当前淡化系数 */
 var bgmMTarget = 1;       /* 目标系数 */
 var bgmMSpeed = 1;        /* 每秒变化量（1/秒数） */
 var bgmPauseT = null;     /* 渐出后真正暂停的定时器 */
-var bgmFirstPlay = true;  /* v9.1：弱起只做本局第一次起播（见 bgmPlay 注释） */
+var bgmFirstPlay = true;  /* 弱起只做本局第一次起播（见 bgmPlay 注释） */
 
 /* 设定淡化目标：target 0~1，secs 秒走完 */
 /* bgmFadeTo：设定旧外部音频“整体起落”淡化的目标音量系数和走完时间。
@@ -763,7 +711,7 @@ function bgmFadeTo(target, secs){
 }
 /* 每帧推进淡化（由 musicTick 调用）；返回是否仍在淡化中 */
 /* bgmFadeTick：按真实帧间隔推进旧音频的整体淡化系数 bgmMaster。
- * @param {number} rawDt 未经倍速放大的帧间隔秒数（16-loop 传入）；@returns {boolean} 本次是否推进过
+ * @param {number} rawDt 未经倍速放大的帧间隔秒数（16-loop 传入）；@returns {boolean} 当次是否推进过
  *   （处于过渡中为 true，哪怕这一帧刚好到目标；已经在目标上下一帧返回 false）。
  * 线性移动 step=bgmMSpeed×rawDt，向 bgmMTarget 靠近并用 Math.min/Math.max 防越过，纯状态修改、无音频调用；
  * 由 bgmXfadeTick 调用，且只有旧音频路径才会用 bgmMaster 设元素音量。 */
@@ -811,7 +759,7 @@ function bgmSetRate(r){
  * 暂停/播放，以及 bgmMaster/bgmFade/bgmCur/bgmOK/bgmWarm 等兼容状态；不会直接驱动合成 BGM。
  * 流程：① 先调 bgmFadeTick(rawDt) 推进整体起落淡化，若本帧有变化就把新音量 bgmV() 写给当前主声道；
  * ② 取主/备两声道，缺任一就返回（无旧音频即可退出）；MUSIC_ON=false 时取消正在进行的交叉淡化后返回；
- * ③ 若 bgmFade>0 正在跨曲交叉：按 rawDt 递减，t=1-剩余/本次总时长从0到1，主声道音量随 (1-t) 降、备用
+ * ③ 若 bgmFade>0 正在跨曲交叉：按 rawDt 递减，t=1-剩余/当次总时长从0到1，主声道音量随 (1-t) 降、备用
  *    声道随 t 升；淡完时暂停并归零旧声道、把 bgmCur 切到新声道、bgmOK=true、新声道音量设 bgmV() 后返回；
  * ④ 没在交叉时只在 bgmOK 且主声道未暂停（cur.paused=false）且 duration 是有限正数才继续——这里刻意
  *    不看 running，因为通关后 running=false 时外部音乐仍可能在放，循环点也得接续；
@@ -819,8 +767,7 @@ function bgmSetRate(r){
  *    复位到 0、设置 playbackRate 并 play()（Promise 拒绝忽略，失败就回退原生 loop 兜底）；try 抛错则清
  *    bgmFade 取消这次交叉。 */
 function bgmXfadeTick(rawDt){
-  /* v9.1：起落淡化（弱起 / 渐出）也在这里推进 —— 它每帧必调，比挂在 musicTick 上更可靠，
-     也让「起落」与「循环交叉淡化」共用同一条时间轴，不会出现一个走了另一个没走的情况。 */
+  /* 起落淡化（弱起 / 渐出）也在这里推进 —— 它每帧必调，比挂在 musicTick 上更可靠，也让「起落」与「循环交叉淡化」共用同一条时间轴，不会出现一个走了另一个没走的情况。 */
   if (bgmFadeTick(rawDt)){ try { var _fm = bgmDeckEl(bgmCur); if (_fm) _fm.volume = bgmV(); } catch (e) {} }
   var cur = bgmDeckEl(bgmCur), nx = bgmDeckEl(1 - bgmCur);
   if (!cur || !nx) return;
@@ -839,8 +786,7 @@ function bgmXfadeTick(rawDt){
     }
     return;
   }
-  /* 只认「当前声道是不是真的在响」——不看 running：通关后 running=false 但音乐仍在放，
-     那种状态下同样要把循环点淡过去，不能退回硬接缝。cur.paused 已经足够表达「没在放」。 */
+  /* 只认「当前声道是不是真的在响」——不看 running：通关后 running=false 但音乐仍在放，那种状态下同样要把循环点淡过去，不能退回硬接缝。cur.paused 已经足够表达「没在放」。 */
   if (!bgmOK || cur.paused) return;
   var d = 0;
   try { d = cur.duration; } catch (e) {}
@@ -851,7 +797,7 @@ function bgmXfadeTick(rawDt){
     bgmFade = bgmFadeDur;
     try {
       nx.currentTime = 0; nx.volume = 0; nx.playbackRate = bgmRate;
-      var p1 = nx.play(); if (p1 && p1.catch) p1.catch(function(){});   /* 失败就放弃本次淡化，原生 loop 兜底 */
+      var p1 = nx.play(); if (p1 && p1.catch) p1.catch(function(){});   /* 失败就放弃当次淡化，原生 loop 兜底 */
     } catch (e) { bgmFade = 0; }
   }
 }
@@ -861,7 +807,7 @@ function bgmXfadeTick(rawDt){
  * 时调用 bgmPlay() 续播旧音频。当前无外部音频时两者都快速空转；合成 BGM 不归这里直接控制，它靠 musicTick
  * 在运行且未暂停/未开面板时调度，后台由浏览器对 rAF 的节流自然停住，回前台继续。 */
 document.addEventListener('visibilitychange', function(){
-  if (document.hidden) bgmPause(true);          /* v9.0：切后台立刻静音，不渐出 */
+  if (document.hidden) bgmPause(true);          /* 切后台立刻静音，不渐出 */
   else if (running && !paused) bgmPlay();
 });
 /* pagehide 匿名监听器：页面被卸载/放进 bfcache（往返缓存）时立刻硬停旧音频，无参数、无返回值；
@@ -883,9 +829,8 @@ function bgmPlay(){
   if (!el) return;
   if (bgmPauseT){ clearTimeout(bgmPauseT); bgmPauseT = null; }   /* 取消待执行的渐出暂停 */
   try {
-    /* v9.1 修：弱起只做「本局第一次起播」，以后任何一次 bgmPlay（切后台回来 / 暂停恢复 /
-       循环接力）都直接给足目标音量 —— 否则会每次白淡 2 秒，还会把循环交叉淡化压成 0。
-       旧写法用的是 el.paused，而恢复播放时 el.paused 同样是 true，判断条件太宽。 */
+    /* 修：弱起只做「本局第一次起播」，以后任何一次 bgmPlay（切后台回来 / 暂停恢复 /
+       循环接力）都直接给足目标音量 —— 否则会每次白淡 2 秒，还会把循环交叉淡化压成 0。旧写法用的是 el.paused，而恢复播放时 el.paused 同样是 true，判断条件太宽。 */
     if (bgmFirstPlay){ bgmFirstPlay = false; bgmMaster = 0; bgmFadeTo(1, 2.0); }
     el.volume = bgmV();
     try { el.playbackRate = bgmRate; } catch (er) {}
@@ -912,7 +857,7 @@ function bgmPause(immediate){
     }
     return;
   }
-  /* v9.0 渐出：结束/暂停/回主界面时让音乐自己淡下去，1.2 秒后再真正暂停 */
+  /* 渐出：结束/暂停/回主界面时让音乐自己淡下去，1.2 秒后再真正暂停 */
   bgmFadeTo(0, 1.2);
   bgmPauseT = setTimeout(function(){
     bgmPauseT = null;
@@ -922,7 +867,7 @@ function bgmPause(immediate){
     }
   }, 1250);
 }
-/* v6.6 音乐随局势变化：波次越高略微加快、残血再快一点；BOSS 波音量抬起 */
+/* 音乐随局势变化：波次越高略微加快、残血再快一点；BOSS 波音量抬起 */
 /* bgmAdapt：按当前局势调整旧外部音频的播放速率和音量目标（每波开始由 10-waves.startWave 调用）。
  * 无参数、@returns {undefined}。副作用只改兼容层 bgmRate/bgmVol 及已有 <audio> 的 playbackRate、volume；
  * 当前无外部音频时实际只写入数值，不会改变音效/合成 BGM（合成版本在 musicTick 里另按 bpm/固定音量规则）。
@@ -950,7 +895,7 @@ var accentT = 0;
  * 鼓点/轻镲/情境点缀，并推进 MUSIC.beat。MUSIC_ON 为假、AC 不存在或游戏未运行/暂停/打开了菜单弹层时不发声，
  * 也不推进合成节拍。合成音音量都很低（0.004~0.045 量级），为的是铺底不遮住战斗音效。 */
 function musicTick(rawDt){
-  bgmXfadeTick(rawDt);            /* v8.18：真人 BGM 的循环交叉淡化（每帧推进，与合成乐无关） */
+  bgmXfadeTick(rawDt);            /* 真人 BGM 的循环交叉淡化（每帧推进，与合成乐无关） */
   if (bgmOK){                 // 真人 BGM 在响：不再叠整曲，只在关键局势加轻点缀
     /* 外部曲目存在并正在播放时：暂停/开面板不点缀；累加 accentT，普通每隔 0.75 秒、BOSS 波（wave%10===0）
      * 每隔 0.5 秒响一次点缀，触顶后归零。BOSS 波加 44→30Hz 正弦低频心跳（0.5 秒/0.036）；残血 hp≤6 加

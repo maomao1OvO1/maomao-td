@@ -32,7 +32,7 @@ const L = raw.split('\n');
 const at = (i) => L[i - 1];
 // seg(a,b)：返回第 a 至第 b 行（1-based，含两端）的数组副本；不写文件，越界时由数组语义处理。
 const seg = (a, b) => L.slice(a - 1, b);          // 1-based，闭区间
-// chk(i,re,what)：核验第 i 行匹配正则 re，what 是期望说明。命中返回 undefined，未命中抛 Error（防旧版结构已变仍硬切）。
+// chk(i,re,what)：核验第 i 行匹配正则 re，what 是期望说明。命中返回 undefined，未命中抛 Error（防止结构变化后仍按原切点硬切）。
 const chk = (i, re, what) => {
   const s = at(i);
   if (!re.test(s)) throw new Error(`防呆失败：第 ${i} 行应为「${what}」，实际是 ${JSON.stringify((s || '').slice(0, 80))}`);

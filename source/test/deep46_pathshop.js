@@ -1,12 +1,12 @@
 /*
- * v8.26 回归专项：① 双入口地图上，分裂虫/召唤幼体须走父级那条路径（继承入口 pi/pathIdx，不能重新随机导致斜穿另一条路）；② 从强化卡商店返回时 showBuffChoices(undefined, true) 必须复用原来三张卡而不重抽，正常抽卡仍有效，curPicks 为空时 reuse 也会补抽三张。
+ * 回归专项：① 双入口地图上，分裂虫/召唤幼体须走父级那条路径（继承入口 pi/pathIdx，不能重新随机导致斜穿另一条路）；② 从强化卡商店返回时 showBuffChoices(undefined, true) 必须复用原来三张卡而不重抽，正常抽卡仍有效，curPicks 为空时 reuse 也会补抽三张。
  * 运行：node test/deep46_pathshop.js game.html（process.argv[2] 为构建后的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 和文件自带假 DOM/Canvas；内存源码注入 window.__T 暴露关卡/无尽入口、frame、spawnEnemy、killEnemy、flushPendingSpawn、抽卡函数、WAYPOINTS/WAYPOINTS2、pendingSpawn/enemies/curPicks 和元素状态，不写仓库文件。
  * 判定：第 9 关（索引 8）确有 path2；在第二路中点造 splitter 后杀死产生 type='spawn2' 且 pi===1 的待生成事件，flush 后两只幼体 pathIdx 都为 1；商店复用对照首三张 id 序列不变（连续 12 次）、正常抽卡要换新、空手牌 reuse 仍得到 3 张；无异常且 fail===0 才退出 0。
  * 改版注意：生成队列字段名、抽卡随机逻辑、路径数变化时需复核场景；不要固定 Math.random 或允许错误路线来让测试通过。
  */
 
-// v8.26 专项：① 召唤物/分裂幼体必须走父级那条路（不再乱跑）  ② 退出商店不重抽
+// 专项：① 召唤物/分裂幼体必须走父级那条路（不再乱跑）  ② 退出商店不重抽
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -111,5 +111,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v8.26 召唤物走对路 + 商店不重抽 专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

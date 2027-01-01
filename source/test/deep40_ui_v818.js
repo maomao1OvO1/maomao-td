@@ -1,12 +1,12 @@
 /*
- * v8.18 UI 专项：① 天气介绍——#wxBox 可点且有 click 监听，点开天气说明（buffOv 可见），完整模式从 WEATHERS[k].desc 数据驱动列出六种天气效果原文 + 当前生效“本波生效”+“应对：”+平稳，面板无跳过；简易/完整模式分别保留应对要点/效果原文；wxNote 在第 1 波说前 3 波平稳，第 4 波起说每 3 波换一次并报下一天气名；图鉴新增 #bookTabWx 天气页，列全部图标的名称、平稳、副标题种天气数、当前标记。② 主界面 3 列图标网格 .home-menu、各入口 id 存在、主按钮仍 btn-hero、纯 CSS 光环/Logo 辉光动画且首页无 img/url 图片、无尽/每日网格按钮绑定并实点：未解锁无尽不开局、unlocked=2 后 direct 进无尽、点每日 isDaily=true。③ 左侧常驻信息栏 #sideWin/#swStrip 五图标容器，默认 data-open=0、pointer-events 容器 none/面板 auto、env(safe-area-inset-left)；点图标展开，swBody 递归文本含全局加成五项、当前天气/本局强化卡/已激活套装三段；灼热 +35% 火伤与 -40% 冰减速分列增益/减益；抽卡追加 runCards、显示卡名/稀有度颜色/实际加成 ×1.25/图标角标；直接写 PACT 显示减益及角标；铁潮/静默天气影响、火套装名、值未变时连调 updateHud 不重建（_sets 次数不变）、值变才重建；新局清空抽卡记录并提示。无异常。
+ * UI 专项：① 天气介绍——#wxBox 可点且有 click 监听，点开天气说明（buffOv 可见），完整模式从 WEATHERS[k].desc 数据驱动列出六种天气效果原文 + 当前生效“本波生效”+“应对：”+平稳，面板无跳过；简易/完整模式分别保留应对要点/效果原文；wxNote 在第 1 波说前 3 波平稳，第 4 波起说每 3 波换一次并报下一天气名；图鉴新增 #bookTabWx 天气页，列全部图标的名称、平稳、副标题种天气数、当前标记。② 主界面 3 列图标网格 .home-menu、各入口 id 存在、主按钮仍 btn-hero、纯 CSS 光环/Logo 辉光动画且首页无 img/url 图片、无尽/每日网格按钮绑定并实点：未解锁无尽不开局、unlocked=2 后 direct 进无尽、点每日 isDaily=true。③ 左侧常驻信息栏 #sideWin/#swStrip 五图标容器，默认 data-open=0、pointer-events 容器 none/面板 auto、env(safe-area-inset-left)；点图标展开，swBody 递归文本含全局加成五项、当前天气/本局强化卡/已激活套装三段；灼热 +35% 火伤与 -40% 冰减速分列增益/减益；抽卡追加 runCards、显示卡名/稀有度颜色/实际加成 ×1.25/图标角标；直接写 PACT 显示减益及角标；铁潮/静默天气影响、火套装名、值未变时连调 updateHud 不重建（_sets 次数不变）、值变才重建；新局清空抽卡记录并提示。无异常。
  * 运行：node test/deep40_ui_v818.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 frame/startLevel/startEndless/updateHud/grantCard/BUFF_POOL/WEATHERS/WEATHER_KEYS/ELEM_SETS/RARITY/LEVELS/showWeatherHelp/bookShow/bookTab getter/sideToggle/sideOpen/updateSideBar/enterEndless、getBuffs()/pact()/setPactReset/cards()/weather()/nextWeather()/wxNote()/setWeather（改天气并清 elemCache）/setWave/WX_ADVICE/prog()/getS（running/paused/endless/isDaily）/el，不写文件。
  * 判定：ok 累计 fail，末尾 fail===0 才 exit(0) 否则 exit(1)。CSS 断言去空白后匹配多行可读格式；_sets 记录 innerHTML setter 被调用次数，用于验证无变化不重建的缓存优化。部分断言只查字符串包含（+35%、-40%、×1.25、角标含数字），不同段落可能互相满足，不能代替完整语义验证。
  * 改版注意：天气数值/文案、首页网格样式、侧栏结构与缓存策略、稀有度色值改变时需按新设计同步；不要删去“无跳过按钮防刷钱”“无变化不重建”等回归检查。
  */
 
-// v8.18 专项：① 天气介绍（HUD 弹层 + 图鉴天气页）③ 主界面 UI 重做 ④⑤ 左侧常驻信息栏
+// 专项：① 天气介绍（HUD 弹层 + 图鉴天气页）③ 主界面 UI 重做 ④⑤ 左侧常驻信息栏
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -57,8 +57,7 @@ var fail = 0;
 function ok(c, m){ if (!c){ console.log('  ❌ ' + m); fail++; } else console.log('  ✅ ' + m); }
 // txt(el) 递归收集假节点子树文本，参数 el 是起始元素，返回字符串；原注释解释：天气面板每条天气由 appendChild 放进子弹层，内容在其子节点自己的 innerHTML/textContent 上，只看父节点会漏，因此把本节点 _html/textContent 与每个 child 的递归结果拼接返回。el 为空返回空串，不修改 DOM。
 function txt(el){
-  /* 天气面板的每条天气是 appendChild 进去的（内容挂在子节点自己的 innerHTML 上），
-     所以收集文本必须递归子树，只看父节点会漏掉整块内容 */
+  /* 天气面板的每条天气是 appendChild 进去的（内容挂在子节点自己的 innerHTML 上），所以收集文本必须递归子树，只看父节点会漏掉整块内容 */
   if (!el) return '';
   var s = String(el._html || '') + String(el.textContent || '');
   var ch = el.children || [];
@@ -117,12 +116,12 @@ ok(bHtml.indexOf('平稳') >= 0, '「平稳」也收录（新手缓冲期玩家�
 ok(txt(T.el('bookSub')).indexOf('种天气') >= 0, '副标题写明「共 N 种天气」（' + txt(T.el('bookSub')) + '）');
 ok(bHtml.indexOf('当前') >= 0, '图鉴里把当前天气标为「当前」');
 
-// ③ 首页结构：用 search 定位 startOv 起点 s0、indexOf 定位 pauseOv 起点 s1，截出二者之间 home（要求 s0>0 且 s1>s0）；保留原 v8.28 注释：CSS 已可读多行，去全部空白后 _cssN 应含 .home-menu{display:grid;grid-template-columns:repeat(3,1fr)（三列图标网格而非竖排）。九个 id levelsBtn/homeEndlessBtn/homeDailyBtn/tutBtn/bookBtn/setBtn1/helpBtn/updCheckBtn/startBtn 都必须在 home 内；主按钮须匹配 class="btn btn-hero" id="startBtn"；home 有 home-aura，源码有 @keyframes auraBreath 与 logoGlow（纯 CSS 动效）；首页片段不含 <img 与 url(（未引入图片资源）；homeEndlessBtn/homeDailyBtn 的 _handlers.click 必须存在。
+// ③ 首页结构：用 search 定位 startOv 起点 s0、indexOf 定位 pauseOv 起点 s1，截出二者之间 home（要求 s0>0 且 s1>s0）；保留原 注释：CSS 已可读多行，去全部空白后 _cssN 应含 .home-menu{display:grid;grid-template-columns:repeat(3,1fr)（三列图标网格而非竖排）。九个 id levelsBtn/homeEndlessBtn/homeDailyBtn/tutBtn/bookBtn/setBtn1/helpBtn/updCheckBtn/startBtn 都必须在 home 内；主按钮须匹配 class="btn btn-hero" id="startBtn"；home 有 home-aura，源码有 @keyframes auraBreath 与 logoGlow（纯 CSS 动效）；首页片段不含 <img 与 url(（未引入图片资源）；homeEndlessBtn/homeDailyBtn 的 _handlers.click 必须存在。
 console.log('=== ③ 主界面：图标网格 + 主按钮 ===');
 var s0 = html.search(/<div class="ov[^"]*" id="startOv">/), s1 = html.indexOf('<div class="ov hidden" id="pauseOv">');
 var home = html.slice(s0, s1);
 ok(s0 > 0 && s1 > s0, '首页区块可切出（' + home.length + ' 字符）');
-/* v8.28：CSS 已展开成多行可读格式 → 断言改成「去掉空白后匹配」，不再依赖原排版 */
+/* CSS 已展开成多行可读格式 → 断言改成「去掉空白后匹配」，不再依赖原排版 */
 var _cssN = html.replace(/\s+/g, '');
 ok(home.indexOf('home-menu') >= 0 && _cssN.indexOf('.home-menu{display:grid;grid-template-columns:repeat(3,1fr)') >= 0,
    '入口改成 3 列图标网格（不再是竖向堆叠）');
@@ -235,5 +234,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v8.18 天气介绍 + 主界面 + 左侧信息栏专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

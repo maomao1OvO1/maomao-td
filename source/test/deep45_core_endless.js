@@ -1,14 +1,14 @@
 /*
- * v9.16 星核与无尽模式绑定专项：验证普通关卡（失败/通关）不产生星核且失败面板不显示传承天赋按钮；每日挑战通关不给星核而改发下一局开局金币并在下局消耗清零；只剩无尽模式按波次给星核并在失败面板/结算行显示（<50 波每 20 波 1 颗、≥50 波每 10 波 1 颗）。
+ * 星核与无尽模式绑定专项：验证普通关卡（失败/通关）不产生星核且失败面板不显示传承天赋按钮；每日挑战通关不给星核而改发下一局开局金币并在下局消耗清零；只剩无尽模式按波次给星核并在失败面板/结算行显示（<50 波每 20 波 1 颗、≥50 波每 10 波 1 颗）。
  * 运行：node test/deep45_core_endless.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本内假 DOM/Canvas；内存注入 window.__T 暴露开战/每日入口、gameOver/levelClear、starcore 进度、金币/血量/波次读写和状态快照，不写文件。
  * 判定：ok 累计失败并在末尾退出非零；星核余额用严格相等，模式开关/面板 display/按钮文案用源码或字符串断言。修改每日奖励或无尽结算公式时，先确认设计数值再更新测试，别放宽相等比较。
  */
 
-// v9.16 专项：星核与无尽模式「绑死」（毛毛：「你把星核和无尽模式绑死不就好了」）
+// 专项：星核只从无尽模式获取
 // 期望：
 //   ① 普通关卡（失败 / 通关）星核数量一律不变；
-//   ② 普通关卡失败面板**不显示**「🌟 传承天赋（星核 N）」按钮（原来无条件显示 → 像每关死都给星核）；
+//   ② 普通关卡失败面板**不显示**「 传承天赋（星核 N）」按钮（原来无条件显示 → 像每关死都给星核）；
 //   ③ 每日挑战（普通关卡）通关不再给星核，改成「下一局开局金币」；
 //   ④ 无尽模式照旧：死时按波次给星核（<50 波每 20 波 1 颗、≥50 波每 10 波 1 颗）+ 显示传承天赋按钮。
 var fs = require('fs');
@@ -96,11 +96,11 @@ T.setWave(70); T.gameOver();
 ok(T.starcore() === sc3 + 7, '无尽 70 波失败 → +7 星核（50 波起：每 10 波 1 颗）');
 ok(/转生 \+\d+ 星核/.test(String(T.el('ovEndless').textContent)), '无尽结算行写明转生所得（' + T.el('ovEndless').textContent + '）');
 
-// ⑤ 静态检查：game.html 中 addStarcore 的发放点只应在 endless 分支——用两个候选正则之一（含换行的 if (endless){ 后接 gained，或 120 字符内出现 if (endless){...addStarcore）判定；再截取“每日挑战奖励 → **v9.16 改版**”标记后的 900 字符，确认这段已无 addStarcore。正则/截取依赖源码文字，改实现命名时要复核窗口是否仍命中原意。
+// ⑤ 静态检查：game.html 中 addStarcore 的发放点只应在 endless 分支——用两个候选正则之一（含换行的 if (endless){ 后接 gained，或 120 字符内出现 if (endless){...addStarcore）判定；再截取“每日挑战奖励”标记后的 900 字符，确认这段已无 addStarcore。正则/截取依赖源码文字，改实现命名时要复核窗口是否仍命中原意。
 console.log('=== ⑤ 代码层：星核发放点只剩无尽 ===');
 ok(html.indexOf("if (endless){\n    gained") >= 0 || /if \(endless\)\{[\s\S]{0,120}addStarcore/.test(html),
    'game.html 里 addStarcore 只出现在 endless 分支');
-var dailyBlock = html.match(/每日挑战奖励 → \*\*v9.16 改版\*\*[\s\S]{0,900}/);
+var dailyBlock = html.match(/每日挑战奖励：\*\*星核只从无尽模式获取\*\*[\s\S]{0,900}/);
 ok(!!dailyBlock && dailyBlock[0].indexOf('addStarcore') < 0, '每日挑战奖励代码块里已经没有 addStarcore');
 // 最后要求异步未捕获异常为 0，打印总结果并按 fail 退出；末尾重复退出判断是原有内容。
 ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
@@ -108,5 +108,5 @@ ok(errs.length === 0, '全程 0 运行时异常（' + errs.length + '）');
 console.log(fail === 0 ? '\n✅✅ v9.16 星核 × 无尽模式绑死专项全部通过（0 失败）' : '\n❌❌ 共 ' + fail + ' 项失败');
 process.exit(fail ? 1 : 0);
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

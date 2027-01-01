@@ -1,33 +1,13 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 16-loop.js —— 主循环：frame() 每帧的推进与调度
- *
- * 来源：game.html 第 5792-5968 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- * ══════════════════════════════════════════════════════════════════════════ */
-
-/* 【模块说明（补充）】
- * 用途：整个战场的时间引擎。frame(now) 由 requestAnimationFrame 每帧驱动：计算帧间隔，
- * 按倍速拆成若干子步推进战斗；同时推进独立于战场的特效、倒计时、技能、BGM、成就与 FPS。
- * 加载顺序：第 16 个；只定义状态变量、speedSteps、updateSpeedBtn、stepSim、syncRefundBtn、
- * frame，不立即启动。真正的启动/绑定在末尾 22-boot.js（先 requestAnimationFrame(frame)）；
- * 倍速按钮点击在 22-boot.js，选关/开局等修改 speedMul 后调用 updateSpeedBtn。
- * 依赖全局量/函数：running、paused、menuPause 是三个开关；last/gameT/frameDt、waves 相关
- * （waveActive、waveBreak、wave、spawnQueue、curGroup、spawnTimer、WAVES_TOTAL）、基地 hp/
- * MAXHP、gold、BUFFS、技能状态、特效数组 beams/floats/parts/rings/coinFly、教学与无尽状态、
- * tutorial 相关函数、UI_BRIEF、HINT_ON 等；调用 spawnEnemy、flushPendingSpawn、goldAdd/
- * goldSub、addFloat、spawnRift、saveEndless、tutorialClear、levelClear、addDraftTools、
- * showPactChoices、showBuffChoices、startWave、updateMobSkills、updateEnemies、
- * updateBossSkills、updateTowers、updateHud、draw、skillTick、musicTick、checkAch。
- * 依赖 DOM id：speedBtn（倍速文案）、refundBtn（退款倒计时）、tip（操作提示）；画布本身由
- * draw() 统一绘制，本文件不直接取 context。存储：本文件不直接调用 localStorage；
- * 无尽每波结束经 saveEndless(true) 间接写 `td_endless_save`，由 20-book.js 负责该格式。
- * 主要流程：frame 算 raw/dt → 倍速拆子步跑 stepSim（出怪/塔/BOSS 更新、波次结算与选卡）→
- * 更新 HUD 与各种计时/特效 → draw；暂停或菜单冻结时只保留非战场计时与画面。
- * 修改注意点：改收益、波次奖励、维护费、回血或速度档位会改平衡，务必同步
- * docs/manual.md 并核查存档中的波次/金币是否能续接；在 source 下重跑
- * `node src/build.js`，测试读 game.html，不直接改生成物。stepSim 的「安全点」调用顺序、
- * 倍速子步与暂停条件是防漏怪/防瞬移的既有机制，不要随手挪动；本地存档兼容不能破坏。
- * 音效上限由 sfxBudget 控制，音频全部走内置 Web Audio，不要加入外部音频。
+/* 16-loop.js —— 主循环：frame(now) 每帧推进战斗、计时与绘制。
+ * 加载：第 16 个模块，只定义状态变量、speedSteps、updateSpeedBtn()、stepSim()、syncRefundBtn() 与 frame()；
+ *   真正的启动/绑定在 22-boot.js，倍速按钮点击与选关后更新按钮由 22-boot.js/20-book.js 处理。
+ * 内容：frame(now) 由 requestAnimationFrame 驱动，计算帧间隔并按倍速拆成若干子步调用 stepSim()：
+ *   出怪、塔开火、敌人与 BOSS 更新、波次结算与选卡；同时推进独立于战场的特效、倒计时、技能、BGM、成就与 FPS。
+ * 依赖：running、paused、menuPause、rotLocked 四个开关；last/gameT/frameDt、wave/spawnQueue/curGroup/spawnTimer、
+ *   hp/MAXHP、gold、BUFFS、特效数组、tutorial/endless 状态；调用 spawnEnemy、flushPendingSpawn、goldAdd/goldSub、
+ *   updateMobSkills/updateEnemies/updateBossSkills/updateTowers/updateHud/draw/skillTick/musicTick/checkAch 等。
+ * 注意：stepSim() 的安全点顺序、倍速子步与暂停条件是防漏怪/防瞬移的既有机制，不要随手挪动；
+ *   竖屏引导激活时 rotLocked=true 会在 frame() 开头冻结全部计时，转回横屏后自动继续；无尽每波结束经 saveEndless(true) 写存档。
  */
 /* ================= 主循环 ================= */
 var last = 0, running = false, paused = false, gameT = 0;
@@ -65,8 +45,7 @@ function updateSpeedBtn(){
  * @description 顺序有讲究：先补放上一子步击杀分裂虫产生的幼体；出怪与波次结算优先；
  *   最后更新怪技能、移动、BOSS、待生成队列和塔开火。 */
 function stepSim(d){
-  /* v5.5 安全点前置：上一子步 updateTowers（塔击杀分裂虫）入队的怪在这里补进战场。
-     必须放在波次判定之前，否则「最后一只怪是分裂虫」时波次会提前结束、幼体被吞掉 */
+  /* 安全点前置：上一子步 updateTowers（塔击杀分裂虫）入队的怪在这里补进战场。必须放在波次判定之前，否则「最后一只怪是分裂虫」时波次会提前结束、幼体被吞掉 */
   flushPendingSpawn();
   if (waveActive){
     if (curGroup){
@@ -82,7 +61,7 @@ function stepSim(d){
         if (curGroup.n <= 0){ curGroup = null; spawnTimer = spawnQueue.length ? 1.8 : 0; }
       }
     } else if (spawnQueue.length){
-      /* 队列按顺序 shift 取下一组（先进先出）；给 0.5 秒缓冲，让新一组的第一只怪不会无缝贴脸。 */
+      /* 队列按顺序 shift 取下一组（先进先出）；给 0.5 秒缓冲，避免新一组的第一只怪立刻贴脸。 */
       curGroup = spawnQueue.shift();
       spawnTimer = 0.5;
     } else if (enemies.length === 0){
@@ -90,13 +69,12 @@ function stepSim(d){
        * 普通通关判定在下方继续走；无尽模式不会在此结算，而是自动存档、成长并进入选卡。 */
       waveActive = false; waveBreak = 2.2;
       var bonus = 22 + Math.min(70, wave * 5);
-      /* P1-06 首关 BOSS 前货币回收：首关第 6 波起波次奖励 ×0.6（其他关卡/无尽不变）。
-         目的：3 塔满级后 BOSS 前仍有大量闲置金币；回收一部分，让“升级还是多建塔”继续有取舍。 */
+      /* P1-06 首关 BOSS 前货币回收：首关第 6 波起波次奖励 ×0.6（其他关卡/无尽不变）。目的：3 塔满级后 BOSS 前仍有大量闲置金币；回收一部分，让“升级还是多建塔”继续有取舍。 */
       if (!endless && lvIndex === 0 && wave >= 6) bonus = Math.round(bonus * 0.6);
       goldAdd(bonus);
       /* 区间：基础 22，加随波次增长的奖励但封顶 70，即单次最多 92 金币。
        * 封顶是为后期经济设上限，避免塔海叠加利息后金币无限膨胀。 */
-      if (BUFFS.interest > 0){                                   // v7.4 金库利息
+      if (BUFFS.interest > 0){                                   // 金库利息
         var it = Math.round(gold * BUFFS.interest);
         if (it > 0){ goldAdd(it); addFloat(W / 2, H * 0.55, '利息 +' + it, '#ffd76a'); }
       }   // 后期收入封顶，避免钱多到无脑堆塔
@@ -106,9 +84,8 @@ function stepSim(d){
         hp = Math.min(MAXHP, hp + 5);
         addFloat(W / 2, H * 0.60, '教学补给：基地修复 +5', '#7cf5c0');
       }
-      /* ===== v8.1 维护费（无尽专属，温和版）=====
-         塔数 × 等级总和 × 3：逼玩家在「铺塔海」与「升级精品」之间取舍。
-         只在 endless 为真时扣；正式关卡与教学关都不扣（避免影响已校准的 15 关平衡）。 */
+      /* ===== 维护费（无尽专属，温和版）=====
+         塔数 × 等级总和 × 3：逼玩家在「铺塔海」与「升级精品」之间取舍。只在 endless 为真时扣；正式关卡与教学关都不扣（避免影响已校准的 15 关平衡）。 */
       if (endless && towers.length){
         /* 这里只累计「每座塔当前等级之和」，不含初始造价；减费前先确保有塔。3 是每级维护费，
          * 与塔的等级/数量线性相关，是「铺大量低级塔」和「升级少数高级塔」之间的取舍。
@@ -121,7 +98,7 @@ function stepSim(d){
           addFloat(W / 2, H * 0.58, '维护费 -' + upkeep + '（' + towers.length + ' 塔 · 共 ' + lvSum + ' 级）', '#ff9a6a');
         }
       }
-      /* v8.21 共鸣裂隙：无尽模式每 15 波长出一个（最多 3 个） */
+      /* 共鸣裂隙：无尽模式每 15 波长出一个（最多 3 个） */
       if (endless && wave > 0 && wave % 15 === 0) spawnRift();
       if (endless) saveEndless(true);   // 无尽模式：每波结束自动存档（静默）
       /* 无尽模式：血上限每 10 波 +5（上限 50），且**每 5 波才回 2 血**
@@ -146,8 +123,8 @@ function stepSim(d){
         if (tutorial){ tutorialClear(); return; }
         levelClear(); return;
       }   // 无尽模式永不结算
-      addDraftTools();          /* v8.7：每过 5 波补 1 次「换一批」 */
-      /* v8.0 无尽：每 5 波先弹「无尽契约」（三选一，代价与收益并存），选完接着选强化卡 */
+      addDraftTools();          /* 每过 5 波补 1 次「换一批」 */
+      /* 无尽：每 5 波先弹「无尽契约」（三选一，代价与收益并存），选完接着选强化卡 */
       /* 选卡/契约会打开覆盖层并阻断继续模拟；在 stepSim 内立刻 return 防止一次推进两件
        * 事，frame 的循环每步后还会检查 running/paused/menuPause，发现状态变了就 break。 */
       if (endless && wave % 5 === 0){ showPactChoices(); return; }
@@ -159,10 +136,10 @@ function stepSim(d){
     waveBreak -= d;
     if (waveBreak <= 0){ wave++; startWave(); }
   }
-  updateMobSkills(d);             // v5.5 新怪：医疗兵治疗 / 精英光环 / 重装冲锋（按 dt 增量，倍速子步安全）
+  updateMobSkills(d);             // 新怪：医疗兵治疗 / 精英光环 / 重装冲锋（按 dt 增量，倍速子步安全）
   updateEnemies(d);
   updateBossSkills(d);            // BOSS 三技能（普通波自动空转）
-  /* 第二次补放：医疗兵等技能/其它路径可能在本次更新期间新入队敌人（例如分裂幼体），
+  /* 第二次补放：医疗兵等技能/其它路径可能在当次更新期间新入队敌人（例如分裂幼体），
    * 在下一次塔开火/下一子步前让其真正进入 enemies；不调整上面已决定的波次是否结束。 */
   flushPendingSpawn();            // 安全点：把召唤的步兵真正放进战场
   /* running 可能被 updateEnemies/updateBossSkills 内的失败结算改成 false；此时不再让塔
@@ -195,8 +172,7 @@ function syncRefundBtn(){
 function frame(now){
   requestAnimationFrame(frame);
   if (!last) last = now;
-  /* v9.22：手机竖屏全屏旋转引导期间冻结一切模拟/计时（含 AI、教学、选卡、特效、悔棋、技能与 BGM 调度）；
-     不改 running/paused/menuPause，转回横屏后下一帧从当前状态无缝继续。 */
+  /* 手机竖屏全屏旋转引导期间冻结一切模拟/计时（含 AI、教学、选卡、特效、悔棋、技能与 BGM 调度）；不改 running/paused/menuPause，转回横屏后下一帧从当前状态继续。 */
   if (rotLocked){ last = now; return; }
   /* 后台标签页回来时时间差可能极大；封顶 50ms 防止「补帧」让怪瞬移、计时一次跳完。
    * raw 是真实秒数（已封顶），dt 才是乘以倍速后的模拟秒数，两者用途不同。 */
@@ -259,11 +235,11 @@ function frame(now){
   if (comboT > 0){ comboT -= dt; if (comboT <= 0) comboCount = 0; }
   if (shakeT > 0) shakeT -= dt;
   pvT += dt;   // 射程圈预览计时：面板打开时 gameT 冻结，脉冲/虚线流动仍要继续
-  skillTick(dt);          /* v8.5：技能冷却 / 过载 / 眩晕 / 标记计时 */
-  musicTick(raw);   // v6.4 背景音乐（真实时间驱动，不随倍速加速）
+  skillTick(dt);          /* 技能冷却 / 过载 / 眩晕 / 标记计时 */
+  musicTick(raw);   // 背景音乐（真实时间驱动，不随倍速加速）
   /* 成就检查用真实时间累计，每 2 秒一次而不是每帧扫描；100 倍速不会变成每帧查成就。
    * achTick 是距上次检查的累计真实秒数。 */
-  achTick += raw; if (achTick >= 2){ achTick = 0; checkAch(); }   /* v8.21 成就判定（每 2 秒一次，成本可忽略） */
+  achTick += raw; if (achTick >= 2){ achTick = 0; checkAch(); }   /* 成就判定（每 2 秒一次，成本可忽略） */
   /* 金币飞向计数器的小动画：t 是 0→1 的进度参数，每帧按 dt*2.6 推进；到 1 移除。
    * 只负责动画寿命，不增加金币（真正入账在 goldAdd 等函数里）。 */
   for (var cf = coinFly.length - 1; cf >= 0; cf--){
@@ -287,9 +263,7 @@ function frame(now){
         : '点空地建塔 · 点塔升级/出售 · 相邻不同元素会共鸣';
     }
   }
-  /* P1-07 低风险性能项：首页/暂停/选卡/失败等覆盖层出现时不再每帧全量 draw()。
-     建塔/升级面板打开时 menuPause=true 但 pvOn=true，仍要绘制射程预览与脉冲，所以单独放行；
-     其余覆盖层（图鉴/帮助/设置等）menuPause=true 且无预览时也跳过。恢复对局/关闭面板后下一帧自动补画。 */
+  /* P1-07 低风险性能项：首页/暂停/选卡/失败等覆盖层出现时不再每帧全量 draw()。建塔/升级面板打开时 menuPause=true 但 pvOn=true，仍要绘制射程预览与脉冲，所以单独放行；其余覆盖层（图鉴/帮助/设置等）menuPause=true 且无预览时也跳过。恢复对局/关闭面板后下一帧自动补画。 */
   if (running && !paused && (pvOn || !menuPause)) draw();
 }
 

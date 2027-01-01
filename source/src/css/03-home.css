@@ -1,33 +1,21 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 03-home.css —— 主界面美术：纯 CSS 动效（呼吸光环 / Logo 辉光 / 图标网格）
- *
- * 来源：game.html 第 617-903 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：独立样式表，由 index.html 按序号引入
- *
- * 【用途与绑定】只负责主界面弹层 #startOv 的美术（在 01-base.css 的 .ov 通用规则上扩展）：
- *   背景层 .home-bg → 光环层 .home-aura → 内容栏 .home-wrap，依次 z-index:0/1/2。
- *   #homeVer 是版本按钮（占位符由 build.js 注入），点击由 22-boot.js 绑到 toggleVerInfo() 打开 #verOv；
- *   #homeStats 战绩与 #homeHint 提示由 19-endless.js 的 renderHome() 写入；这里只给外观，不处理交互。
- *   零图片资源：背景、星点、Logo 渐变与所有动效都是 CSS。
- * 【主题】固定深色（深蓝黑底 + 蓝/紫/青径向光晕、金色数字与浅蓝文字），无亮色主题或变量。
- *   04-pixel.css 最后加载：用紫色像素网格替换 .home-bg 的背景并隐藏 .home-aura，还用 !important
- *   重设按钮/标题的底色、圆角、硬投影；像素主题下不以这里的渐变与发光为主，改视觉要同时看它。
- * 【动效与性能】bgDrift / logoFloat / logoGlow / heroPulse / auraBreath 都是无限循环动画，动的是
- *   transform、filter:drop-shadow、box-shadow 与 opacity。低画质 LOWFX 只把 canvas 的发光半径归零，
- *   不会停下这些 CSS 动画；本文件没有 prefers-reduced-motion 降级规则（需要减弱动效得另加媒体查询）。
- * 【响应式】字体用 clamp(最小, 视口比例, 最大) 随宽缩放；文件末尾单独有 max-height:640px 的横屏压缩
- *   （02-responsive.css 只有 480px 档，且不碰首页内部），靠缩间距/字号保证入口完整可见。
- * 【构建】由 build.js 按 CSS 数组顺序内联进 game.html，本头部块注释会被 strip() 去掉。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 03-home.css —— 主界面 #startOv 的美术：纯 CSS 背景、光环、Logo 与按钮动效，零图片资源。
+ * 加载：在 01/02 之后、04-pixel.css 之前；build.js 按 CSS 数组顺序内联进 game.html。
+ * 内容：.home-bg → .home-aura → .home-wrap 依次 z-index:0/1/2；#homeVer（版本号由 build.js 注入，22-boot.js 绑定 #verOv）、
+ *   #homeStats 与 #homeHint 的文案由 19-endless.js 的 renderHome() 写入，本文件只负责外观。
+ * 主题与动效：固定深色；bgDrift/logoFloat/logoGlow/heroPulse/auraBreath 是无限循环动画，低画质 LOWFX 不会停掉 CSS 动画；
+ *   文件末尾 max-height:640px 档压缩首页间距与字号，保证矮横屏入口完整可见。
+ * 注意：04-pixel.css 最后加载，用像素主题重设这里的背景、光环、按钮/标题样式；改视觉要同时核对它。
+ * 文件头会被 build.js 的 strip() 去掉，正文注释保留进产物。
+ */
 
 /* 区块：首页容器与背景层（#startOv 在 01 的 .ov 基础上改为垂直居中、可自身滚动且不留内边距；
    .home-bg 与下方 .home-aura 都是绝对定位装饰层，z-index 0/1 在内容之下、pointer-events:none 不挡按钮。
    #startOv 仍带 .ov：fixed 全屏、z-index:50，盖住 HUD 与战场；用 .hidden 显隐。 */
-/* ===== v5.8 主界面美术（纯 CSS，无外部素材） ===== */ #startOv {
+/* ===== 主界面美术（纯 CSS，无外部素材） ===== */ #startOv {
   justify-content:center;
   overflow-y:auto;
   overflow-x:hidden;
-  /* P1-04：顶部留出全站「← 返回主站」固定胶囊的高度（左上 10~54px + 安全区），避免压住首页眉标。 */
+  /* 顶部留出全站「← 返回主站」固定胶囊的高度（左上 10~54px + 安全区），避免压住首页眉标。 */
   padding:calc(58px + env(safe-area-inset-top,0px)) 0 0;
 }
 /* .home-bg：在深蓝竖渐变上叠 3 个彩色径向光斑（左上青蓝、右上紫、底部青绿）与 5 个约 1.5px 的星点，
@@ -83,7 +71,7 @@
   color:#5f7ba6;
   letter-spacing:2px;
 }
-/* v8.23 版本号按钮：一眼看出能点（反馈 bug 时要提供的就是它） */ #homeVer {
+/* 版本号按钮：一眼看出能点（反馈 bug 时要提供的就是它） */ #homeVer {
   padding:2px 8px;
   border-radius:9px;
   cursor:pointer;
@@ -204,7 +192,7 @@
 /* 区块：呼吸光环（.home-aura：inset:0 铺满 #startOv、z-index:1、pointer-events:none 不挡任何入口；
    以 (50%,36%) 为中心叠青蓝(.20)→紫(.10)→透明的径向光晕，给标题区域罩一层氛围光；
    04-pixel.css 会把这一装饰层隐藏，因为它认为像素网格背景已经盖住底层）。 */
-/* ===== v8.18 主界面重做：大标题 + 主按钮 + 图标网格（纯 CSS 动效，零图片资源）===== */ .home-aura {
+/* ===== 主界面重做：大标题 + 主按钮 + 图标网格（纯 CSS 动效，零图片资源）===== */ .home-aura {
   position:absolute;
   inset:0;
   pointer-events:none;
@@ -312,12 +300,10 @@
   color:#4d678f;
   letter-spacing:1px;
 }
-/* v8.23 修毛毛报的「字没显示全 / 没有版本号」——
-     根因其实是同一个：主界面内容（logo + 战绩 + 提示 + 主按钮 + 3 行网格 + 页脚）在横屏
-     540px 高的手机上比视口还高 → 顶部那行版本号被挤出视口、底部「玩法/检查更新」被裁一半。
-     原来只有 max-height:480px 一档，而横屏手机常见是 500~600px 高 → 完全不生效。
+/* 横屏手机（常见 500~600px 高）的主界面内容（logo + 战绩 + 提示 + 主按钮 + 3 行网格 + 页脚）比视口高，
+     会导致顶部版本号被挤出视口、底部「玩法/检查更新」被裁一半；02 只有 max-height:480px 一档覆盖不到。
      这里补一档 640px 的压缩规则（只压缩、不隐藏内容，保证所有入口都完整可见）。 */ @media (max-height:640px) {
-  /* P1-04：矮屏首页内容比视口高时，flex 居中会把顶部内容顶到返回按钮下面；改为从顶部开始排，
+  /* 矮屏首页内容比视口高时，flex 居中会把顶部内容顶到返回按钮下面；改为从顶部开始排，
      保留顶部 58px 安全区，内容过多时由 #startOv 自己的 overflow-y:auto 滚动。 */
   #startOv { justify-content:flex-start; }
   /* 区块：主界面矮视口压缩（max-height:640px；只作用于首页内部类，不改其它弹层或战场布局）。

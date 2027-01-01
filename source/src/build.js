@@ -1,22 +1,16 @@
 #!/usr/bin/env node
-/* ============================================================================
- * build.js —— 把 src/ 的多文件源码拼回单文件 game.html
- *
- * 用法：  node build.js [输出路径]        （默认覆盖上级目录的 game.html）
- *
- * 为什么还要单文件：
- *   · test/*.js 测试脚本读的就是单文件；安卓 APK 打包也用它；
- *   · 而且「一个文件双击就能玩」本身就是这个项目对外的卖点之一。
- * 所以规矩是：**src/ 是唯一源码，game.html 是构建产物** —— 要改游戏改 src/，
- * 改完跑一次本脚本；不要再直接编辑 game.html。
- *
- * 运行环境与主流程：
- *   · 这是 Node.js（本机命令行）脚本，浏览器和产物 game.html 都不会加载它。
- *   · 文件从上到下依次完成：读骨架并定位切分点 → 分别拼 CSS 与 JS → 组装单文件
- *     → 注入版本号 → 覆盖写出。这里没有异步流程，也没有额外依赖。
- *   · 版本号只改 version.json（由 VERSION_INJECT 注入），不要手改产物。
- *   · 改本脚本会改变产物字节；除注释外不要顺手改数组顺序、过滤条件或换行拼接。
- * ==========================================================================*/
+/* build.js —— 把 src/ 的多文件源码拼回单文件 game.html。
+ * 加载/运行：Node.js 构建脚本，浏览器与产物 game.html 都不会加载它；用法：node src/build.js [输出路径]。
+ *   argv[2] 可指定输出路径，默认覆盖 source/game.html（测试、APK 与下载包使用的就是这份产物）。
+ * 依赖：仅 Node 内置 fs/path；读取 src/index.html、css/ 四个样式表、js/ 的 24 个模块，以及仓库根的 version.json。
+ * 步骤：定位骨架里的 </head>、第一条 JS 外链与 </body>；剔除四条本地 CSS link 并把它们的内联文本放进 <style>；
+ *   把两条全站样式与页面描述 meta 放回内联 style 之后；把 JS 外链区间替换为内联 <script>（各模块文件头用 strip() 去掉）；
+ *   最后注入 v__VERSION__ 占位符（取 version.json 的 version）并按 UTF-8 写出。
+ * 规则：src/ 是唯一源码，game.html 是构建产物，不要直接改产物；版本号只改根目录 version.json。
+ * 注意：CSS/JS 数组顺序就是加载顺序（模块共享同一函数作用域），重排会造成未定义错误或样式层叠变化；
+ *   strip() 只截掉每个文件第一个块注释，所以每个 CSS/JS 文件必须以文件头块注释开头；
+ *   改本脚本的过滤写法、拼接顺序或换行前先读相关注释，构建产物字节会随之变化。
+ */
 /* fs：Node.js 内置文件系统模块（同步读写源码与产物，构建体量小，用同步最直接） */
 const fs = require('fs');
 /* path：Node.js 内置路径模块；用它拼路径，避免手写斜杠在 Windows / Linux 间不兼容 */
@@ -50,9 +44,8 @@ const JS = ['01-core.js', '02-map-grid.js', '03-utils.js', '03-art-data.js', '03
  *   · 所以每个被拼接的 CSS / JS 源文件都必须以块注释开头，正文要放在该头注释结束之后；
  *     若在头注释前面另加一段注释，第一个结束符会变成新注释的，原头注释就会残留进产物。
  *   · 若全文找不到结束符，则原样返回（不会截掉任何内容）；截取后再用 ^(?:\r?\n)+ 正则去掉紧跟的
- *     空行（LF 与 CRLF 都认），避免多个模块拼起来时在头部位置留下多余空行。2026-12-27 修：
- *     旧版只认 LF，CRLF 工作树里每个文件会多留一个空行、重建产物多 51 行；当前仓库源码是 LF，
- *     所以本次修改不改变现有 game.html 的字节。本函数无副作用。 */
+ *     空行（LF 与 CRLF 都认），避免多个模块拼起来时在头部位置留下多余空行。*     旧版只认 LF，CRLF 工作树里每个文件会多留一个空行、重建产物多 51 行；当前仓库源码是 LF，
+ *     所以当次修改不改变现有 game.html 的字节。本函数无副作用。 */
 function strip(txt) {
   // 找第一个块注释结束符；找不到时 i 为 -1（用三目运算走“原样保留”分支）
   const i = txt.indexOf('*/');
@@ -80,8 +73,7 @@ const lines = fs.readFileSync(path.join(SRC, 'index.html'), 'utf8').split('\n');
  * 它是 head 区与 body 区的分界；找不到则为 -1，后面统一报错。
  * 匿名回调：findIndex 把 l（当前行文本）逐行传入；去掉首尾空白后整行等于 head 结束标签才命中。 */
 const iHeadEnd = lines.findIndex(l => l.trim() === '</head>');
-/* 外链脚本可能在 head（site-config.js），这里只认 </head> 之后的第一个 script src，
-   否则会把 head + body 前半段当作 JS 起点切掉。 */
+/* 外链脚本可能在 head（site-config.js），这里只认 </head> 之后的第一个 script src，否则会把 head + body 前半段当作 JS 起点切掉。 */
 let iScript = -1;
 /* 从 </head> 的下一行开始线性扫描，找第一条含 JS 外链开始标签的行并停下。
  * 只认 </head> 之后的第一个，是为了跳过 head 里的 /site-config.js（站点的主题配置脚本）；
@@ -100,12 +92,9 @@ const iBodyEnd = lines.findIndex(l => l.trim() === '</body>');
 if (iHeadEnd < 0 || iScript < 0 || iBodyEnd < 0) throw new Error('src/index.html 缺少 head/script/body 端点');
 
 /* head 区 = <head> 的全部内容，只剔除那 4 条外部样式表引用（CSS 已内联进下面的 <style>）。
- * ⚠️ 这里原来写的是 `lines.slice(0, iLink)`（切到第一条 stylesheet 为止），会把
- *    「第一条 stylesheet 之后、</head> 之前」的内容**静默丢弃** —— 正是那几行
- *    preconnect / dns-prefetch 性能提示，导致按本脚本重建出来的 game.html 与已发布版
- *    差 4 行、构建不可复现（2026-09-15 定位并修复）。改 head 时请保留此过滤写法。 */
-/* 只剔除被内联的 4 个本地 CSS；/responsive.css、/site-system.css 保持在内联 style 之后，
-   与站点集成后的旧 game.html 顺序一致（避免站点样式覆盖游戏样式的层叠被改变）。 */
+ * 不能按第一条 stylesheet 的位置截断：那样会把「第一条 stylesheet 之后、</head> 之前」的
+ *    preconnect / dns-prefetch 等性能提示一起丢掉，产物与发布版不一致。改 head 时请保留此过滤写法。 */
+/* 只剔除被内联的 4 个本地 CSS；/responsive.css、/site-system.css 保持在内联 style 之后，与站点集成页面的层叠顺序一致（避免站点样式覆盖游戏样式）。 */
 /* headAll：head 区（</head> 之前的全部行），此时尚未剔除任何一行。 */
 const headAll = lines.slice(0, iHeadEnd);
 /* siteExtras：从 headAll 里单独挑出的三条“站点集成”内容（两条全站公共样式表 + 页面描述 meta）。
@@ -123,7 +112,7 @@ const siteExtras = headAll.filter(l =>
  *   ① 已被内联进 <style> 的 4 条本地样式表外链（按 CSS 数组里的文件名逐一匹配 href 片段）；
  *   ② 刚刚挑出的 siteExtras。
  * 用“过滤”而不是“按第一条 stylesheet 的位置截断”，这样 </head> 前的所有其它内容
- * （含 preconnect / dns-prefetch 等性能提示）都能完整保留。见上方 2026-09-15 的修复说明。
+ * （含 preconnect / dns-prefetch 等性能提示）都能完整保留。
  * 匿名回调：l 是 head 当前行，返回 true 表示保留（不含本地 CSS 外链且不在 siteExtras 里）；
  * 内层 CSS.some 的回调 f 是 CSS 数组里的一个文件名，用来拼出应从该行剔除的 href 片段。 */
 const headTop = headAll.filter(l =>
@@ -164,12 +153,12 @@ let out = [
   jsText,
   '})();',
   '</script>',
-  /* 2026-12-27：首页「分享本页」按钮用 /share-lazy.js 懒加载全站分享面板；脚本区外链会被整体替换，所以产物里单独保留这一条。 */
+  /* 首页「分享本页」按钮用 /share-lazy.js 懒加载全站分享面板；脚本区外链会被整体替换，所以产物里单独保留这一条。 */
   '<script src="https://maomaowang.top/share-lazy.js?v=2" defer></script>',
   ...tail,
 ].join('\n');
 
-/* VERSION_INJECT：对整份产物做全局替换，把所有 v__VERSION__ 占位符换成 'v' + VER（如 v8.23）。
+/* VERSION_INJECT：对整份产物做全局替换，把所有 v__VERSION__ 占位符换成 'v' + VER。
  * 正则的 g 标志保证每一处（例如首页的版本号按钮）都被注入；没有匹配就保持原样。
  * 只替换这一种占位符，不会碰 URL 里的 ?v= 查询参数，版本号也不要从这里改。 */
 out = out.replace(/v__VERSION__/g, 'v' + VER);   /* 注入真实版本号 */

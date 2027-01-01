@@ -1,26 +1,13 @@
-/* ══════════════════════════════════════════════════════════════════════════
- * 11-fx.js —— 特效池：飘字 / 爆炸 / 弹道对象的复用管理
- *
- * 来源：game.html 第 3877-3897 行（由 _split_game.sh 拆出，代码正文逐字符未改）
- * 作用域：与外层 IIFE 内其他 JS 文件共享同一作用域，按序号顺序加载
- *
- * 【用途】纯视觉特效的数据池与“投放”接口：光束、上浮飘字、爆炸粒子、命中圈，以及
- *         屏幕横幅/受击红闪的计时状态。这里只登记对象、不画图也不删对象；真正的
- *         按帧老化/移除在 16-loop.js，绘制在 12-draw.js。特效不参与伤害结算。
- * 【加载顺序 / 被谁调用】第 11 个加载（在 09-fire.js 等战斗逻辑之后、12-draw.js
- *         与 16-loop.js 之前）。addBeam() 主要由 09-fire.js 的 hitEnemy() 调用；
- *         addHealBeam() 由 08-boss.js 的医疗兵治疗逻辑调用；addFloat()/burst()/
- *         showBanner()/flashHurt() 被战斗、技能、经济与 UI 等多个模块调用。
- * 【依赖】不直接访问 DOM 或 canvas；只维护全局数组 beams/floats/parts/rings、banner、
- *         bannerT、hurtT。调用方传入的坐标是逻辑像素、颜色是 CSS 字符串；消费者为
- *         12-draw.js 的绘制函数与 16-loop.js 的 frame() 更新循环。
- * 【主要流程】调用方产生事件 → 对应 add* 函数 push 一个带 life/max 秒数的对象（或设置
- *         计时变量）→ frame() 每帧按 dt 扣 life 并移除到期项 → draw() 按剩余寿命绘制。
- * 【修改注意点】生命周期/字段名与 draw()/frame() 的读取端必须同步；数组随事件增长，
- *         09-fire.js 的 addRing() 另有硬上限防怪海膨胀。改数值/机制须同步
- *         docs/manual.md，改完重新构建 `node src/build.js` 并跑 `test/` 测试
- *         （测试读 `game.html`）。只改源码，不要直接编辑 game.html，也不要碰外部音频。
- * ══════════════════════════════════════════════════════════════════════════ */
+/* 11-fx.js —— 纯视觉特效的数据池与投放接口。
+ * 加载：第 11 个模块（09-fire.js 等战斗逻辑之后、12-draw.js 与 16-loop.js 之前）。
+ * 内容：光束、上浮飘字、爆炸粒子、命中圈的投放函数（addBeam/addFloat/burst/addRing 等），以及横幅和受击红闪计时；
+ *   只登记对象，不绘制也不删除；老化/移除在 16-loop.js，绘制在 12-draw.js，特效不参与伤害结算。
+ * 调用：09-fire.js 的 hitEnemy() 调 addBeam()；08-boss.js 的医疗兵调 addHealBeam()；
+ *   战斗、技能、经济和 UI 模块调 addFloat()/burst()/showBanner()/flashHurt()。
+ * 依赖：不直接访问 DOM 或 canvas；维护全局数组 beams/floats/parts/rings 与 banner/bannerT/hurtT；
+ *   调用方传入逻辑像素坐标与 CSS 颜色字符串。
+ * 注意：生命周期字段名与 draw()/frame() 的读取端必须同步；事件密集时数组会增长，09-fire.js 的 addRing() 另有硬上限。
+ */
 
 /* ================= 特效池 ================= */
 /* TOWERS_V6_PATCH：rings = 溅射/范围命中圈特效池（每发子弹只产生 1 个对象，不每帧新建）*/

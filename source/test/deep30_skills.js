@@ -1,12 +1,12 @@
 /*
- * v8.5 主动技能扩展专项：测试解锁后 freeze/mark/overload/repair 四个技能的定义/冷却/说明与技能栏 5 项；冰冻全屏减速 slowF<0.2、slowT>3、进冷却 >20 秒且其它技能冷却独立、冷却中不可重放；标记进入选敌模式并给指定敌 markT≥5、释放退出模式，带标记目标虽更远仍被塔优先攻击，20 秒 tick 后过期；过载单塔伤害 ×1.5±0.02、攻速间隔 ÷2.5±0.05，5.1 秒后转眩晕 stunT>2.5 且射速间隔 >1e6，3.1 秒后恢复；维修 +3 基地血并清全体塔眩晕且不超上限；相同按钮再点取消、另一按钮切换、skillResetAll 清模式与冷却；源码接入 mark/overload 点击分支、pickEnemyAt 用像素半径选最近敌且点空 null；无异步异常。
+ * 主动技能扩展专项：测试解锁后 freeze/mark/overload/repair 四个技能的定义/冷却/说明与技能栏 5 项；冰冻全屏减速 slowF<0.2、slowT>3、进冷却 >20 秒且其它技能冷却独立、冷却中不可重放；标记进入选敌模式并给指定敌 markT≥5、释放退出模式，带标记目标虽更远仍被塔优先攻击，20 秒 tick 后过期；过载单塔伤害 ×1.5±0.02、攻速间隔 ÷2.5±0.05，5.1 秒后转眩晕 stunT>2.5 且射速间隔 >1e6，3.1 秒后恢复；维修 +3 基地血并清全体塔眩晕且不超上限；相同按钮再点取消、另一按钮切换、skillResetAll 清模式与冷却；源码接入 mark/overload 点击分支、pickEnemyAt 用像素半径选最近敌且点空 null；无异步异常。
  * 运行：node test/deep30_skills.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本内假 DOM/Canvas；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower、SKILLS/skillByKey/skillReady/skillTick/skillResetAll/releaseSkill/onSkillBtn/renderSkillBar/pickEnemyAt、getSkillMode/setSkillMode、unlockAll 设置 SKILL_UNLOCK、statAt/towerStat/ELEMS/towerAt/cx/cy/CELL、pushE/clearE、setGold（goldSet）/setHp、getS、setRunning、el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。mkE(x,y,over) 构造 10 万血/无甲/初始无标记的手工敌人桩，over 可覆盖字段；数值容差 0.02/0.05 只吸收浮点，固定坐标+像素半径隔离目标选择；T.unlockAll 只跳过按关解锁，技能效果仍走真实函数（解锁逻辑见 deep31）。
  * 改版注意：技能冷却、倍率、减速、回血或解锁规则变化需按设计更新；不能删冷却互斥、目标选择或过期/眩晕检查来掩盖残余状态。
  */
 
-// v8.5 专项：主动技能扩展（冰冻 / 标记集火 / 过载 / 紧急维修）
+// 专项：主动技能扩展（冰冻 / 标记集火 / 过载 / 紧急维修）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -47,7 +47,7 @@ global.performance={now:function(){return Date.now();}}; global.requestAnimation
 // 跳过开场；errs 收集异步异常并打印。UNLOCK_ALL 是预留的可调用解锁器（通过 window.__T.unlockAll），实际下面 evals 后直接调用 T.unlockAll；eval 后取 T，ok(c,m) 失败累计 fail。
 global.NO_INTRO = true;
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-var UNLOCK_ALL = function(){ global.window.__T && global.window.__T.unlockAll(); };   /* v8.6：本用例验证技能本身，先全解锁 */
+var UNLOCK_ALL = function(){ global.window.__T && global.window.__T.unlockAll(); };   /* 本用例验证技能本身，先全解锁 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -61,8 +61,8 @@ function mkE(x, y, over){
   return e;
 }
 
-T.unlockAll();   /* v8.6：技能已改为按关卡解锁，本专项先全解锁（解锁进度由 deep31 验证） */
-// ① 定义/栏位：SKILLS 长度 4；keys freeze/mark/overload/repair 各查 skillByKey 返回非空且有 cd>0 和 desc，消息按 need 标识目标类型 none/enemy/tower。startLevel(0)、给金币、setRunning 后 renderSkillBar()，#skillBar.children 应为 5（4 技能 + '?'说明），第一个按钮文本以 ❄️ 开头（冰冻）。
+T.unlockAll();   /* 技能已改为按关卡解锁，本专项先全解锁（解锁进度由 deep31 验证） */
+// ① 定义/栏位：SKILLS 长度 4；keys freeze/mark/overload/repair 各查 skillByKey 返回非空且有 cd>0 和 desc，消息按 need 标识目标类型 none/enemy/tower。startLevel(0)、给金币、setRunning 后 renderSkillBar()，#skillBar.children 应为 5（4 技能 + '?'说明），第一个按钮文本以 ❄ 开头（冰冻）。
 console.log('=== ① 四个主动技能的定义与技能栏 ===');
 ok(T.SKILLS.length === 4, '共 4 个主动技能（' + T.SKILLS.map(function(s){ return s.icon + s.name; }).join(' ') + '）');
 ['freeze', 'mark', 'overload', 'repair'].forEach(function(k){
@@ -173,5 +173,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.5 主动技能专项全部通过（0 失败）' : '  ❌ v8.5 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

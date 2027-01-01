@@ -1,12 +1,12 @@
 /*
- * v8.9 每日挑战专项（按 v9.16 改版断言）：① todaySeed 是本地日期数字 YYYYMMDD，buildDailyMods 对同种子生成完全相同天气/血量/金币/关卡修正，天气在 WEATHER_KEYS 中，hp∈[1,1.4]、gold∈[1,1.45]、lv 在 LEVELS 范围内，dailyDesc 包含天气锁定/敌人血量描述；8 个历史日期至少 4 种组合。② startDaily 后 isDaily=true、dailyWeatherLock 等于今日天气、PACT.hp/gold 误差 <1e-9、lvIndex 正确、第 1 波天气仍锁定、顶栏含“每日挑战”。③ 通关不再发星核，首次给 dailyBonus≥300 下一局开局金币，记录 prog.daily=日期种子且 dailyDoneToday=true，同日再打不重复累加、不重复发星核、提示已领过。④ 回普通关清天气锁且 isDaily=false、契约回 1、首波天气 none。⑤ 选关显示每日挑战节点/名称与 #种子号；全程无异常。
+ * 每日挑战专项（按 改版断言）：① todaySeed 是本地日期数字 YYYYMMDD，buildDailyMods 对同种子生成完全相同天气/血量/金币/关卡修正，天气在 WEATHER_KEYS 中，hp∈[1,1.4]、gold∈[1,1.45]、lv 在 LEVELS 范围内，dailyDesc 包含天气锁定/敌人血量描述；8 个历史日期至少 4 种组合。② startDaily 后 isDaily=true、dailyWeatherLock 等于今日天气、PACT.hp/gold 误差 <1e-9、lvIndex 正确、第 1 波天气仍锁定、顶栏含“每日挑战”。③ 通关不再发星核，首次给 dailyBonus≥300 下一局开局金币，记录 prog.daily=日期种子且 dailyDoneToday=true，同日再打不重复累加、不重复发星核、提示已领过。④ 回普通关清天气锁且 isDaily=false、契约回 1、首波天气 none。⑤ 选关显示每日挑战节点/名称与 #种子号；全程无异常。
  * 运行：node test/deep34_daily.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startDaily/frame/levelClear/todaySeed/buildDailyMods/dailyDesc/dailyDoneToday、WEATHERS/WEATHER_KEYS/LEVELS、starcore/addStarcore、showLevels/startWave/setWave/setHp、天气锁读取 getWeather/getWLock、getIsDaily、getProg、getS（PACT/MAXHP/hp/wave/lvIndex/BUFFS）、el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。日期相关断言依赖运行机器本地时区/当天日期，跨零点或改系统时间可能波动；数值范围按当前设计，通关直接 setHp(18)+levelClear 而非战斗。
  * 改版注意：每日奖励改回星核/换公式、修正在意精确范围、入口 DOM 变化时按新策划同步；不要放宽“不重复发”或“普通关不污染”断言。
  */
 
-// v8.9 专项：每日挑战（固定种子 / 固定天气 + 修正 / 首次通关发下一局开局金币 dailyBonus（≥300）并记录 prog.daily / 不污染普通局；v9.16 起通关不再给星核，星核只从无尽模式按波次获得，断言见文件头「按 v9.16 改版断言」与第 ③ 段）
+// 专项：每日挑战（固定种子 / 固定天气 + 修正 / 首次通关发下一局开局金币 dailyBonus（≥300）并记录 prog.daily / 不污染普通局；通关不再给星核，星核只从无尽模式按波次获得，断言见第 ③ 段）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -84,7 +84,7 @@ T.setWave(1); T.startWave();
 ok(T.getWeather() === m1.weather, '第 1 波天气就被锁定成挑战天气（普通局这里是「平稳」）');
 ok(/每日挑战/.test(String(T.el('lvName').textContent)), '顶栏显示挑战标识（' + T.el('lvName').textContent + '）');
 
-// ③ 奖励（v9.16）：先把 prog.daily 置 null、dailyBonus=0 模拟今日未领；记星核 sc0，setHp(18) 后直接 levelClear() 通关。星核仍严格 sc0（不再给星核）；首次 dailyBonus>=300（剩余血量 18 换算，只验下限）；prog.daily 应等于 String(seed)、dailyDoneToday() 为 true。day 星核 sc1 后再次 startDaily()（开局会发放上次奖励并清零 dailyBonus），setHp(20) 再 levelClear()：星核仍 sc1、dailyBonus===0（已领过不累加），#clearNewRec 文案须含“已领过奖励”。
+// ③ 奖励：先把 prog.daily 置 null、dailyBonus=0 模拟今日未领；记星核 sc0，setHp(18) 后直接 levelClear() 通关。星核仍严格 sc0（不再给星核）；首次 dailyBonus>=300（剩余血量 18 换算，只验下限）；prog.daily 应等于 String(seed)、dailyDoneToday() 为 true。day 星核 sc1 后再次 startDaily()（开局会发放上次奖励并清零 dailyBonus），setHp(20) 再 levelClear()：星核仍 sc1、dailyBonus===0（已领过不累加），#clearNewRec 文案须含“已领过奖励”。
 console.log('=== ③ 通关奖励：当天首次给「下一局开局金币」，之后不重复（v9.16：星核不再从这里出）===');
 T.getProg().daily = null; T.getProg().dailyBonus = 0;
 var sc0 = T.starcore();
@@ -128,5 +128,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.9 每日挑战专项全部通过（0 失败）' : '  ❌ v8.9 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

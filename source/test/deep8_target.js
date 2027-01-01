@@ -1,12 +1,12 @@
 /*
- * v5.2 索敌优先级专项：① 离基地近（路程进度高）的敌人优先，即使它血更多；② 路程进度相同时血量低者优先；③ 不能被“离塔更近”误导；④ 同血量不同进度时连续开火先清进度更靠前者；⑤ pathLenToWp 随航点递增（为召唤物补齐路径进度）；⑥ 实战三波内无运行时异常。
+ * 索敌优先级专项：① 离基地近（路程进度高）的敌人优先，即使它血更多；② 路程进度相同时血量低者优先；③ 不能被“离塔更近”误导；④ 同血量不同进度时连续开火先清进度更靠前者；⑤ pathLenToWp 随航点递增（为召唤物补齐路径进度）；⑥ 实战三波内无运行时异常。
  * 运行：node test/deep8_target.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas；内存注入 window.__T 导出 startLevel/frame/addTower/spawnEnemy、pathLenToWp、setGold、at(c,r) 网格转像素坐标、getS、el，不写文件。
  * 判定：ok 累计 fail。核心判据是固定站位/血量下开一帧后只有应被选中的那只掉血（严格检查另一只血量未变）；实战段只验无异常。脚本只打印汇总，不把 fail 映射到退出码。
- * 改版注意：索敌规则、远程塔溅射、敌人速度/血量或 pathLenToWp 计算变化时需按设计复核；测试刻意用 phys 单体塔避免 v5.6 火焰塔溅射干扰，不要改用溅射塔后删断言。
+ * 改版注意：索敌规则、远程塔溅射、敌人速度/血量或 pathLenToWp 计算变化时需按设计复核；测试刻意用 phys 单体塔避免 火焰塔溅射干扰，不要改用溅射塔后删断言。
  */
 
-// v5.2 索敌优先级验证：① 离基地近优先 ② 路程相同则血量最低优先
+// 索敌优先级验证：① 离基地近优先 ② 路程相同则血量最低优先
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -59,7 +59,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
 // 置 NO_INTRO 跳过开场弹层，eval 注入后的游戏代码；加载失败打印并 exit(1)，成功取 window.__T。ok(c,msg) 在 c 为假时累计 fail，无返回值。
-try { global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层 */
+try { global.NO_INTRO = true;   /* 跳过关卡开幕弹层 */
 eval(code); } catch (e) { console.log('  ❌ 加载失败:', e.message); process.exit(1); }
 var T = global.window.__T;
 var fail = 0;
@@ -71,7 +71,7 @@ function step(n){ for (var i = 0; i < n; i++){ CLK += 16.7; T.frame(CLK); } }
 // setup(hpA, doneA, hpB, doneB)：重开第 1 关给 9999 金币，在 (0,0) 建 phys 纯单体塔；spawn 两只 normal 敌取为 A/B，把 A 放到网格 (0,1)、B 放 (1,1) 的像素位置并手工设 hp/maxhp、done（走到终点的完成度，越大越靠近基地）、wp=1、spawnT=0；参数分别是 A/B 的血量与 done。返回 {A,B}。这是受控站位实验，避免溅射/移动/其它敌人干扰索敌，不等同真实波次。
 function setup(hpA, doneA, hpB, doneB){
   T.startLevel(0); T.setGold(9999);
-  T.addTower(0, 0, 'phys');                     // 纯单体塔（火焰塔 v5.6 起带溅射，会同时伤到旁边那只，干扰索敌判定）
+  T.addTower(0, 0, 'phys');                     // 纯单体塔（火焰塔 目前带溅射，会同时伤到旁边那只，干扰索敌判定）
   var es = T.getS().enemies;
   T.spawnEnemy('normal'); T.spawnEnemy('normal');
   var A = es[0], B = es[1];

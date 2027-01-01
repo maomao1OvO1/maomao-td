@@ -1,29 +1,13 @@
-/* ============================================================================
- * 04-pixel.css —— 像素风主题（B 方案）· 2026-09-13
- *
- * 【思路】**不改动任何原始样式**，只在本文件里做「覆盖」，且在 index.html 里最后加载，优先级最高。
- *         注意「全部规则带 !important」并不成立：颜色/边框/圆角/阴影等覆盖声明基本都带，
- *         但按钮字重与字距（如 .btn 的 font-weight、letter-spacing）、弹层标题字距，以及
- *         ⑭ #hintLine、⑮ .home-support 本体与 .support-line 的部分声明（如 margin-top、cursor、下划线）
- *         是普通声明；调整层叠时以实际规则为准。
- * 【配色】取自作品集网站主色板（紫系）：#7c5cbf / #6543a5 / #bb9cff / #e5dcff。
- * 【想退回原样】删掉本文件 + index.html 里的这一行 <link> 即可，其余代码零改动。
- * 【内容】① 底色与字色统一 ② 去掉全部渐变与发光 ③ 圆角→直角、加粗描边与硬投影
- *
- * 【加载与层叠】这是四个本地 CSS 中的最后一个（01→02→03→04），在 index.html 的最后一条本地
- *   样式表 link 引入，build.js 也按数组顺序把它放在内联 style 末尾。覆盖 01~03 的规则几乎都带
- *   !important，故同一属性上压过前面的普通声明；本文件内部若两条 !important 选中同一元素，
- *   后出现者胜（例如 ② 与 ⑪ 都改 .ov 的背景，最终以 ⑪ 的纯色 #120d22 为准）。
- *   本文件没有媒体查询，02/03 的响应式断点、字号、显隐规则仍然生效，只被改掉颜色/边框/圆角/阴影。
- * 【变量与主题】有两套游戏局部 CSS 变量：--px-* 是紫色像素框架色（背景、面板、描边、主紫、文字等，
- *   定义在下面第一个 :root），--c-* 是 ⑩ 定义的语义色（金/红/青/绿/粉/橙/蓝，各司其职）。
- *   固定紫调深色主题，无亮色版本、无 prefers-color-scheme 切换，也不依赖全站的 --mm-* 变量。
- *   改色优先改对应变量，别把同一色值到处复制；还要注意哪些选择器带 !important 覆盖了它。
- * 【低画质与动效】低画质 LOWFX 只管 canvas 的发光，不影响这里的 DOM 描边、硬投影、按钮与像素图标
- *   （.pxi 是 21-pixel.js 动态插入的 img，不是 canvas）。本文件没有 @keyframes，也没有
- *   prefers-reduced-motion 降级；03-home.css 的动画照旧执行，本文件还提供 #hintLine 的 .35s 过渡
- *   和按钮按下的位移。主题入口只加在游戏页面，独立支持页自己的样式不受本文件影响。
- * ========================================================================== */
+/* 04-pixel.css —— 像素风主题覆盖层：紫色像素框架色、直角描边与硬投影。
+ * 加载：四个本地 CSS 中最后加载（01→04），build.js 也把它放在内联 style 末尾，因此同优先级的后置规则覆盖 01~03。
+ * 思路：不改原始规则的语义，只在本文件用选择器与 !important 覆盖；颜色/边框/圆角/阴影的覆盖多带 !important，
+ *   按钮字重与字距、弹层标题字距以及 #hintLine、.home-support/.support-line 的部分声明是普通声明；调整层叠以实际规则为准。
+ * 变量：--px-* 是像素框架色（背景、面板、描边、主紫、文字等，见第一个 :root），--c-* 是语义色（金/红/青/绿/粉/橙/蓝）；
+ *   固定紫调深色主题，无亮色版本，也不依赖全站的 --mm-* 变量。
+ * 注意：本文件没有 @media 与 @keyframes，02/03 的响应式断点继续生效，只改颜色/边框/圆角/阴影；低画质 LOWFX 只影响 canvas 发光。
+ *   .pxi 是 21-pixel.js 动态插入的像素图标 <img>，不是 canvas。删掉本文件并移除 index.html 里的 link 即可退回原样式。
+ * 文件头会被 build.js 的 strip() 去掉，正文注释保留进产物。
+ */
 
 /* 区块：像素主题框架色变量（--px-bg 深紫黑底、--px-panel/--px-panel2 两级面板底、--px-line/--px-line2 描边、
    --px-p 主紫、--px-pd 深紫硬投影、--px-pl 亮紫、--px-pp 最亮紫白、--px-gold 金、--px-red 紫红、
@@ -55,7 +39,7 @@ html, body, #wrap{ background:var(--px-bg) !important; color:var(--px-txt); }
 /* 全屏弹层底色：把 01 的蓝色径向渐变改为紫黑 rgba(18,13,34,.975)，并用 backdrop-filter:none（带 -webkit 前缀
    给旧 WebKit）关闭背景模糊——既省性能，也符合像素风无柔焦。⑪ 还会在后面把背景再覆盖成不透明的 #120d22。 */
 .ov{ background:rgba(18,13,34,.975) !important; backdrop-filter:none !important; -webkit-backdrop-filter:none !important; }
-/* ⚠️ v9.0 修正（毛毛 18:38 截图发现）：主界面的 .home-bg **不能隐藏**！
+/* 主界面的 .home-bg **不能隐藏**：
    它是盖住底层 HUD 的遮罩层 —— 一 display:none，底下的 #top（左上状态栏）和
    #sideWin（左侧 5 个信息格）就会透出来，变成几个莫名其妙的灰框。
    正确做法：保留这层，把「渐变光晕」换成「像素网格底」—— 既盖住底层又符合像素风。 */
@@ -141,8 +125,8 @@ button:active, .btn:active, .btn-hero:active{
 .card .cn, .tw .nm, .swT{ color:var(--px-pp) !important; }
 
 /* ── ⑨ 像素图标（22-pixel.js 动态插入的 <img class="pxi">）── */
-/* 区块：像素图标 .pxi。21-pixel.js 会把游戏里部分 emoji/图标替换成带 pxi 类的 img 元素（上方旧注释写的
-   22-pixel.js 是历史编号，按原样保留不改）。尺寸 1.05em 跟随所在文字大小，vertical-align:-.15em 与文字基线对齐，
+/* 区块：像素图标 .pxi。21-pixel.js 会把游戏里部分 emoji/图标替换成带 pxi 类的 img 元素。
+   尺寸 1.05em 跟随所在文字大小，vertical-align:-.15em 与文字基线对齐，
    display:inline-block 让宽高生效；image-rendering:pixelated 优先、crisp-edges 兜底，确保位图缩放用最近邻
    保持硬边像素、不被浏览器平滑糊掉。.tw/.card 里的图标稍大到 1.15em。它是 img 不是 canvas，低画质不改变它。 */
 .pxi{
@@ -153,9 +137,9 @@ button:active, .btn:active, .btn-hero:active{
 .tw .pxi, .card .pxi{ width:1.15em; height:1.15em; }
 
 /* ══════════════════════════════════════════════════════════════════════════
- * ⑩ v9.0 语义色系统 —— 紫调为骨、彩色为肉
+ * ⑩ 语义色系统 —— 紫调为骨、彩色为肉
  *
- * 毛毛要求「所有界面的颜色都丰富，但不能杂乱无章」。三条原则保证不乱：
+ * 界面颜色要丰富但不能杂乱无章，三条原则：
  *   ① 框架（背景 / 面板 / 边框）一律紫系  → 整体调性统一，不花
  *   ② 颜色只用来回答「这是什么」：金=钱·稀有、红=危险·伤害、青=信息·冰、
  *      绿=增益·生命、粉=特殊、橙=警告、蓝=辅助 —— 一个色只干一件事
@@ -179,7 +163,7 @@ button:active, .btn:active, .btn-hero:active{
 #gold{ color:var(--c-gold) !important; }
 #wave{ color:var(--c-cyan) !important; }
 
-/* ── 血条改红：危险感更明确（原来跟着紫走，太温）── */
+/* ── 血条用红色：危险感更明确 ── */
 /* 血条最终改红：填充用 --c-red、槽的描边换暗红 #6b2e3a，覆盖 ⑥ 的紫色版（同带 !important，这里在后面）。 */
 #hpfill{ background:var(--c-red) !important; }
 #hpbar{ border-color:#6b2e3a !important; }
@@ -215,7 +199,7 @@ button:active, .btn:active, .btn-hero:active{
 /* ── 技能栏：亮蓝，跟塔的紫区分开 ── */
 /* 技能栏 #skillBar 里的按钮与 .sk 图标格用辅助蓝 --c-blue 做边框，与紫色塔/面板区分。 */
 #skillBar button, #skillBar .sk{ border-color:var(--c-blue) !important; }
-/* P1-04 触控热区：技能/帮助按钮最小 44×44（视觉仍保持紧凑；手机 HUD 允许折成两行，不遮战场）。 */
+/* 触控热区：技能/帮助按钮最小 44×44（视觉仍保持紧凑；手机 HUD 允许折成两行，不遮战场）。 */
 #skillBar button{ min-width:44px; min-height:44px; display:inline-flex; align-items:center; justify-content:center; }
 
 /* ── 图鉴页签：激活态金色 ── */
@@ -233,11 +217,10 @@ button:active, .btn:active, .btn-hero:active{
 .home-wrap, .home-menu, .home-stats{ background:transparent !important; }
 
 /* ══════════════════════════════════════════════════════════════════════════
- * ⑫ v9.1 弹层内统一像素风 —— 修「点进去美术就没了」
+ * ⑫ 弹层内统一像素风
  *
- * 毛毛反馈：主界面是像素风，但点一下（进图鉴 / 玩法 / 设置 / 选关 / 暂停 / 结算…）美术就没了。
- * 根因：游戏里有 12 个独立弹层，各有各的 id 和一大堆内部 class；
- *       之前只覆盖了 .ov 与主界面的几个类，**弹层内部基本没管**。
+ * 主界面是像素风，点一下（进图鉴 / 玩法 / 设置 / 选关 / 暂停 / 结算…）也要保持同样风格。
+ * 游戏里有 12 个独立弹层，各有各的 id 和一大堆内部 class；只覆盖 .ov 与主界面的几个类不够，弹层内部也要统一。
  * 做法：① 弹层内一切圆角归零（安全项，不影响颜色与布局）
  *       ② 所有弹层容器统一深紫底
  *       ③ 按游戏里「实际存在」的类名补卡片 / 行 / 格子的底与描边
@@ -300,9 +283,9 @@ button:active, .btn:active, .btn-hero:active{
 .ov h1, .ov h2, .ov h3{ color:#e5dcff !important; letter-spacing:1px; }
 
 
-/* ── ⑬ v9.4 消除冷启动闪动（修正 v9.3 的做法）──
-   v9.3 把 .boot 加在 #startOv 上（整块不可见），结果主界面要等 renderHome() 才现身，
-   中间那 1 秒会露出底下的战斗界面（HUD/血条/左侧栏）—— 毛毛报「进入游戏会卡一秒这个，才进去主页」。
+/* ── ⑬ 消除冷启动闪动 ──
+   若把 .boot 加在 #startOv 上（整块不可见），主界面要等 renderHome() 才现身，
+   中间那 1 秒会露出底下的战斗界面（HUD/血条/左侧栏），看起来像卡了一秒才进主页。
    正确做法：**主界面照常显示**（它本身就是盖住底层的遮罩），只把底层战斗界面藏起来，
    renderHome() 渲染完再放出。这样既不会闪到战斗界面，也不会「空战绩跳变」。 */
 /* 冷启动遮罩：页面初始 <body class="boot">（见 index.html）。这一组把底层战斗界面设为 visibility:hidden——
@@ -313,9 +296,9 @@ body.boot #top, body.boot #waveInfo, body.boot #tutBar,
 body.boot #canvasWrap, body.boot #tip{ visibility:hidden !important; }
 
 
-/* ── ⑭ v9.9 弱指引提示层 ──
-   「要弱指引，不要强制，让玩家一种是他自己发现的感觉」：顶部一行小字，
-   4 秒自己淡掉；pointer-events:none 所以完全不挡点击，也不暂停游戏。 */
+/* ── ⑭ 弱指引提示层 ──
+   弱指引只提示、不强制，让玩家自己发现：顶部一行小字，4 秒自己淡掉；
+   pointer-events:none 所以完全不挡点击，也不暂停游戏。 */
 /* 弱指引 #hintLine：20-book.js 的 showHint() 动态创建/更新，顶部 fixed 居中（left:50%、top:16px，初始
    translate(-50%,-10px) 略靠上 10px）；紫底 rgba(28,20,52,.95)、2px 紫边 #7c5cbf、最亮紫白字、13px、硬投影；
    opacity:0 默认不可见，加 .on 后 opacity:1 且下移到原位，transition .35s 淡入滑出。
@@ -331,8 +314,8 @@ body.boot #canvasWrap, body.boot #tip{ visibility:hidden !important; }
 #hintLine.on{ opacity:1; transform:translate(-50%,0); }
 
 
-/* ── ⑮ v9.16 支持作者入口（主界面页脚 / 通关 / 失败，三处低调小字）──
-   点开是线上「谢谢你玩到这里」页（GitHub 主页支持入口）。
+/* ── ⑮ 支持作者入口（主界面页脚 / 通关 / 失败，三处低调小字）──
+   点开是线上支持页（GitHub 主页支持入口）。
    APK 内走原生桥交给系统浏览器，网页版走新标签页。 */
 /* 支持作者入口：.home-support 用于首页页脚的 #supportBtn；.support-line 与 01 的 .sub 组合用于通关 #clearSupport、
    失败 #overSupport（对应 index.html 里的类名）。12px 暗紫灰 #8f7fb8、带下划线（下划线离文字 3px，不紧贴）、
@@ -353,7 +336,7 @@ body.boot #canvasWrap, body.boot #tip{ visibility:hidden !important; }
 .support-line:active{ color:#ffd76a !important; }
 
 
-/* ── ⑯ P1-04：支持入口改成真实 button 后，保持原来的文字链接外观，并把触控热区补到 44px ── */
+/* ── ⑯ 支持入口改成真实 button 后，保持文字链接外观，并把触控热区补到 44px ── */
 /* #supportBtn（首页）与 #clearSupport/#overSupport（结算）在 DOM 里改为 <button>，这样键盘可聚焦、
    Enter/Space 可触发；全站 .ov button 的紫色键帽样式必须在这里压回去，只保留原文字链接样貌。
    这些入口是次要操作，不抢主按钮；:focus-visible 给键盘用户明确的焦点环。 */

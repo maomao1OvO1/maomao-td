@@ -1,12 +1,12 @@
 /*
- * v8.8 敌人词缀专项（狂暴/硬化/隐匿/反伤/自愈/死亡爆炸）：6 种词缀均有 name/icon/fx/tip/color/minWave>0；Math.random 400 次 rollEnemyAffix：第 3 波 0 个命中，第 30 波应 40<命中<400（约 10%~），第 40 波 4000 次至少出现 4 种。BOSS 生成 30 次都不带词缀，spawn2 分裂幼体 aff=null。行为：rage 血量 30% 时 0.5 秒位移 >满血×1.4、满血与无词缀差<1；stealth 在 30 秒 100 次 0.3 秒 update 中 hidden 翻转 ≥3，隐身时塔打不掉血、显形后同几帧掉血；tough 用真实随机打 200 次平均受伤 <普通×0.95；thorn 使攻击塔 stunT>0，普通敌不反伤；boom 击杀使 1.2 格内塔 stunT≥2、远塔 stunT 假；regen 每秒回血使 hp>50000；六词缀敌同场跑 240 帧无异常。
+ * 敌人词缀专项（狂暴/硬化/隐匿/反伤/自愈/死亡爆炸）：6 种词缀均有 name/icon/fx/tip/color/minWave>0；Math.random 400 次 rollEnemyAffix：第 3 波 0 个命中，第 30 波应 40<命中<400（约 10%~），第 40 波 4000 次至少出现 4 种。BOSS 生成 30 次都不带词缀，spawn2 分裂幼体 aff=null。行为：rage 血量 30% 时 0.5 秒位移 >满血×1.4、满血与无词缀差<1；stealth 在 30 秒 100 次 0.3 秒 update 中 hidden 翻转 ≥3，隐身时塔打不掉血、显形后同几帧掉血；tough 用真实随机打 200 次平均受伤 <普通×0.95；thorn 使攻击塔 stunT>0，普通敌不反伤；boom 击杀使 1.2 格内塔 stunT≥2、远塔 stunT 假；regen 每秒回血使 hp>50000；六词缀敌同场跑 240 帧无异常。
  * 运行：node test/deep33_enemyaffix.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与自带假 DOM/Canvas、内存 LS；内存注入 window.__T 导出 startLevel/startEndless/frame/addTower、ENEMY_AFFIXES/rollEnemyAffix/spawnEnemy/updateEnemies/hitEnemy/killEnemy/statAt/ELEMS/cx/cy/CELL/setWave/setGold(goldSet)/towerAt、pushE/clearE、getS（敌/塔/BUFFS）、setRunning、el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。概率抽样未固定种子，tough 平均用 200 次大样本且只比较方向，有极小随机波动；mkE 为 10 万血/速度 100/无甲/未减速手工敌（含 totalPath/aff/hidden/stealthT 等词缀字段），over 覆盖；部分伤害探针固定 st.dmg=1000 并每轮回满 hp；noCrit 固定 0.999，tough 测试显式恢复 REAL_RANDOM。
  * 改版注意：词缀效果概率/阈值、速度/爆炸/反伤数值改动要按设计同步；不要删去隐身无法被锁定、远塔不误伤等对照断言。
  */
 
-// v8.8 专项：敌人词缀（狂暴/硬化/死亡爆炸/隐匿/反伤/自愈）
+// 专项：敌人词缀（狂暴/硬化/死亡爆炸/隐匿/反伤/自愈）
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -203,5 +203,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v8.8 敌人词缀专项全部通过（0 失败）' : '  ❌ v8.8 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

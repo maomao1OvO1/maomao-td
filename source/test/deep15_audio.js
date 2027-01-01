@@ -1,12 +1,12 @@
 /*
- * v5.7 音效增强专项：用记录型 Fake Web Audio 验证各炮塔和怪物阵亡音的振荡器 type/frequency 签名互不相同；panOf 按屏幕 x 做左右声像（最左约 -0.85、中心 0、最右 +0.85，容差 0.01）；左右塔的开火实际产生的声像一负一正；连杀越高阵亡音调越高；SFX 关闭时振荡器/声像/噪声全为 0；实战跑 900 帧无异常。
+ * 音效增强专项：用记录型 Fake Web Audio 验证各炮塔和怪物阵亡音的振荡器 type/frequency 签名互不相同；panOf 按屏幕 x 做左右声像（最左约 -0.85、中心 0、最右 +0.85，容差 0.01）；左右塔的开火实际产生的声像一负一正；连杀越高阵亡音调越高；SFX 关闭时振荡器/声像/噪声全为 0；实战跑 900 帧无异常。
  * 运行：node test/deep15_audio.js game.html（process.argv[2] 为已构建单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本自带假 DOM/Canvas、FakeCtx/Param 音频桩；内存注入 window.__T 导出 startLevel/frame/towerShot/enemyDie、panOf、TOWER_VOICE/DIE_VOICE、setSfx/sfxOn、setBudget(n) 写 sfxBudget、w() 取 W 与 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)。TOWER_VOICE 有真值键≥7、辅助塔不发声且各塔签名唯一；DIE_VOICE 键≥10、唯一音色≥8；音调方向严格 f25>f0；静音时 OSCS/PANS/NOISES 均无新增。桩只记录振荡器类型/频率、声像值与噪声启动次数，不证明真实音质或可听音量。
  * 改版注意：塔种类/音色表或声像公式变更时按新设计更新；不要删“辅助塔无声”“静音零调用”或调宽容差掩盖回归。
  */
 
-// v5.7 音效增强验证：每塔/每怪专属音色 + 立体声定位 + 静音守卫
+// 音效增强验证：每塔/每怪专属音色 + 立体声定位 + 静音守卫
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var blocks = html.match(/<script>[\s\S]*?<\/script>/g);
@@ -76,7 +76,7 @@ global.requestAnimationFrame = function(){ return 0; };
 global.alert = function(){};
 // 登记未捕获异步异常；置 NO_INTRO 跳过开场，eval 后取 window.__T；ok(c,msg) 在 c 假时累计 fail。
 process.on('uncaughtException', function(e){ errors.push(e.message + ' :: ' + (e.stack||'').split('\n')[1]); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -152,5 +152,5 @@ if (errors.length) errors.forEach(function(x){ console.log('     ' + x); });
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v5.7 音效增强验证全部通过（0 失败）' : '  ❌ v5.7 音效增强 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);

@@ -1,12 +1,12 @@
 /*
- * v7.10 塔详情伤害显示专项：点开已放塔时 #sel 面板应显示 💥 每发伤害、⚡ 暴击、单体 DPS，且每发与 statAt(t,lv).dmg 差 <0.05、暴击=每发×2.5（差 <0.1）、DPS=每发÷statAt 的 rate 字段（差 <0.1；此版本 statAt.rate 是射击间隔，不是次数/秒）；升级后显示实时变化；暴击率按全局+共鸣+专属合计显示（12%→27%）；本脚本第 ③ 段实际只验证了全局 +12% 与狙击专属 +15% 合计为 12%→27%，并未单独建雷塔验证「共鸣」暴击来源，勿把标题里的合计口径当作三项都已被覆盖；狙击专属不串给火塔；火力强化使伤害升高，纯溅射专属不改单体每发；辅助塔不显示每发行但保留光环；所有塔面板无 NaN/undefined 且无异常。
+ * 塔详情伤害显示专项：点开已放塔时 #sel 面板应显示每发伤害、⚡ 暴击、单体 DPS，且每发与 statAt(t,lv).dmg 差 <0.05、暴击=每发×2.5（差 <0.1）、DPS=每发÷statAt 的 rate 字段（差 <0.1；此版本 statAt.rate 是射击间隔，不是次数/秒）；升级后显示实时变化；暴击率按全局+共鸣+专属合计显示（12%→27%）；本脚本第 ③ 段实际只验证了全局 +12% 与狙击专属 +15% 合计为 12%→27%，并未单独建雷塔验证「共鸣」暴击来源，勿把标题里的合计口径当作三项都已被覆盖；狙击专属不串给火塔；火力强化使伤害升高，纯溅射专属不改单体每发；辅助塔不显示每发行但保留光环；所有塔面板无 NaN/undefined 且无异常。
  * 运行：node test/deep24_towerinfo.js game.html（process.argv[2] 为已构建的单文件 HTML，必需）。
  * 依赖：仅 Node 内置 fs 与脚本内假 DOM/Canvas；内存注入 window.__T 导出 startLevel/frame/addTower/openTower/statAt/elemAt/ELEMS、getter 读 BUFFS、twAdd、applyCard(id)、setGold（走 goldSet）、getS 与 el，不写文件。
  * 判定：ok 累计 fail，末尾 fail>0 才 exit(1)；数值用 parseFloat 从 HTML 正则捕获结果再和 statAt 口径比较，固定容差 0.05（伤害）与 0.1（暴击/DPS）只吸收显示四舍五入误差；暴击倍率 2.5 与示例卡 +12%/+15% 是当前设计值。
  * 改版注意：面板文案/HTML 标签、DPS 定义、暴击倍率或卡数值变化需同步测试；不要放宽正则去匹配任意数字或先改面板文案绕过数值一致性。
  */
 
-// v7.10 塔详情伤害显示专项：点开已放置的塔能看到 每发伤害 / 暴击伤害 / 单体 DPS
+// 塔详情伤害显示专项：点开已放置的塔能看到 每发伤害 / 暴击伤害 / 单体 DPS
 var fs = require('fs');
 var html = fs.readFileSync(process.argv[2], 'utf8');
 var code = html.match(/<script>[\s\S]*?<\/script>/g).pop().replace(/^<script>/, '').replace(/<\/script>$/, '');
@@ -40,7 +40,7 @@ var LS={}; global.localStorage={getItem:function(k){return(k in LS)?LS[k]:null;}
 global.performance={now:function(){return Date.now();}}; global.requestAnimationFrame=function(){return 0;}; global.alert=function(){};
 // errs 收集未捕获异步异常并即时打印；NO_INTRO 跳过开场，eval 源码后取 window.__T；ok(c,m) 在 c 假时累计 fail。
 var errs=[]; process.on('uncaughtException', function(e){ errs.push(e.message); console.log('  !!! ' + e.message); });
-global.NO_INTRO = true;   /* v8.4：跳过关卡开幕弹层，避免测试时游戏被暂停 */
+global.NO_INTRO = true;   /* 跳过关卡开幕弹层，避免测试时游戏被暂停 */
 eval(code);
 var T = global.window.__T;
 var fail = 0;
@@ -55,7 +55,7 @@ function num(txt, re){
   return m ? parseFloat(m[1]) : null;
 }
 
-// ① 第 1 关 (0,0) 建火塔取 t；panelOf 应同时出现「💥 每发」「⚡ 暴击」「单体 DPS」三行。dmg=statAt(t,t.lv).dmg，从标签抓显示值 shown，必须非 null 且差 <0.05；shownCrit 必须 ≈dmg×2.5 差<0.1；shownDps 必须 ≈dmg / rate 差<0.1（rate 为该版 statAt 的射击间隔字段，DPS=每发÷间隔）；row 变量取 elemAt('fire',1) 但没参与后续计算。
+// ① 第 1 关 (0,0) 建火塔取 t；panelOf 应同时出现「 每发」「⚡ 暴击」「单体 DPS」三行。dmg=statAt(t,t.lv).dmg，从标签抓显示值 shown，必须非 null 且差 <0.05；shownCrit 必须 ≈dmg×2.5 差<0.1；shownDps 必须 ≈dmg / rate 差<0.1（rate 为该版 statAt 的射击间隔字段，DPS=每发÷间隔）；row 变量取 elemAt('fire',1) 但没参与后续计算。
 console.log('=== ① 伤害行存在且数值与面板口径一致 ===');
 T.startLevel(0); T.addTower(0, 0, 'fire');
 var t = T.getS().towers[0];
@@ -107,7 +107,7 @@ T.applyCard('t_fire_4');                                 /* 火焰专属：溅�
 var after2 = num(panelOf(f1), /💥 每发 <b[^>]*>([\d.]+)<\/b>/);
 ok(Math.abs(after2 - after) < 0.05, '专属溅射卡不该虚报单体伤害（保持 ' + after2 + '）');
 
-// ⑤ 辅助塔：第 1 关建 support 并取面板，不能含 /💥 每发/（不攻击所以不展示每发），但必须仍含 /光环/ 说明辅助能力，防详情面板对辅助塔报错误数值或漏掉价值说明。
+// ⑤ 辅助塔：第 1 关建 support 并取面板，不能含 / 每发/（不攻击所以不展示每发），但必须仍含 /光环/ 说明辅助能力，防详情面板对辅助塔报错误数值或漏掉价值说明。
 console.log('=== ⑤ 辅助塔不显示伤害行（它不攻击），仍显示光环 ===');
 T.startLevel(0); T.addTower(0, 0, 'support');
 var sp = T.getS().towers[0];
@@ -133,5 +133,5 @@ ok(errs.length === 0, '全程无运行时错误（' + errs.length + '）');
 console.log('');
 console.log(fail === 0 ? '  ✅✅ v7.10 塔详情伤害显示专项全部通过（0 失败）' : '  ❌ v7.10 专项 ' + fail + ' 项失败');
 
-/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败（2026-09-15 加） */
+/* 退出码：失败时返回非零，便于批量跑与 CI 感知失败 */
 if (fail > 0) process.exit(1);
